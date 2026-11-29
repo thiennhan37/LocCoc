@@ -34,6 +34,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>LocCoc cần camera để bạn chụp và chia sẻ khoảnh khắc với bạn bè.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>LocCoc cần micro để thu âm khi bạn quay video khoảnh khắc.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

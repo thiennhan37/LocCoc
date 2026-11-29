@@ -8,8 +8,14 @@ enum CameraStatus { loading, ready, denied, unavailable, failed, suspended }
 
 /// Owns native camera resources. Operations are serialized across lifecycle changes.
 class CameraSession extends ChangeNotifier {
-  CameraSession({this.operationTimeout = const Duration(seconds: 10)});
+  static const Duration maxVideoDuration = Duration(seconds: 7);
+
+  CameraSession({
+    this.operationTimeout = const Duration(seconds: 10),
+    this.maxDuration = maxVideoDuration,
+  });
   final Duration operationTimeout;
+  final Duration maxDuration;
   CameraController? _controller;
   Future<void>? _retiring;
   List<CameraDescription> _cameras = [];
@@ -22,14 +28,34 @@ class CameraSession extends ChangeNotifier {
   String message = '';
   bool busy = false;
   bool flash = false;
+  bool audioMuted = false;
+  bool recording = false;
+  Duration recordedDuration = Duration.zero;
   Uint8List? photo;
+  Uint8List? video;
+
+  Timer? _recordTimer;
+  Timer? _recordTick;
+  VoidCallback? _onAutoStopped;
 
   bool get canFlip => _cameras.length > 1;
   bool get ready =>
       status == CameraStatus.ready && !busy && _active && !_closed;
+  double get recordingProgress {
+    final total = maxDuration.inMilliseconds;
+    if (total <= 0) return 0;
+    return (recordedDuration.inMilliseconds / total).clamp(0.0, 1.0);
+  }
 
   void _notify() {
     if (!_closed) notifyListeners();
+  }
+
+  void _cancelRecordTimers() {
+    _recordTimer?.cancel();
+    _recordTimer = null;
+    _recordTick?.cancel();
+    _recordTick = null;
   }
 
   Future<void> _enqueue(Future<void> Function() action) {
@@ -51,6 +77,20 @@ class CameraSession extends ChangeNotifier {
     return _enqueue(() async {
       if (_active && generation == _generation) await _open(generation);
     });
+  }
+
+  Future<CameraController?> _initializeController(
+    CameraDescription description, {
+    required bool enableAudio,
+  }) async {
+    final controller = CameraController(
+      description,
+      ResolutionPreset.high,
+      enableAudio: enableAudio,
+    );
+    _controller = controller;
+    await controller.initialize().timeout(operationTimeout);
+    return controller;
   }
 
   Future<void> _open(int generation) async {
@@ -77,13 +117,22 @@ class CameraSession extends ChangeNotifier {
       }
       if (!_active || _closed || generation != _generation) return;
       _index %= _cameras.length;
-      final controller = CameraController(
-        _cameras[_index],
-        ResolutionPreset.high,
-        enableAudio: false,
-      );
-      _controller = controller;
-      await controller.initialize().timeout(operationTimeout);
+      try {
+        await _initializeController(
+          _cameras[_index],
+          enableAudio: !audioMuted,
+        );
+      } on CameraException catch (audioError) {
+        final isAudioError = audioError.code.toLowerCase().contains('audio');
+        if (!isAudioError || audioMuted) rethrow;
+        if (!await _release()) {
+          _recoveryRequired();
+          return;
+        }
+        if (!_active || _closed || generation != _generation) return;
+        audioMuted = true;
+        await _initializeController(_cameras[_index], enableAudio: false);
+      }
       if (!_active || _closed || generation != _generation) {
         await _release();
         return;
@@ -115,11 +164,21 @@ class CameraSession extends ChangeNotifier {
     if (_closed) return _pending;
     _active = false;
     _generation++;
+    _cancelRecordTimers();
+    _onAutoStopped = null;
+    recording = false;
     return _enqueue(() async {
       // A later resume may supersede an open, but never this teardown: native
       // interruption can invalidate a controller that still says initialized.
       status = CameraStatus.suspended;
       _notify();
+      if (_controller?.value.isRecordingVideo == true) {
+        try {
+          await _controller!
+              .stopVideoRecording()
+              .timeout(const Duration(seconds: 2));
+        } catch (_) {}
+      }
       if (!await _release()) {
         _recoveryRequired();
         _notify();
@@ -128,7 +187,9 @@ class CameraSession extends ChangeNotifier {
   }
 
   Future<void> flip() => _enqueue(() async {
-    if (!ready || !canFlip || photo != null) return;
+    if (!ready || !canFlip || photo != null || video != null || recording) {
+      return;
+    }
     final generation = ++_generation;
     _index = (_index + 1) % _cameras.length;
     status = CameraStatus.loading;
@@ -142,7 +203,7 @@ class CameraSession extends ChangeNotifier {
   });
 
   Future<void> toggleFlash() => _enqueue(() async {
-    if (!ready || photo != null) return;
+    if (!ready || photo != null || video != null || recording) return;
     try {
       await _controller!
           .setFlashMode(flash ? FlashMode.off : FlashMode.auto)
@@ -165,7 +226,9 @@ class CameraSession extends ChangeNotifier {
     final generation = _generation;
     return _enqueue(() async {
       if (generation != _generation) return;
-      if (!ready || photo != null || !_active) return;
+      if (!ready || photo != null || video != null || recording || !_active) {
+        return;
+      }
       busy = true;
       _notify();
       try {
@@ -188,8 +251,107 @@ class CameraSession extends ChangeNotifier {
     });
   }
 
+  Future<bool> startVideoRecording({VoidCallback? onMaxDurationReached}) {
+    final generation = _generation;
+    var started = false;
+    return _enqueue(() async {
+      if (generation != _generation) return;
+      if (!ready || photo != null || video != null || recording || !_active) {
+        return;
+      }
+      busy = true;
+      _notify();
+      try {
+        await _controller!.startVideoRecording().timeout(operationTimeout);
+        if (_closed || !_active || generation != _generation) {
+          try {
+            await _controller!.stopVideoRecording().timeout(operationTimeout);
+          } catch (_) {}
+          return;
+        }
+        recording = true;
+        recordedDuration = Duration.zero;
+        _onAutoStopped = onMaxDurationReached;
+        message = '';
+        started = true;
+        _recordTick = Timer.periodic(const Duration(milliseconds: 100), (_) {
+          if (!recording || _closed || !_active) return;
+          final next = recordedDuration + const Duration(milliseconds: 100);
+          recordedDuration = next > maxDuration ? maxDuration : next;
+          _notify();
+        });
+        _recordTimer = Timer(maxDuration, () {
+          if (!recording || _closed || !_active || generation != _generation) {
+            return;
+          }
+          recordedDuration = maxDuration;
+          final callback = _onAutoStopped;
+          _onAutoStopped = null;
+          unawaited(
+            stopVideoRecording().then((_) {
+              if (!_closed) callback?.call();
+            }),
+          );
+        });
+      } on TimeoutException {
+        _recoveryRequired();
+        _notify();
+        await _release();
+      } on CameraException {
+        message = 'Chưa quay được video. Bạn thử lại nhé.';
+      } catch (_) {
+        message = 'Chưa thể bắt đầu quay video. Bạn thử lại nhé.';
+      } finally {
+        busy = false;
+        _notify();
+      }
+    }).then((_) => started);
+  }
+
+  Future<Uint8List?> stopVideoRecording() {
+    final generation = _generation;
+    _cancelRecordTimers();
+    _onAutoStopped = null;
+    return _enqueue(() async {
+      if (!recording) return;
+      recording = false;
+      if (_closed || !_active || generation != _generation) {
+        _notify();
+        return;
+      }
+      busy = true;
+      _notify();
+      try {
+        final file = await _controller!
+            .stopVideoRecording()
+            .timeout(operationTimeout);
+        final bytes = await file.readAsBytes().timeout(operationTimeout);
+        if (!_closed && _active && generation == _generation) {
+          video = bytes;
+        }
+        message = '';
+      } on TimeoutException {
+        _recoveryRequired();
+        _notify();
+        await _release();
+      } on CameraException {
+        message = 'Chưa lưu được video vừa quay. Bạn thử lại nhé.';
+      } catch (_) {
+        message = 'Không thể đọc video vừa quay. Bạn thử lại nhé.';
+      } finally {
+        busy = false;
+        _notify();
+      }
+    }).then((_) => video);
+  }
+
   void retake() {
+    _cancelRecordTimers();
+    _onAutoStopped = null;
+    recording = false;
+    recordedDuration = Duration.zero;
     photo = null;
+    video = null;
     _notify();
   }
 
@@ -251,6 +413,9 @@ class CameraSession extends ChangeNotifier {
     _closed = true;
     _active = false;
     _generation++;
+    _cancelRecordTimers();
+    _onAutoStopped = null;
+    recording = false;
     unawaited(
       _pending.then<void>((_) async {
         await _release();

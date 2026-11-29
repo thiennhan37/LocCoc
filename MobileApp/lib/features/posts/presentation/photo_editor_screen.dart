@@ -10,9 +10,10 @@ import '../data/post_api.dart';
 import 'ai_preview_screen.dart';
 
 class PublishedPhoto {
-  const PublishedPhoto(this.bytes, this.postId);
+  const PublishedPhoto(this.bytes, this.postId, {this.mediaType = 0});
   final Uint8List bytes;
   final String postId;
+  final int mediaType;
 }
 
 class PhotoEditorScreen extends StatefulWidget {

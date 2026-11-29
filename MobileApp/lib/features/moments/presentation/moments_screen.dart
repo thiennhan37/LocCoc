@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../auth/data/services/auth_api_client.dart';
+import '../../home/presentation/widgets/home_theme.dart';
 import '../../users/data/profile_image_picker.dart';
 import '../data/moment_api.dart';
 
@@ -237,17 +238,23 @@ class _MomentsScreenState extends State<MomentsScreen> {
   @override
   Widget build(BuildContext context) {
     if (!widget.api.isCurrent) return const SizedBox.shrink();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Khoảnh khắc của tôi'),
-        actions: [
-          IconButton(
-            onPressed: busy ? null : add,
-            tooltip: 'Thêm ảnh',
-            icon: const Icon(Icons.add_photo_alternate_outlined),
-          ),
-        ],
-      ),
+    return Theme(
+      data: HomeColors.theme,
+      child: Scaffold(
+        backgroundColor: HomeColors.background,
+        appBar: AppBar(
+          backgroundColor: HomeColors.background,
+          foregroundColor: HomeColors.textPrimary,
+          surfaceTintColor: Colors.transparent,
+          title: const Text('Khoảnh khắc của tôi'),
+          actions: [
+            IconButton(
+              onPressed: busy ? null : add,
+              tooltip: 'Thêm ảnh',
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+            ),
+          ],
+        ),
       body: Column(
         children: [
           Padding(
@@ -361,6 +368,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -368,6 +376,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
     final id = m['id'] as String;
     return Card(
       key: ValueKey(id),
+      color: HomeColors.surface,
       clipBehavior: Clip.antiAlias,
       margin: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -508,10 +517,18 @@ class _MomentUploadScreenState extends State<MomentUploadScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: Scaffold(
-      appBar: AppBar(title: const Text('Thêm khoảnh khắc')),
+  Widget build(BuildContext context) => Theme(
+    data: HomeColors.theme,
+    child: PopScope(
+      canPop: !busy,
+      child: Scaffold(
+        backgroundColor: HomeColors.background,
+        appBar: AppBar(
+          backgroundColor: HomeColors.background,
+          foregroundColor: HomeColors.textPrimary,
+          surfaceTintColor: Colors.transparent,
+          title: const Text('Thêm khoảnh khắc'),
+        ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -588,6 +605,7 @@ class _MomentUploadScreenState extends State<MomentUploadScreen> {
           ),
         ],
       ),
+    ),
     ),
   );
 }

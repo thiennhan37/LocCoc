@@ -6,6 +6,7 @@ import '../../../users/data/user_api_client.dart';
 import '../../../users/data/profile_image_picker.dart';
 import '../../application/camera_session.dart';
 import '../../../posts/presentation/photo_editor_screen.dart';
+import '../../../posts/presentation/video_editor_screen.dart';
 
 /// Owns camera resources only while this surface is visible and foregrounded.
 class CaptureMomentScreen extends StatefulWidget {
@@ -43,6 +44,9 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
   bool _mediaSuspended = false;
   bool _visible = false;
   bool _running = false;
+  bool _fingerHolding = false;
+  bool _videoStarted = false;
+  bool _videoAutoStopped = false;
   Future<void> _cameraTransition = Future.value();
   bool _foreground = true;
   double _edgeDrag = 0;
@@ -120,7 +124,7 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
   }
 
   Future<void> _takePhoto({bool gallery = false}) async {
-    if (_editing) return;
+    if (_editing || _camera.recording || _fingerHolding) return;
     setState(() => _editing = true);
     try {
       Uint8List? photo;
@@ -163,6 +167,95 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
                   ? error.message
                   : 'Chưa thể mở ảnh. Bạn thử lại nhé.',
             ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        _camera.retake();
+        _mediaSuspended = false;
+        setState(() => _editing = false);
+        _syncCamera();
+      }
+    }
+  }
+
+  Future<void> _startHoldVideo() async {
+    if (_editing || !_camera.ready || _camera.recording) return;
+    _fingerHolding = true;
+    _videoStarted = false;
+    _videoAutoStopped = false;
+    final started = await _camera.startVideoRecording(
+      onMaxDurationReached: _handleVideoAutoStop,
+    );
+    if (!mounted || !started) {
+      _fingerHolding = false;
+      return;
+    }
+    if (_videoAutoStopped) return;
+    if (!_fingerHolding) {
+      await _camera.stopVideoRecording();
+      await _openVideoEditor();
+      return;
+    }
+    _videoStarted = true;
+  }
+
+  void _handleVideoAutoStop() {
+    if (_videoAutoStopped) return;
+    _videoAutoStopped = true;
+    _videoStarted = false;
+    if (mounted) {
+      unawaited(_openVideoEditor());
+    }
+  }
+
+  Future<void> _endHoldVideo() async {
+    _fingerHolding = false;
+    if (!_videoStarted || _videoAutoStopped) return;
+    _videoStarted = false;
+    await _camera.stopVideoRecording();
+    await _openVideoEditor();
+  }
+
+  Future<void> _openVideoEditor() async {
+    if (_editing || !mounted) return;
+    final video = _camera.video;
+    final recordedDuration = _camera.recordedDuration;
+    final audioMuted = _camera.audioMuted;
+    if (video == null || video.isEmpty) {
+      _camera.retake();
+      return;
+    }
+    setState(() => _editing = true);
+    try {
+      _mediaSuspended = true;
+      await _syncCamera();
+      if (!mounted) return;
+      final result = await Navigator.of(context).push<PublishedPhoto>(
+        MaterialPageRoute(
+          builder: (_) => VideoEditorScreen(
+            video: video,
+            recordedDuration: recordedDuration,
+            audioMuted: audioMuted,
+            ownerId: widget.ownerId,
+            userApi: widget.userApi,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (result != null) {
+        if (widget.embedded) {
+          widget.onPublished?.call(result);
+        } else {
+          Navigator.pop(context, result);
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Chưa thể mở video vừa quay. Bạn thử lại nhé.'),
           ),
         );
       }
@@ -274,7 +367,10 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
                                         style: IconButton.styleFrom(
                                           backgroundColor: Colors.black38,
                                         ),
-                                        onPressed: _camera.ready && !_editing
+                                        onPressed:
+                                            _camera.ready &&
+                                                !_editing &&
+                                                !_camera.recording
                                             ? _camera.toggleFlash
                                             : null,
                                         icon: Icon(
@@ -285,6 +381,54 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
                                         ),
                                       ),
                                     ),
+                                    if (_camera.recording)
+                                      Positioned(
+                                        top: 16,
+                                        right: 16,
+                                        child: Container(
+                                          key: const ValueKey(
+                                            'video-recording-timer',
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 7,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(
+                                              alpha: 0.65,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
+                                            border: Border.all(
+                                              color: const Color(0xFFFF4D4D),
+                                              width: 1.5,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                width: 9,
+                                                height: 9,
+                                                decoration: const BoxDecoration(
+                                                  color: Color(0xFFFF4D4D),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 7),
+                                              Text(
+                                                '${(_camera.recordedDuration.inMilliseconds / 1000).toStringAsFixed(1)}s / ${(_camera.maxDuration.inMilliseconds / 1000).toStringAsFixed(1)}s',
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 13,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -302,7 +446,7 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
                                 IconButton(
                                   tooltip: 'Chọn ảnh từ thư viện',
                                   iconSize: 36,
-                                  onPressed: _editing
+                                  onPressed: _editing || _camera.recording
                                       ? null
                                       : () => _takePhoto(gallery: true),
                                   icon: const Icon(
@@ -310,31 +454,89 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
                                   ),
                                 ),
                                 Semantics(
-                                  label: 'Chụp ảnh',
+                                  label: 'Chụp ảnh hoặc nhấn giữ để quay video',
                                   button: true,
-                                  child: SizedBox(
-                                    width: 94,
-                                    height: 94,
-                                    child: OutlinedButton(
-                                      key: const ValueKey('capture-moment'),
-                                      onPressed: _camera.ready && !_editing
-                                          ? _takePhoto
-                                          : null,
-                                      style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.all(6),
-                                        shape: const CircleBorder(),
-                                        side: const BorderSide(
-                                          color: Color(0xFFFFC928),
-                                          width: 4,
-                                        ),
-                                      ),
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: _camera.ready && !_editing
-                                              ? Colors.white
-                                              : Colors.white38,
-                                        ),
+                                  child: GestureDetector(
+                                    onLongPressStart:
+                                        (_camera.ready || _camera.recording) &&
+                                            !_editing
+                                        ? (_) => unawaited(_startHoldVideo())
+                                        : null,
+                                    onLongPressEnd: (_) =>
+                                        unawaited(_endHoldVideo()),
+                                    onLongPressCancel: () =>
+                                        unawaited(_endHoldVideo()),
+                                    child: SizedBox(
+                                      width: 94,
+                                      height: 94,
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          if (_camera.recording)
+                                            SizedBox(
+                                              width: 94,
+                                              height: 94,
+                                              child: CircularProgressIndicator(
+                                                key: const ValueKey(
+                                                  'video-recording-progress',
+                                                ),
+                                                value:
+                                                    _camera.recordingProgress,
+                                                strokeWidth: 5,
+                                                backgroundColor: Colors.white24,
+                                                color: const Color(0xFFFF4D4D),
+                                              ),
+                                            ),
+                                          SizedBox(
+                                            width: 94,
+                                            height: 94,
+                                            child: OutlinedButton(
+                                              key: const ValueKey(
+                                                'capture-moment',
+                                              ),
+                                              onPressed:
+                                                  _camera.ready &&
+                                                      !_editing &&
+                                                      !_camera.recording
+                                                  ? _takePhoto
+                                                  : null,
+                                              style: OutlinedButton.styleFrom(
+                                                padding: const EdgeInsets.all(
+                                                  6,
+                                                ),
+                                                shape: const CircleBorder(),
+                                                side: BorderSide(
+                                                  color: _camera.recording
+                                                      ? Colors.transparent
+                                                      : const Color(0xFFFFC928),
+                                                  width: 4,
+                                                ),
+                                              ),
+                                              child: AnimatedContainer(
+                                                duration: const Duration(
+                                                  milliseconds: 150,
+                                                ),
+                                                margin: EdgeInsets.all(
+                                                  _camera.recording ? 16 : 0,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        _camera.recording
+                                                            ? 14
+                                                            : 48,
+                                                      ),
+                                                  color: _camera.recording
+                                                      ? const Color(0xFFFF4D4D)
+                                                      : _camera.ready &&
+                                                            !_editing
+                                                      ? Colors.white
+                                                      : Colors.white38,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -345,7 +547,8 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
                                   onPressed:
                                       _camera.ready &&
                                           _camera.canFlip &&
-                                          !_editing
+                                          !_editing &&
+                                          !_camera.recording
                                       ? _camera.flip
                                       : null,
                                   icon: const Icon(Icons.cameraswitch_outlined),
@@ -355,7 +558,9 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
                             const SizedBox(height: 24),
                             if (widget.onHistory != null)
                               TextButton.icon(
-                                onPressed: _editing ? null : widget.onHistory,
+                                onPressed: _editing || _camera.recording
+                                    ? null
+                                    : widget.onHistory,
                                 style: TextButton.styleFrom(
                                   foregroundColor: Colors.white,
                                 ),

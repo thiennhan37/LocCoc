@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/features/home/presentation/widgets/author_picker.dart';
 import 'package:mobile_app/features/posts/application/gallery_controller.dart';
 import 'package:mobile_app/features/posts/presentation/photo_gallery_screen.dart';
 import 'package:mobile_app/features/posts/data/feed_api.dart';
@@ -99,4 +100,54 @@ void main() {
     expect(find.text('own'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('author picker filters gallery to a specific friend', (
+    tester,
+  ) async {
+    String? selectedOwner;
+    final api = _AuthorGalleryApi(() => selectedOwner);
+    final controller = GalleryController(api, 'me');
+    addTearDown(controller.dispose);
+    await controller.refresh();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PhotoGalleryScreen(
+          controller: controller,
+          initialAuthor: const AuthorChoice(null, 'Tất cả bạn bè'),
+          onChooseAuthor: (_, _) async =>
+              const AuthorChoice('friend-1', 'Minh An'),
+          onAuthorSelected: (choice) async {
+            selectedOwner = choice.id;
+            await controller.refresh(clear: true);
+          },
+          imageBuilder: (post) => Text('photo-${post.id}'),
+        ),
+      ),
+    );
+    expect(find.text('Tất cả bạn bè'), findsOneWidget);
+    expect(find.text('photo-own'), findsOneWidget);
+    expect(find.text('photo-friend-1'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('gallery-author-picker')));
+    await tester.pumpAndSettle();
+    expect(find.text('Minh An'), findsOneWidget);
+    expect(find.text('photo-own'), findsNothing);
+    expect(find.text('photo-friend-1'), findsOneWidget);
+  });
+}
+
+class _AuthorGalleryApi extends MemoryApi {
+  _AuthorGalleryApi(this.owner);
+  final String? Function() owner;
+  @override
+  Future<FeedPage> page({String? cursor}) async {
+    final all = [
+      post('own', 'me', DateTime(2026, 10)),
+      post('friend-1', 'friend-1', DateTime(2026, 11)),
+    ];
+    final target = owner();
+    return FeedPage(
+      target == null ? all : all.where((p) => p.ownerId == target).toList(),
+      null,
+    );
+  }
 }

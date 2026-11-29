@@ -31,7 +31,7 @@ public class FeedRepository {
         """+after+" ORDER BY p.created_at DESC, p.id DESC LIMIT :limit",params,(rs,n)->
         new FeedItem(rs.getObject("id",UUID.class),owner,rs.getString("media_key"),rs.getShort("media_type"),
             rs.getString("caption"),rs.getTimestamp("created_at").toInstant(),rs.getTimestamp("feed_at").toInstant(),label,
-            owner.equals(audience.viewerId()),rs.getTimestamp("seen_at")!=null,0));
+            owner.equals(audience.viewerId()),rs.getTimestamp("seen_at")!=null,0,rs.getObject("duration_ms",Integer.class)));
   }
   public List<FeedItem> page(Audience audience, Instant snapshot, FeedCursor cursor, int limit) {
     var params=new HashMap<String,Object>();
@@ -51,7 +51,7 @@ public class FeedRepository {
       """+after+" ORDER BY coalesce(p.captured_at,p.created_at) DESC, p.id DESC LIMIT :limit",params,(rs,n)-> {
         var owner=rs.getObject("owner_id",UUID.class); var author=audience.authors().get(owner);
         String label=author.displayName()==null || author.displayName().isBlank() ? author.username() : author.displayName();
-        return new FeedItem(rs.getObject("id",UUID.class),owner,rs.getString("media_key"),rs.getShort("media_type"),rs.getString("caption"),rs.getTimestamp("created_at").toInstant(),rs.getTimestamp("feed_at").toInstant(),label,owner.equals(audience.viewerId()),rs.getInt("already_seen")==1,0);
+        return new FeedItem(rs.getObject("id",UUID.class),owner,rs.getString("media_key"),rs.getShort("media_type"),rs.getString("caption"),rs.getTimestamp("created_at").toInstant(),rs.getTimestamp("feed_at").toInstant(),label,owner.equals(audience.viewerId()),rs.getInt("already_seen")==1,0,rs.getObject("duration_ms",Integer.class));
       });
   }
 }

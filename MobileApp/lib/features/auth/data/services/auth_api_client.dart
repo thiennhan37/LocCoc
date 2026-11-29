@@ -293,6 +293,8 @@ class AuthApiClient {
       request,
       area == 'posts' && path == 'photos/enhance'
           ? const Duration(seconds: 90)
+          : area == 'posts' && path == 'videos'
+          ? const Duration(seconds: 60)
           : requestTimeout,
     );
   }
@@ -349,6 +351,33 @@ class AuthApiClient {
     String accessToken, {
     bool preview = false,
   }) => protectedImage('posts/media/$id', accessToken, preview: preview);
+
+  Future<Uint8List> postVideo(String id, String accessToken) async {
+    if (!RegExp(r'^[0-9a-f-]{36}$').hasMatch(id)) {
+      throw ArgumentError('Invalid moment ID');
+    }
+    final request = http.Request('GET', Uri.parse('$_baseUrl/posts/media/$id'));
+    request.headers['Authorization'] = 'Bearer $accessToken';
+    const videoTimeout = Duration(seconds: 60);
+    final response = await _httpClient.send(request).timeout(videoTimeout);
+    if (response.statusCode != 200) {
+      await response.stream.drain<void>().timeout(videoTimeout);
+      throw AuthApiException(response.statusCode);
+    }
+    final mime = response.headers['content-type']?.split(';').first;
+    if (mime != null && !['video/mp4', 'video/quicktime'].contains(mime)) {
+      await response.stream.drain<void>().timeout(videoTimeout);
+      throw const FormatException('Invalid video response');
+    }
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response.stream.timeout(videoTimeout)) {
+      if (bytes.length + chunk.length > 16 * 1024 * 1024) {
+        throw const FormatException('Video too large');
+      }
+      bytes.add(chunk);
+    }
+    return bytes.takeBytes();
+  }
 
   Future<Uint8List> protectedImage(
     String path,

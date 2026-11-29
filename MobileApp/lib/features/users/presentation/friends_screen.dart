@@ -542,25 +542,50 @@ class _FriendsScreenState extends State<FriendsScreen> {
   }
 
   Widget _tabFilters(BuildContext context) {
-    final chips = <Widget>[
+    final scheme = Theme.of(context).colorScheme;
+    final visibleTabs = <int>[
       for (var i = 0; i < labels.length; i++)
-        if (!(widget.embedded && (i == 0 || i == 4)))
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ChoiceChip(
-              label: Text(labels[i]),
-              selected: tab == i,
-              onSelected: (_) => select(i),
-            ),
-          ),
+        if (!(widget.embedded && (i == 0 || i == 4))) i,
     ];
-    if (MediaQuery.textScalerOf(context).scale(14) > 19) {
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: chips),
-      );
-    }
-    return Wrap(runSpacing: 4, children: chips);
+    final chips = <Widget>[
+      for (var index = 0; index < visibleTabs.length; index++)
+        Padding(
+          padding: EdgeInsets.only(
+            right: index == visibleTabs.length - 1 ? 0 : 8,
+          ),
+          child: ChoiceChip(
+            showCheckmark: false,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+            backgroundColor: scheme.surface,
+            selectedColor: scheme.primary,
+            side: BorderSide(
+              color: tab == visibleTabs[index]
+                  ? scheme.primary
+                  : scheme.outline.withValues(alpha: 0.6),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            labelStyle: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: tab == visibleTabs[index]
+                  ? scheme.onPrimary
+                  : scheme.onSurface,
+            ),
+            label: Text(labels[visibleTabs[index]]),
+            selected: tab == visibleTabs[index],
+            onSelected: (_) => select(visibleTabs[index]),
+          ),
+        ),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: chips),
+    );
   }
 
   @override

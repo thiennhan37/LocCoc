@@ -1,11 +1,22 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 class ChatPostImage extends StatelessWidget {
   final Uri? uri;
+  final Future<Uint8List>? image;
   final bool preview;
-  const ChatPostImage({super.key, required this.uri, this.preview = false});
+  const ChatPostImage({
+    super.key,
+    required this.uri,
+    this.image,
+    this.preview = false,
+  });
   @override
   Widget build(BuildContext context) {
+    const loading = ColoredBox(
+      color: Color(0xff303030),
+      child: Center(child: CircularProgressIndicator()),
+    );
     final fallback = ColoredBox(
       color: const Color(0xff303030),
       child: Center(
@@ -29,16 +40,28 @@ class ChatPostImage extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: uri == null
               ? fallback
+              : image != null
+              ? FutureBuilder<Uint8List>(
+                  future: image,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasData) {
+                      return Image.memory(
+                        snapshot.data!,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) => fallback,
+                      );
+                    }
+                    if (snapshot.hasError) return fallback;
+                    return loading;
+                  },
+                )
               : Image.network(
                   uri.toString(),
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => fallback,
-                  loadingBuilder: (_, child, progress) => progress == null
-                      ? child
-                      : const ColoredBox(
-                          color: Color(0xff303030),
-                          child: Center(child: CircularProgressIndicator()),
-                        ),
+                  loadingBuilder: (_, child, progress) =>
+                      progress == null ? child : loading,
                 ),
         ),
       ),

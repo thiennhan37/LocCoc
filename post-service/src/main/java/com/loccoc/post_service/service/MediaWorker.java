@@ -39,7 +39,7 @@ public class MediaWorker {
         job.complete();return null;
       }
       if(!job.getOperation().equals("index") && post.getDeletedAt()==null) { job.complete();return null; }
-      if(!job.getOperation().equals("object_cleanup") && !ai.enabled()) { job.defer();return null; }
+      if(!job.getOperation().equals("object_cleanup") && post.getMediaType()==0 && !ai.enabled()) { job.defer();return null; }
       return new Work(id,job.claim(),post,job.getOperation());
     });
     if(work==null) return true;
@@ -47,9 +47,16 @@ public class MediaWorker {
     // Network I/O runs outside DB transactions. Leases survive process death.
     try {
       switch(work.operation()) {
-        case "index" -> ai.index(work.post(),images.jpeg(storage.read(work.post().getId())));
-        case "object_cleanup" -> storage.discard(work.post().getId());
-        case "delete" -> ai.delete(work.post());
+        case "index" -> {
+          if(work.post().getMediaType()==0) ai.index(work.post(),images.jpeg(storage.read(work.post().getId())));
+        }
+        case "object_cleanup" -> {
+          if(work.post().getMediaType()==1) storage.discardVideo(work.post().getId());
+          else storage.discard(work.post().getId());
+        }
+        case "delete" -> {
+          if(work.post().getMediaType()==0) ai.delete(work.post());
+        }
         default -> throw new IllegalStateException("Invalid media operation");
       }
       succeeded=true;

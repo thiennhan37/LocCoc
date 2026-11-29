@@ -94,6 +94,14 @@ class ChatController extends ChangeNotifier {
     return origin.resolve(attachment.mediaKey);
   }
 
+  Future<Uint8List>? postImage(ChatPostAttachment attachment) {
+    if (_expired || postImageUri(attachment) == null) return null;
+    if (api case final ProtectedChatImages images) {
+      return images.postImage(attachment.mediaKey);
+    }
+    return null;
+  }
+
   bool get foreground => _foreground;
   bool get expired => _expired;
   bool _expired = false;
@@ -204,6 +212,7 @@ class ChatController extends ChangeNotifier {
     connected = false;
     _socketToken = null;
     socket.disconnect();
+    if (api is ChatImageCache) (api as ChatImageCache).clearImages();
     _messages.clear();
     _drafts.clear();
     _conversations.clear();
@@ -708,6 +717,7 @@ class ChatController extends ChangeNotifier {
             // This is an operation policy denial, not session revocation. The
             // server does not identify its conversation, so recheck the active
             // detail and inbox without removing any participant history.
+            if (api is ChatImageCache) (api as ChatImageCache).clearImages();
             error = 'Hiện không thể tiếp tục hội thoại này.';
             final active = _visible;
             if (active != null) {
@@ -777,6 +787,7 @@ class ChatController extends ChangeNotifier {
     _conversations.clear();
     _inboxIds.clear();
     _drafts.clear();
+    if (api is ChatImageCache) (api as ChatImageCache).clearImages();
     socket.disconnect();
     socket.dispose();
     super.dispose();

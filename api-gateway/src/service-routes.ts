@@ -1,5 +1,6 @@
 export const SERVICE_ROUTES = {
   posts: {
+    // Includes /posts/photos, /posts/videos (<=7s), /posts/media/:id, /posts/feed, reactions.
     prefix: '/posts',
     urlConfigKey: 'POST_SERVICE_URL',
   },

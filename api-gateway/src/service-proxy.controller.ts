@@ -159,12 +159,15 @@ export class ServiceProxyController {
     if (body && !headers.has("content-type"))
       headers.set("content-type", "application/json");
 
+    const videoOrPostMedia =
+      (request.method === 'POST' && request.path === '/posts/videos') ||
+      (request.method === 'GET' && /^\/posts\/media\/[0-9a-fA-F-]{36}$/.test(request.path));
     try {
       const upstream = await fetch(target, {
         method: request.method, headers,
         body: Buffer.isBuffer(body) ? new Uint8Array(body) : body,
         redirect: 'manual', signal: AbortSignal.timeout(
-          request.method === 'POST' && request.path === '/posts/photos/enhance' ? 75000 : mediaUpload ? 60000 : 15000),
+          request.method === 'POST' && request.path === '/posts/photos/enhance' ? 75000 : mediaUpload || videoOrPostMedia ? 60000 : 15000),
       });
       response.status(upstream.status);
       this.copyResponseHeaders(upstream.headers, response);

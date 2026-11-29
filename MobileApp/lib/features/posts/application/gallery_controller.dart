@@ -31,9 +31,10 @@ class GalleryController extends ChangeNotifier {
   bool _disposed = false;
   int _generation = 0;
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool clear = false}) async {
     if (_disposed) return;
     final generation = ++_generation;
+    if (clear) _posts = [];
     loading = true;
     error = null;
     notifyListeners();

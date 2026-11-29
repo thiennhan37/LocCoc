@@ -22,7 +22,7 @@ export function validateChatEnvironment(input: Record<string, unknown>): Record<
   text('CHAT_DB_PASSWORD'); text('CHAT_DB_NAME', 'chat'); text('CHAT_DB_USER', 'chat_service');
   text('DB_HOST', '127.0.0.1'); text('SERVICE_BIND_HOST', '127.0.0.1');
   integer('DB_PORT', 5433); integer('CHAT_SERVICE_PORT', 8083);
-  for (const [name, fallback] of [['POST_SERVICE_URL', 'http://127.0.0.1:8087'], ['AUTH_SERVICE_URL', 'http://127.0.0.1:8000'], ['USER_SERVICE_URL', 'http://127.0.0.1:8081']] as const) {
+  for (const [name, fallback] of [['POST_SERVICE_URL', 'http://127.0.0.1:8089'], ['AUTH_SERVICE_URL', 'http://127.0.0.1:8000'], ['USER_SERVICE_URL', 'http://127.0.0.1:8081']] as const) {
     let url: URL; try { url = new URL(text(name, fallback)); } catch { throw new Error(`Invalid chat environment: ${name}`); }
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error(`Invalid chat environment: ${name}`);
   }

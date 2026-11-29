@@ -74,4 +74,20 @@ class S3PhotoStorageTests {
    assertThatThrownBy(()->storage().save(id,bytes,owner,"different caption")).isInstanceOf(AppException.class);
    verify(client,never()).deleteObject(any(DeleteObjectRequest.class));
  }
+ @Test void videoStorageUsesConditionalPrivateMp4KeyAndPreservesContentType() {
+   when(client.putObject(any(PutObjectRequest.class),any(RequestBody.class))).thenReturn(PutObjectResponse.builder().build());
+   byte[] mov=VideoPostApiTests.syntheticVideo("qt  ",3000,720,720,false,"vide");
+   assertThat(storage().saveVideo(id,mov,"video/quicktime",UUID.randomUUID(),"clip")).isTrue();
+   verify(client).putObject(argThat((PutObjectRequest r)->r.bucket().equals("private-posts")
+       && r.key().equals("posts/"+id+".mp4") && "*".equals(r.ifNoneMatch())
+       && "video/quicktime".equals(r.contentType())),any(RequestBody.class));
+   when(client.getObject(any(GetObjectRequest.class))).thenReturn(new ResponseInputStream<>(
+       GetObjectResponse.builder().contentType("video/quicktime").build(),
+       AbortableInputStream.create(new ByteArrayInputStream(mov))));
+   var stored=storage().readVideo(id);
+   assertThat(stored.contentType()).isEqualTo("video/quicktime");
+   assertThat(stored.bytes()).isEqualTo(mov);
+   storage().discardVideo(id);
+   verify(client).deleteObject(argThat((DeleteObjectRequest r)->r.key().equals("posts/"+id+".mp4")));
+ }
 }

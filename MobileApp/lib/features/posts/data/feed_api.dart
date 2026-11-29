@@ -11,6 +11,7 @@ class FeedPost {
   DateTime get occurredAt => capturedAt ?? createdAt;
   final bool mine, seen;
   final int mediaType;
+  final int? durationMs;
   const FeedPost({
     required this.id,
     required this.ownerId,
@@ -22,6 +23,7 @@ class FeedPost {
     required this.mine,
     required this.seen,
     required this.mediaType,
+    this.durationMs,
   });
   factory FeedPost.fromJson(Map<String, dynamic> json) => FeedPost(
     id: json['id'] as String,
@@ -34,6 +36,7 @@ class FeedPost {
     mine: json['mine'] as bool,
     seen: json['seen'] as bool,
     mediaType: json['mediaType'] as int,
+    durationMs: (json['durationMs'] as num?)?.toInt(),
   );
 }
 
@@ -53,18 +56,32 @@ abstract interface class ProtectedFeedImages {
   Future<Uint8List> image(String key);
 }
 
+abstract interface class ProtectedFeedVideos {
+  Future<Uint8List> video(String key);
+}
+
 abstract interface class FeedImageCache {
   void clearImages();
 }
 
-class SessionFeedApi implements FeedApi, ProtectedFeedImages, FeedImageCache {
+class SessionFeedApi
+    implements
+        FeedApi,
+        ProtectedFeedImages,
+        ProtectedFeedVideos,
+        FeedImageCache {
   final UserApiClient account;
   final _images = <String, Future<Uint8List>>{};
+  final _videos = <String, Future<Uint8List>>{};
   static const _maxImages = 6;
+  static const _maxVideos = 3;
   int? _socialRevision;
   SessionFeedApi(this.account);
   @override
-  void clearImages() => _images.clear();
+  void clearImages() {
+    _images.clear();
+    _videos.clear();
+  }
   @override
   Future<FeedPage> page({String? cursor, String? ownerId}) async {
     final path = ApiConstants.feedPath.substring('/posts/'.length);
@@ -97,7 +114,11 @@ class SessionFeedApi implements FeedApi, ProtectedFeedImages, FeedImageCache {
 
   @override
   Future<Uint8List> image(String key) {
-    imageUri(key); // Validate fixed relative route before sending credentials.
+    try {
+      imageUri(key); // Validate fixed relative route before sending credentials.
+    } on FormatException catch (e) {
+      return Future.error(e);
+    }
     if (!account.isCurrent) {
       clearImages();
       return Future.error(const SessionChangedException());
@@ -127,6 +148,46 @@ class SessionFeedApi implements FeedApi, ProtectedFeedImages, FeedImageCache {
     _images[key] = pending;
     while (_images.length > _maxImages) {
       _images.remove(_images.keys.first);
+    }
+    return pending;
+  }
+
+  @override
+  Future<Uint8List> video(String key) {
+    try {
+      imageUri(key);
+    } on FormatException catch (e) {
+      return Future.error(e);
+    }
+    if (!account.isCurrent) {
+      clearImages();
+      return Future.error(const SessionChangedException());
+    }
+    if (_socialRevision != account.socialRevision) {
+      clearImages();
+      _socialRevision = account.socialRevision;
+    }
+    final cached = _videos.remove(key);
+    if (cached != null) {
+      _videos[key] = cached;
+      return cached;
+    }
+    late final Future<Uint8List> pending;
+    pending = account
+        .postVideo(key.split('/').last)
+        .then(
+          (bytes) {
+            if (!account.isCurrent) throw const SessionChangedException();
+            return bytes;
+          },
+          onError: (Object error, StackTrace stack) {
+            if (identical(_videos[key], pending)) _videos.remove(key);
+            Error.throwWithStackTrace(error, stack);
+          },
+        );
+    _videos[key] = pending;
+    while (_videos.length > _maxVideos) {
+      _videos.remove(_videos.keys.first);
     }
     return pending;
   }
