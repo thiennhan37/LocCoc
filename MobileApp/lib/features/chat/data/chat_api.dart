@@ -30,8 +30,33 @@ abstract interface class ChatImageCache {
   void clearImages();
 }
 
+class ChatNoteReplyResult {
+  final String conversationId;
+  final ChatMessage message;
+  const ChatNoteReplyResult({
+    required this.conversationId,
+    required this.message,
+  });
+}
+
+abstract interface class ChatNotesRepository {
+  Future<ChatNotesFeed> listNotes();
+  Future<ChatNote> upsertMyNote({String? content, String? gifUrl});
+  Future<void> deleteMyNote();
+  Future<List<PresetGifItem>> listGifs({String? query});
+  Future<ChatNoteReplyResult> replyToNote({
+    required String noteId,
+    required String clientMessageId,
+    required String text,
+  });
+}
+
 class ChatApi
-    implements ChatRepository, ProtectedChatImages, ChatImageCache {
+    implements
+        ChatRepository,
+        ProtectedChatImages,
+        ChatImageCache,
+        ChatNotesRepository {
   static final _mediaKeyPattern = RegExp(
     r'^/posts/media/[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$',
   );
@@ -219,6 +244,81 @@ class ChatApi
         );
       }).toList(),
       result['hasMore'] == true,
+    );
+  }
+
+  @override
+  Future<ChatNotesFeed> listNotes() async {
+    final result = await _request('GET', 'notes');
+    final rawMine = result['myNote'];
+    final rawList = result['data'] as List? ?? const [];
+    return ChatNotesFeed(
+      myNote: rawMine is Map
+          ? ChatNote.fromJson(Map<String, dynamic>.from(rawMine))
+          : null,
+      friendNotes: rawList
+          .map((e) => ChatNote.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    );
+  }
+
+  @override
+  Future<ChatNote> upsertMyNote({String? content, String? gifUrl}) async {
+    final normalizedContent = validateNoteContent(content);
+    final normalizedGif = gifUrl?.trim();
+    final effectiveGif = (normalizedGif == null || normalizedGif.isEmpty)
+        ? null
+        : normalizedGif;
+    if (normalizedContent == null && effectiveGif == null) {
+      throw ArgumentError('Hãy nhập nội dung hoặc chọn một ảnh GIF.');
+    }
+    final result = await _request(
+      'PUT',
+      'notes/me',
+      body: {'content': normalizedContent, 'gifUrl': effectiveGif},
+    );
+    return ChatNote.fromJson(
+      Map<String, dynamic>.from(result['note'] as Map),
+    );
+  }
+
+  @override
+  Future<void> deleteMyNote() async {
+    await _request('DELETE', 'notes/me');
+  }
+
+  @override
+  Future<List<PresetGifItem>> listGifs({String? query}) async {
+    final q = query?.trim();
+    final path = (q == null || q.isEmpty)
+        ? 'notes/gifs'
+        : 'notes/gifs?${Uri(queryParameters: {'q': q}).query}';
+    final result = await _request('GET', path);
+    final rows = result['data'] as List? ?? const [];
+    return rows
+        .map((e) => PresetGifItem.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  @override
+  Future<ChatNoteReplyResult> replyToNote({
+    required String noteId,
+    required String clientMessageId,
+    required String text,
+  }) async {
+    final result = await _request(
+      'POST',
+      'notes/${Uri.encodeComponent(noteId)}/replies',
+      body: {
+        'clientMessageId': clientMessageId,
+        'text': validateChatText(text),
+      },
+    );
+    return ChatNoteReplyResult(
+      conversationId: result['conversationId'] as String,
+      message: ChatMessage.fromJson(
+        Map<String, dynamic>.from(result['message'] as Map),
+      ),
     );
   }
 }

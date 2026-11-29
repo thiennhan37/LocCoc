@@ -22,6 +22,7 @@ export const SERVICE_ROUTES = {
     urlConfigKey: 'AI_SERVICE_URL',
   },
   chat: {
+    // Includes /chat/conversations, /chat/notes (Messenger Notes + replies), and /chat/gifs/:file.
     prefix: '/chat',
     urlConfigKey: 'CHAT_SERVICE_URL',
   },

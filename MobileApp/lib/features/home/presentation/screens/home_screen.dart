@@ -22,10 +22,13 @@ import '../../../auth/presentation/widgets/session_boundary.dart';
 import 'capture_moment_screen.dart';
 import '../../../posts/presentation/photo_editor_screen.dart';
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 import '../../../chat/data/chat_api.dart';
 import '../../../chat/data/chat_socket_client.dart';
 import '../../../chat/presentation/chat_controller.dart';
 import '../../../chat/presentation/chat_screens.dart';
+import '../../../chat/presentation/note_modals.dart';
+import '../../../chat/presentation/notes_bar.dart';
 import '../../../notifications/data/notification_api.dart';
 import '../../../notifications/data/push_notifications.dart';
 import '../../../notifications/presentation/notifications_screen.dart';
@@ -213,12 +216,78 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _socialVersion = 0;
   PushNotifications? _push;
   ChatController? _chat;
+  ChatController? _notesController;
   ChatController _createChatController() =>
       widget.chatControllerFactory?.call() ??
       ChatController(
         api: ChatApi(_effectiveUserApi),
         socket: ChatSocketClient(),
       );
+
+  void _onNotesChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _disposeNotesController() {
+    _notesController?.removeListener(_onNotesChanged);
+    _notesController?.dispose();
+    _notesController = null;
+  }
+
+  ChatController? _ensureNotesController() {
+    if (!_realSession ||
+        !session.authenticated ||
+        session.accessToken.isEmpty ||
+        _isLoggingOut ||
+        _isDeletingAccount) {
+      return null;
+    }
+    return _notesController ??= _createChatController()
+      ..addListener(_onNotesChanged);
+  }
+
+  Future<void> _refreshFriendsNotes() async {
+    final ctrl = _ensureNotesController();
+    if (ctrl != null) await ctrl.loadNotes();
+  }
+
+  Future<void> _openFriendsNoteComposer() async {
+    if (!_realSession) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Hãy đăng nhập tài khoản thật để đăng ghi chú.'),
+        ),
+      );
+      return;
+    }
+    final ctrl = _ensureNotesController();
+    if (ctrl == null || ctrl.expired) return;
+    await showNoteComposerModal(
+      context: context,
+      controller: ctrl,
+      selfDisplayName: _displayName,
+      selfAvatarUrl: _profile?['avatarUrl'] as String?,
+    );
+  }
+
+  Future<void> _openFriendsNoteReply(ChatNote note) async {
+    final ctrl = _ensureNotesController();
+    if (ctrl == null || ctrl.expired) return;
+    final conversationId = await showNoteReplyModal(
+      context: context,
+      controller: ctrl,
+      note: note,
+    );
+    if (conversationId != null && mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              ChatDetailScreen(controller: ctrl, conversationId: conversationId),
+        ),
+      );
+      if (mounted) unawaited(_refreshFriendsNotes());
+    }
+  }
 
   Future<void> _openChat() async {
     if (!_realSession ||
@@ -231,12 +300,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => ChatInboxScreen(controller: controller),
+          builder: (_) => ChatInboxScreen(
+            controller: controller,
+            selfDisplayName: _displayName,
+            selfAvatarUrl: _realSession
+                ? (_profile?['avatarUrl'] as String?)
+                : null,
+          ),
         ),
       );
     } finally {
       controller.dispose();
       if (identical(_chat, controller)) _chat = null;
+    }
+    if (mounted && _notesController != null) {
+      unawaited(_notesController!.loadNotes());
     }
   }
 
@@ -304,6 +382,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_realSession) unawaited(_feed.refresh());
     if (_realSession && _currentTab == HomeTab.memories) {
       unawaited(_calendar.refresh());
+    }
+    if (_realSession && _currentTab == HomeTab.friends) {
+      unawaited(_refreshFriendsNotes());
     }
     _authService.addReplacementCleanup(_prepareSessionReplacement);
     WidgetsBinding.instance.addObserver(this);
@@ -407,6 +488,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         !_isDeletingAccount) {
       unawaited(_refreshNotifications());
       unawaited(_refreshSocialSummary());
+      if (_currentTab == HomeTab.friends && _realSession) {
+        unawaited(_refreshFriendsNotes());
+      }
       unawaited(_push?.sync());
     }
   }
@@ -418,6 +502,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _calendar.dispose();
     _authService.removeReplacementCleanup(_prepareSessionReplacement);
     _chat?.dispose();
+    _disposeNotesController();
     WidgetsBinding.instance.removeObserver(this);
     _notificationTimer?.cancel();
     _push?.dispose();
@@ -691,6 +776,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _memoriesMoreError = null;
     _memories.clear();
     _memoryImages.clear();
+    _disposeNotesController();
     _push?.dispose();
   }
 
@@ -1275,107 +1361,289 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       {'name': 'Linh', 'asset': 'assets/images/story_linh_clean.png'},
       {'name': 'Bân', 'asset': 'assets/images/story_ban_clean.png'},
     ];
+    final notesCtrl = _notesController;
+    final myNote = _realSession ? notesCtrl?.myNote : null;
+    final friendNotes = _realSession
+        ? (notesCtrl?.friendNotes ?? const <ChatNote>[])
+        : const <ChatNote>[];
+    final hasAnyBubble = myNote != null || friendNotes.isNotEmpty;
+    final labelExtra = MediaQuery.textScalerOf(context).scale(11) * 1.5;
+    final rowHeight = (hasAnyBubble ? 120.0 : 72.0) + labelExtra;
+    final selfAvatarUrl = _realSession
+        ? (_profile?['avatarUrl'] as String? ?? myNote?.author.avatarUrl)
+        : null;
 
     return SizedBox(
-      height: 70 + MediaQuery.textScalerOf(context).scale(11) * 1.5,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        children: [
-          // Invite friends button
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: GestureDetector(
-              onTap: _openCamera,
-              child: Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: HomeColors.coralLight,
-                      border: Border.all(
-                        color: HomeColors.coralBorder,
-                        width: 1.5,
+      height: rowHeight,
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(
+          dragDevices: const {
+            PointerDeviceKind.touch,
+            PointerDeviceKind.mouse,
+            PointerDeviceKind.trackpad,
+          },
+        ),
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          children: [
+            // 1. Plus button ("Đăng ghi chú") — always keeps the '+' circle icon
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: GestureDetector(
+                key: const Key('friends-post-note-button'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _openFriendsNoteComposer,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _buildPostNoteCircle(),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Đăng ghi chú',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: HomeColors.textSecondary,
                       ),
                     ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.add_rounded,
-                        color: HomeColors.primary,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Thêm tin',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: HomeColors.textSecondary,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
 
-          // Friend stories
-          ...stories.map((story) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: HomeColors.primary, width: 2.2),
-                      color: Colors.white,
+            // 2. Current user's active note ("Ghi chú của bạn"), shown when available
+            if (myNote != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: GestureDetector(
+                  key: const Key('friends-my-note-item'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _openFriendsNoteComposer,
+                  child: SizedBox(
+                    width: 88,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.bottomCenter,
+                            children: [
+                              Positioned(
+                                bottom: 0,
+                                child: Container(
+                                  width: 56,
+                                  height: 56,
+                                  padding: const EdgeInsets.all(2.2),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: HomeColors.primary,
+                                      width: 2.2,
+                                    ),
+                                  ),
+                                  child: UserAvatar(
+                                    avatarUrl: selfAvatarUrl,
+                                    displayName: _displayName,
+                                    size: 51,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                child: Align(
+                                  alignment: Alignment.topCenter,
+                                  child: NoteSpeechBubble(
+                                    content: myNote.content,
+                                    gifUri: notesCtrl?.gifUri(myNote.gifUrl),
+                                    compact: true,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Ghi chú của bạn',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: HomeColors.textPrimary,
+                          ),
+                        ),
+                      ],
                     ),
-                    padding: const EdgeInsets.all(2.5),
-                    child: ClipOval(
-                      child: _buildSafeAssetImage(
-                        story['asset']!,
-                        fallback: Container(
-                          color: HomeColors.primarySoft,
-                          child: Center(
-                            child: Text(
-                              story['name']![0],
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: HomeColors.primary,
+                  ),
+                ),
+              ),
+
+            // 3. Active notes from real friends (with speech bubbles & Reply-to-DM)
+            ...friendNotes.map((note) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: GestureDetector(
+                  key: Key('friends-note-item-${note.userId}'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _openFriendsNoteReply(note),
+                  child: SizedBox(
+                    width: 88,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.bottomCenter,
+                            children: [
+                              Positioned(
+                                bottom: 0,
+                                child: Container(
+                                  width: 56,
+                                  height: 56,
+                                  padding: const EdgeInsets.all(2.2),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: HomeColors.primary,
+                                      width: 2.2,
+                                    ),
+                                  ),
+                                  child: UserAvatar(
+                                    avatarUrl: note.author.avatarUrl,
+                                    displayName: note.author.displayName,
+                                    size: 51,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                child: Align(
+                                  alignment: Alignment.topCenter,
+                                  child: NoteSpeechBubble(
+                                    content: note.content,
+                                    gifUri: notesCtrl?.gifUri(note.gifUrl),
+                                    compact: true,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          note.author.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: HomeColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+
+            // 4. Friend icons preserved as before
+            ...stories.map((story) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: HomeColors.primary,
+                          width: 2.2,
+                        ),
+                        color: Colors.white,
+                      ),
+                      padding: const EdgeInsets.all(2.5),
+                      child: ClipOval(
+                        child: _buildSafeAssetImage(
+                          story['asset']!,
+                          fallback: Container(
+                            color: HomeColors.primarySoft,
+                            child: Center(
+                              child: Text(
+                                story['name']![0],
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: HomeColors.primary,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    story['name']!,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: HomeColors.textPrimary,
+                    const SizedBox(height: 6),
+                    Text(
+                      story['name']!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: HomeColors.textPrimary,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPostNoteCircle() {
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: HomeColors.coralLight,
+        border: Border.all(
+          color: HomeColors.coralBorder,
+          width: 1.5,
+        ),
+      ),
+      child: const Center(
+        child: Icon(
+          Icons.add_rounded,
+          color: HomeColors.primary,
+          size: 24,
+        ),
       ),
     );
   }
 
   void _selectTab(HomeTab tab) {
     setState(() => _currentTab = tab);
+    if (tab == HomeTab.friends && _realSession) {
+      unawaited(_refreshFriendsNotes());
+    }
     if (tab == HomeTab.memories && _realSession) {
       unawaited(_calendar.refresh());
     }

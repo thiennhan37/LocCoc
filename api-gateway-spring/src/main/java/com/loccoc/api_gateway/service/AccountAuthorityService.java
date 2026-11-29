@@ -78,6 +78,8 @@ public class AccountAuthorityService {
     if (method.equals("GET")
         && (path.equals("/") || path.equals("/health") || path.equals("/health/error")))
       return true;
+    if (method.equals("GET") && path.matches("/chat/gifs/[a-z0-9_-]{1,40}\\.gif"))
+      return true;
     if (method.equals("POST") && (path.equals("/health/echo") || PUBLIC_POST_PATHS.contains(path)))
       return true;
     return false;
