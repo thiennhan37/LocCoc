@@ -46,7 +46,9 @@ class GalleryController extends ChangeNotifier {
         final page = await api.page(cursor: cursor);
         if (_disposed || generation != _generation) return;
         for (final post in page.data) {
-          if (post.mediaType == 0) posts[post.id] = post;
+          if (post.mediaType == 0 || post.mediaType == 1) {
+            posts[post.id] = post;
+          }
         }
         cursor = page.nextCursor;
         if (cursor != null && !cursors.add(cursor)) {

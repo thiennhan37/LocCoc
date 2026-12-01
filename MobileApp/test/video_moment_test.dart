@@ -7,13 +7,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mobile_app/core/network/api_client.dart';
+import 'package:mobile_app/features/auth/data/services/google_sign_in_service.dart';
 import 'package:mobile_app/features/home/application/camera_session.dart';
+import 'package:mobile_app/features/home/application/memories_controller.dart';
 import 'package:mobile_app/features/home/presentation/screens/capture_moment_screen.dart';
+import 'package:mobile_app/features/home/presentation/screens/home_screen.dart';
+import 'package:mobile_app/features/home/presentation/widgets/home_navigation.dart';
+import 'package:mobile_app/features/home/presentation/widgets/memories_calendar.dart';
 import 'package:mobile_app/features/posts/application/feed_controller.dart';
+import 'package:mobile_app/features/posts/application/gallery_controller.dart';
 import 'package:mobile_app/features/posts/data/feed_api.dart';
 import 'package:mobile_app/features/posts/data/post_api.dart';
 import 'package:mobile_app/features/posts/presentation/feed_sliver.dart';
 import 'package:mobile_app/features/posts/presentation/photo_editor_screen.dart';
+import 'package:mobile_app/features/posts/presentation/photo_gallery_screen.dart';
 import 'package:mobile_app/features/posts/presentation/video_editor_screen.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -541,5 +548,245 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await settleVideoUi(tester);
     });
+
+    testWidgets(
+      'MemoriesCalendar renders decoded video first frame instead of dark preview card and plays on tap',
+      (tester) async {
+        const videoId = '11111111-1111-4111-8111-000000000201';
+        var previewCalls = 0;
+        var videoCalls = 0;
+        final ownerId = fixtures.session.user.id;
+        final account = fixtures.apiFor((request) async {
+          if (request.url.path == '/posts/feed') {
+            return fixtures.json({
+              'data': [
+                {
+                  'id': videoId,
+                  'ownerId': ownerId,
+                  'mediaKey': '/posts/media/$videoId',
+                  'mediaType': 1,
+                  'durationMs': 6000,
+                  'authorName': 'Bạn',
+                  'caption': 'Test tất ấm',
+                  'createdAt': '2026-11-29T09:16:00Z',
+                  'mine': true,
+                  'seen': true,
+                },
+              ],
+              'nextCursor': null,
+            });
+          }
+          if (request.url.path == '/posts/media/$videoId') {
+            if (request.url.queryParameters['preview'] == 'true') {
+              previewCalls++;
+              return http.Response.bytes([255, 216, 255, 217], 200);
+            }
+            videoCalls++;
+            return http.Response.bytes(
+              [0, 0, 0, 16, 102, 116, 121, 112, 109, 112, 52, 50, 0, 0, 0, 0],
+              200,
+              headers: {'content-type': 'video/mp4'},
+            );
+          }
+          return fixtures.json({});
+        });
+
+        final feedApi = SessionFeedApi(account);
+        final controller = MemoriesController(feedApi, ownerId);
+        addTearDown(controller.dispose);
+        await controller.refresh();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: MemoriesCalendar(
+                controller: controller,
+                now: DateTime(2026, 11, 29),
+              ),
+            ),
+          ),
+        );
+        await settleVideoUi(tester);
+
+        // Day cell uses real video bytes to decode first frame, never dark ?preview=true card.
+        expect(previewCalls, 0);
+        expect(videoCalls, 1);
+        expect(
+          find.byKey(const ValueKey('memory-video-$videoId-thumb')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byTooltip('29/11/2026'));
+        await settleVideoUi(tester);
+
+        expect(find.text('29/11/2026 · 1 bài đăng'), findsOneWidget);
+        expect(find.text('Test tất ấm'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('memory-video-$videoId-detail')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('video-first-frame-play-overlay')),
+          findsOneWidget,
+        );
+        expect(previewCalls, 0);
+
+        final playsBeforeTap = fakePlayer.plays;
+        await tester.tap(
+          find.byKey(const ValueKey('memory-video-$videoId-detail')),
+        );
+        await settleVideoUi(tester);
+        expect(fakePlayer.plays, greaterThan(playsBeforeTap));
+
+        await tester.pumpWidget(const SizedBox());
+        await settleVideoUi(tester);
+      },
+    );
+
+    testWidgets(
+      'PhotoGalleryScreen includes video posts with first-frame thumbnail and plays when opened',
+      (tester) async {
+        const videoId = '11111111-1111-4111-8111-000000000301';
+        final ownerId = fixtures.session.user.id;
+        final account = fixtures.apiFor((request) async {
+          if (request.url.path == '/posts/feed') {
+            return fixtures.json({
+              'data': [
+                {
+                  'id': videoId,
+                  'ownerId': ownerId,
+                  'mediaKey': '/posts/media/$videoId',
+                  'mediaType': 1,
+                  'durationMs': 6000,
+                  'authorName': 'Bạn',
+                  'caption': 'Khoảnh khắc video',
+                  'createdAt': '2026-11-29T10:00:00Z',
+                  'mine': true,
+                  'seen': true,
+                },
+              ],
+              'nextCursor': null,
+            });
+          }
+          if (request.url.path == '/posts/media/$videoId') {
+            return http.Response.bytes(
+              [0, 0, 0, 16, 102, 116, 121, 112, 109, 112, 52, 50, 0, 0, 0, 0],
+              200,
+              headers: {'content-type': 'video/mp4'},
+            );
+          }
+          return fixtures.json({});
+        });
+
+        final feedApi = SessionFeedApi(account);
+        final gallery = GalleryController(feedApi, ownerId);
+        addTearDown(gallery.dispose);
+        await gallery.refresh();
+
+        await tester.pumpWidget(
+          MaterialApp(home: PhotoGalleryScreen(controller: gallery)),
+        );
+        await settleVideoUi(tester);
+
+        expect(find.byKey(const ValueKey('gallery-$videoId')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('memory-video-$videoId-thumb')),
+          findsOneWidget,
+        );
+        expect(find.text('0:05'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('gallery-$videoId')));
+        await settleVideoUi(tester);
+
+        expect(
+          find.byKey(const ValueKey('memory-video-$videoId-detail')),
+          findsOneWidget,
+        );
+        expect(find.text('Khoảnh khắc video'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox());
+        await settleVideoUi(tester);
+      },
+    );
+
+    testWidgets(
+      'Góc kỷ niệm displays video memory tiles with first frame and plays video in detail sheet',
+      (tester) async {
+        const videoId = '11111111-1111-4111-8111-000000000401';
+        final ownerId = fixtures.session.user.id;
+        final camera = FakeVideoCameraSession()..status = CameraStatus.ready;
+        final account = fixtures.apiFor((request) async {
+          if (request.url.path == '/moments') {
+            return fixtures.json({
+              'items': [
+                {
+                  'id': videoId,
+                  'mediaType': 1,
+                  'durationMs': 6000,
+                  'mediaKey': '/posts/media/$videoId',
+                  'caption': 'Kỷ niệm video 29/11',
+                  'state': 'active',
+                  'indexStatus': 'ready',
+                  'capturedAt': '2026-11-29T09:16:00Z',
+                },
+              ],
+              'nextCursor': null,
+            });
+          }
+          if (request.url.path == '/posts/media/$videoId') {
+            return http.Response.bytes(
+              [0, 0, 0, 16, 102, 116, 121, 112, 109, 112, 52, 50, 0, 0, 0, 0],
+              200,
+              headers: {'content-type': 'video/mp4'},
+            );
+          }
+          if (request.url.path == '/posts/feed') {
+            return fixtures.json({'data': [], 'nextCursor': null});
+          }
+          return fixtures.json({
+            'unseenCount': 0,
+            'friendCount': 1,
+            'unreadCount': 0,
+          });
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HomeScreen(
+              session: fixtures.session,
+              camera: camera,
+              userApi: account,
+              profile: {'id': ownerId, 'displayName': 'Bạn'},
+              initialDestination: HomeTab.memories,
+              googleAuthService: GoogleAuthService(apiClient: account.auth),
+            ),
+          ),
+        );
+        await settleVideoUi(tester);
+
+        expect(find.text('1 kỷ niệm gần đây'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('goc-memory-tile-$videoId')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('goc-memory-video-$videoId-thumb')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const ValueKey('goc-memory-tile-$videoId')));
+        await settleVideoUi(tester);
+
+        expect(
+          find.byKey(const ValueKey('goc-memory-video-$videoId-detail')),
+          findsOneWidget,
+        );
+        expect(find.text('Kỷ niệm video 29/11'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox());
+        await settleVideoUi(tester);
+        camera.dispose();
+      },
+    );
   });
 }

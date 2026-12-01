@@ -103,26 +103,55 @@ class _PostActionsState extends State<PostActions> {
   Future<void> _more() async {
     if (widget.post.mine || _busy || _loading || !widget.active) return;
     _choosing = true;
+    final selected = _summary?.myReaction;
     final emoji = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            children: [
-              for (final emoji in postReactionEmoji)
-                TextButton(
-                  onPressed: () => Navigator.pop(context, emoji),
-                  child: Text(
-                    '$emoji ${_summary?.counts[emoji] ?? 0}',
-                    style: const TextStyle(fontSize: 24),
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.65,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final item in postReactionEmoji)
+                  TextButton(
+                    key: ValueKey('sheet-reaction-$item'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: selected == item
+                          ? Colors.white24
+                          : Colors.white.withValues(alpha: 0.06),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: BorderSide(
+                          color: selected == item
+                              ? const Color(0xFFFF9B8F)
+                              : Colors.white12,
+                        ),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(sheetContext, item),
+                    child: Text(
+                      '$item ${_summary?.counts[item] ?? 0}',
+                      style: const TextStyle(fontSize: 22),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

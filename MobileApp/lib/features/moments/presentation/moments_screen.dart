@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../../home/presentation/widgets/home_theme.dart';
+import '../../posts/presentation/moment_video_player.dart';
 import '../../users/data/profile_image_picker.dart';
 import '../data/moment_api.dart';
 
@@ -21,6 +22,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
   final resultsScroll = ScrollController();
   List<Map<String, dynamic>> items = [];
   final images = <String, Future<Uint8List>>{};
+  final videos = <String, Future<Uint8List>>{};
   String appliedQuery = '';
   String? cursor;
   String? error;
@@ -96,6 +98,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
         loaded = true;
         error = null;
         images.removeWhere((id, _) => !items.any((x) => x['id'] == id));
+        videos.removeWhere((id, _) => !items.any((x) => x['id'] == id));
       });
       if (search) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -169,6 +172,15 @@ class _MomentsScreenState extends State<MomentsScreen> {
     return images[id] = widget.api.image(id);
   }
 
+  Future<Uint8List> videoFor(String id) {
+    final cached = videos[id];
+    if (cached != null) return cached;
+    while (videos.length >= 10) {
+      videos.remove(videos.keys.first);
+    }
+    return videos[id] = widget.api.video(id);
+  }
+
   Future<void> chooseDates() async {
     final selected = await showDateRangePicker(
       context: context,
@@ -217,6 +229,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
       await widget.api.remove(moment['id'] as String);
       if (current) {
         images.remove(moment['id']);
+        videos.remove(moment['id']);
         await load();
       }
     } catch (e) {
@@ -229,6 +242,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
     epoch++;
     poll?.cancel();
     images.clear();
+    videos.clear();
     query.dispose();
     place.dispose();
     resultsScroll.dispose();
@@ -374,6 +388,8 @@ class _MomentsScreenState extends State<MomentsScreen> {
 
   Widget _card(Map<String, dynamic> m) {
     final id = m['id'] as String;
+    final isVideo = (m['mediaType'] as num?)?.toInt() == 1;
+    final durationMs = (m['durationMs'] as num?)?.toInt();
     return Card(
       key: ValueKey(id),
       color: HomeColors.surface,
@@ -383,29 +399,57 @@ class _MomentsScreenState extends State<MomentsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (m['state'] == 'active')
-            FutureBuilder<Uint8List>(
-              future: imageFor(id),
-              builder: (context, snap) {
-                if (snap.hasData && widget.api.isCurrent) {
-                  return Image.memory(
-                    snap.data!,
-                    height: 220,
-                    fit: BoxFit.contain,
-                    gaplessPlayback: false,
-                  );
-                }
-                if (snap.hasError) {
-                  return TextButton(
-                    onPressed: () => setState(() => images.remove(id)),
-                    child: const Text('Tải lại ảnh'),
-                  );
-                }
-                return const SizedBox(
-                  height: 150,
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              },
-            ),
+            isVideo
+                ? FutureBuilder<Uint8List>(
+                    future: videoFor(id),
+                    builder: (context, snap) {
+                      if (snap.hasData && widget.api.isCurrent) {
+                        return SizedBox(
+                          height: 260,
+                          child: MomentVideoPlayer(
+                            bytes: snap.data!,
+                            active: true,
+                            autoPlay: false,
+                            tapToTogglePlay: true,
+                            fallbackDurationMs: durationMs,
+                          ),
+                        );
+                      }
+                      if (snap.hasError) {
+                        return TextButton(
+                          onPressed: () => setState(() => videos.remove(id)),
+                          child: const Text('Tải lại video'),
+                        );
+                      }
+                      return const SizedBox(
+                        height: 150,
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    },
+                  )
+                : FutureBuilder<Uint8List>(
+                    future: imageFor(id),
+                    builder: (context, snap) {
+                      if (snap.hasData && widget.api.isCurrent) {
+                        return Image.memory(
+                          snap.data!,
+                          height: 220,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: false,
+                        );
+                      }
+                      if (snap.hasError) {
+                        return TextButton(
+                          onPressed: () => setState(() => images.remove(id)),
+                          child: const Text('Tải lại ảnh'),
+                        );
+                      }
+                      return const SizedBox(
+                        height: 150,
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    },
+                  ),
           ListTile(
             title: Text(
               (m['caption'] as String?)?.isNotEmpty == true
@@ -414,7 +458,9 @@ class _MomentsScreenState extends State<MomentsScreen> {
             ),
             subtitle: Text(
               '${m['place'] ?? ''}\n${m['state'] == 'draft'
-                  ? 'Bản nháp · Chưa tải ảnh'
+                  ? 'Bản nháp · Chưa tải tệp'
+                  : isVideo
+                  ? 'Video đã lưu · Có thể tìm theo chú thích và ngày'
                   : m['indexStatus'] == 'ready'
                   ? 'Sẵn sàng tìm kiếm thông minh'
                   : m['indexStatus'] == 'failed'

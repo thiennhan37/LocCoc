@@ -10,6 +10,7 @@ import '../../application/camera_session.dart';
 import '../../../posts/application/feed_controller.dart';
 import '../../../posts/data/feed_api.dart';
 import '../../../posts/presentation/feed_sliver.dart';
+import '../../../posts/presentation/moment_video_player.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../../../core/widgets/user_cover.dart';
 import '../../../../core/widgets/full_screen_image_viewer.dart';
@@ -100,6 +101,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? _memoriesMoreError;
   int _memoriesRevision = 0;
   final Map<String, Future<Uint8List>> _memoryImages = {};
+  final Map<String, Future<Uint8List>> _memoryVideos = {};
 
   Future<void> _refreshHome() async {
     await Future.wait([
@@ -169,9 +171,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<Uint8List> _getMemoryVideo(String id) {
+    final existing = _memoryVideos[id];
+    if (existing != null) return existing;
+    late final Future<Uint8List> pending;
+    pending = _effectiveUserApi.postVideo(id).catchError((Object e, StackTrace s) {
+      if (identical(_memoryVideos[id], pending)) _memoryVideos.remove(id);
+      Error.throwWithStackTrace(e, s);
+    });
+    _memoryVideos[id] = pending;
+    return pending;
+  }
+
   void _retryMemoryImage(String id) {
     setState(() {
       _memoryImages.remove(id);
+      _memoryVideos.remove(id);
     });
   }
 
@@ -776,6 +791,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _memoriesMoreError = null;
     _memories.clear();
     _memoryImages.clear();
+    _memoryVideos.clear();
     _disposeNotesController();
     _push?.dispose();
   }
@@ -1034,7 +1050,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
   );
 
-  Widget _buildProtectedPhoto(FeedApi api, FeedPost post) {
+  Widget _buildProtectedPhoto(
+    FeedApi api,
+    FeedPost post, {
+    bool interactiveVideo = false,
+    bool autoPlayVideo = false,
+  }) {
+    if (post.mediaType == 1 && api is ProtectedFeedVideos) {
+      return ProtectedVideoView(
+        api: api as ProtectedFeedVideos,
+        post: post,
+        interactive: interactiveVideo,
+        autoPlay: autoPlayVideo,
+      );
+    }
     Future<Uint8List> future;
     try {
       future = (api as ProtectedFeedImages).image(post.mediaKey);
@@ -1101,6 +1130,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               await controller.refresh(clear: true);
             },
             imageBuilder: (post) => _buildProtectedPhoto(controller.api, post),
+            detailMediaBuilder: (post) => _buildProtectedPhoto(
+              controller.api,
+              post,
+              interactiveVideo: true,
+              autoPlayVideo: true,
+            ),
           ),
         ),
       );
@@ -1672,7 +1707,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             body: MemoriesCalendar(
               controller: _calendar,
               enabled: _realSession,
-              imageBuilder: (post) => _buildProtectedPhoto(_calendar.api, post),
+              imageBuilder: (post) =>
+                  _buildProtectedPhoto(_calendar.api, post),
+              detailMediaBuilder: (post) => _buildProtectedPhoto(
+                _calendar.api,
+                post,
+                interactiveVideo: true,
+              ),
             ),
           ),
         ),
@@ -2017,11 +2058,100 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildGridMemoryTile(Map<String, dynamic> m) {
+  Widget _buildMemoryMedia(
+    Map<String, dynamic> m, {
+    required bool interactive,
+  }) {
     final id = m['id']?.toString() ?? '';
+    final isVideo = (m['mediaType'] as num?)?.toInt() == 1;
+    final durationMs = (m['durationMs'] as num?)?.toInt();
+
+    if (isVideo) {
+      return FutureBuilder<Uint8List>(
+        future: _getMemoryVideo(id),
+        builder: (context, snap) {
+          if (snap.hasData) {
+            return MomentVideoPlayer(
+              key: ValueKey(
+                'goc-memory-video-$id-${interactive ? 'detail' : 'thumb'}',
+              ),
+              bytes: snap.data!,
+              active: interactive,
+              autoPlay: interactive,
+              tapToTogglePlay: interactive,
+              thumbnailOnly: !interactive,
+              fallbackDurationMs: durationMs,
+            );
+          }
+          if (snap.hasError) {
+            return Center(
+              child: IconButton(
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: HomeColors.primary,
+                  size: 20,
+                ),
+                onPressed: () => _retryMemoryImage(id),
+              ),
+            );
+          }
+          return Container(
+            color: interactive ? HomeColors.background : HomeColors.surface,
+            child: Center(
+              child: SizedBox(
+                width: interactive ? 26 : 18,
+                height: interactive ? 26 : 18,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: HomeColors.primary,
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    return FutureBuilder<Uint8List>(
+      future: _getMemoryImage(id),
+      builder: (context, snap) {
+        if (snap.hasData) {
+          return Image.memory(snap.data!, fit: BoxFit.cover);
+        }
+        if (snap.hasError && !interactive) {
+          return Center(
+            child: IconButton(
+              icon: const Icon(
+                Icons.refresh_rounded,
+                color: HomeColors.primary,
+                size: 20,
+              ),
+              onPressed: () => _retryMemoryImage(id),
+            ),
+          );
+        }
+        return Container(
+          color: interactive ? HomeColors.background : HomeColors.surface,
+          child: Center(
+            child: SizedBox(
+              width: interactive ? 26 : 18,
+              height: interactive ? 26 : 18,
+              child: const CircularProgressIndicator(
+                strokeWidth: 2,
+                color: HomeColors.primary,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildGridMemoryTile(Map<String, dynamic> m) {
     final dateTag = _formatMemoryDate(m['capturedAt'] ?? m['createdAt']);
 
     return GestureDetector(
+      key: ValueKey('goc-memory-tile-${m['id']}'),
       onTap: () => _showMemoryDetailDialog(m),
       child: Container(
         decoration: BoxDecoration(
@@ -2033,39 +2163,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            FutureBuilder<Uint8List>(
-              future: _getMemoryImage(id),
-              builder: (context, snap) {
-                if (snap.hasData) {
-                  return Image.memory(snap.data!, fit: BoxFit.cover);
-                }
-                if (snap.hasError) {
-                  return Center(
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.refresh_rounded,
-                        color: HomeColors.primary,
-                        size: 20,
-                      ),
-                      onPressed: () => _retryMemoryImage(id),
-                    ),
-                  );
-                }
-                return Container(
-                  color: HomeColors.surface,
-                  child: const Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: HomeColors.primary,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+            _buildMemoryMedia(m, interactive: false),
             Positioned(
               left: 0,
               right: 0,
@@ -2101,7 +2199,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _showMemoryDetailDialog(Map<String, dynamic> m) {
-    final id = m['id']?.toString() ?? '';
     final dateTag = _formatMemoryDate(m['capturedAt'] ?? m['createdAt']);
     final caption = (m['caption'] as String?)?.trim();
     final place = (m['place'] as String?)?.trim();
@@ -2109,6 +2206,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 480),
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         return Container(
@@ -2122,108 +2221,95 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             20,
             MediaQuery.of(ctx).padding.bottom + 20,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: HomeColors.border,
-                    borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: HomeColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: AspectRatio(
-                  aspectRatio: 1.0,
-                  child: FutureBuilder<Uint8List>(
-                    future: _getMemoryImage(id),
-                    builder: (context, snap) {
-                      if (snap.hasData) {
-                        return Image.memory(snap.data!, fit: BoxFit.cover);
-                      }
-                      return Container(
-                        color: HomeColors.background,
-                        child: const Center(
-                          child: CircularProgressIndicator(
-                            color: HomeColors.primary,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: AspectRatio(
+                    aspectRatio: 1.0,
+                    child: _buildMemoryMedia(m, interactive: true),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (caption != null && caption.isNotEmpty) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.favorite_rounded,
+                        color: HomeColors.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          caption,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: HomeColors.textPrimary,
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (caption != null && caption.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                ],
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Icon(
-                      Icons.favorite_rounded,
-                      color: HomeColors.primary,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        caption,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: HomeColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-              ],
-              Row(
-                children: [
-                  const Icon(
-                    Icons.access_time_rounded,
-                    color: HomeColors.textSecondary,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    dateTag,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: HomeColors.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  if (place != null && place.isNotEmpty) ...[
-                    const SizedBox(width: 14),
-                    const Icon(
-                      Icons.location_on_outlined,
+                      Icons.access_time_rounded,
                       color: HomeColors.textSecondary,
                       size: 16,
                     ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        place,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: HomeColors.textSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
+                    const SizedBox(width: 6),
+                    Text(
+                      dateTag,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: HomeColors.textSecondary,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
+                    if (place != null && place.isNotEmpty) ...[
+                      const SizedBox(width: 14),
+                      const Icon(
+                        Icons.location_on_outlined,
+                        color: HomeColors.textSecondary,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          place,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: HomeColors.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -2710,7 +2796,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildRealMemoryMiniCard(Map<String, dynamic> m) {
-    final id = m['id']?.toString() ?? '';
     final tag = _formatMemoryDate(m['capturedAt'] ?? m['createdAt']);
     return GestureDetector(
       onTap: () => setState(() => _currentTab = HomeTab.memories),
@@ -2726,27 +2811,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            FutureBuilder<Uint8List>(
-              future: _getMemoryImage(id),
-              builder: (context, snap) {
-                if (snap.hasData) {
-                  return Image.memory(snap.data!, fit: BoxFit.cover);
-                }
-                return Container(
-                  color: HomeColors.surface,
-                  child: const Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: HomeColors.primary,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+            _buildMemoryMedia(m, interactive: false),
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

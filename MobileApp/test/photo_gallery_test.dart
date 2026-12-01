@@ -50,15 +50,15 @@ void main() {
     expect(controller.items.single.id, 'latest');
   });
 
-  test('sorts all pages chronologically and filters ownership', () async {
+  test('sorts all pages chronologically including videos and filters ownership', () async {
     final api = GalleryApi();
     final controller = GalleryController(api, 'me');
     addTearDown(controller.dispose);
     await controller.refresh();
     expect(api.calls, [null, 'next']);
-    expect(controller.items.map((p) => p.id), ['friend', 'own']);
+    expect(controller.items.map((p) => p.id), ['video', 'friend', 'own']);
     controller.filter = GalleryFilter.mine;
-    expect(controller.items.single.id, 'own');
+    expect(controller.items.map((p) => p.id), ['video', 'own']);
     controller.filter = GalleryFilter.friends;
     expect(controller.items.single.id, 'friend');
     api.fail = true;
@@ -68,7 +68,7 @@ void main() {
     expect(controller.loading, false);
   });
 
-  testWidgets('grid has three columns, filters and opens selected image', (
+  testWidgets('grid has three columns, includes videos, filters and opens selected item', (
     tester,
   ) async {
     final controller = GalleryController(GalleryApi(), 'me');
@@ -88,12 +88,14 @@ void main() {
           .crossAxisCount,
       3,
     );
+    expect(find.text('photo-video'), findsOneWidget);
     expect(find.text('photo-friend'), findsOneWidget);
     await tester.tap(find.byType(DropdownButton<GalleryFilter>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Của tôi').last);
     await tester.pumpAndSettle();
     expect(find.text('photo-friend'), findsNothing);
+    expect(find.text('photo-video'), findsOneWidget);
     expect(find.text('photo-own'), findsOneWidget);
     await tester.tap(find.text('photo-own'));
     await tester.pumpAndSettle();

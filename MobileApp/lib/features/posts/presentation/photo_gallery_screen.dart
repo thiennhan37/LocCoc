@@ -3,18 +3,21 @@ import 'package:flutter/material.dart';
 import '../../home/presentation/widgets/author_picker.dart';
 import '../application/gallery_controller.dart';
 import '../data/feed_api.dart';
+import 'moment_video_player.dart';
 
 class PhotoGalleryScreen extends StatefulWidget {
   const PhotoGalleryScreen({
     super.key,
     required this.controller,
     this.imageBuilder,
+    this.detailMediaBuilder,
     this.initialAuthor,
     this.onChooseAuthor,
     this.onAuthorSelected,
   });
   final GalleryController controller;
   final Widget Function(FeedPost)? imageBuilder;
+  final Widget Function(FeedPost)? detailMediaBuilder;
   final AuthorChoice? initialAuthor;
   final Future<AuthorChoice?> Function(
     BuildContext context,
@@ -38,6 +41,13 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
 
   Widget _image(FeedPost post, {bool full = false}) {
     if (widget.imageBuilder != null) return widget.imageBuilder!(post);
+    if (post.mediaType == 1 && controller.api is ProtectedFeedVideos) {
+      return ProtectedVideoView(
+        api: controller.api as ProtectedFeedVideos,
+        post: post,
+        interactive: false,
+      );
+    }
     try {
       return Image.network(
         controller.api.imageUri(post.mediaKey).toString(),
@@ -58,6 +68,22 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
     }
   }
 
+  Widget _detailMedia(FeedPost post) {
+    if (widget.detailMediaBuilder != null) {
+      return widget.detailMediaBuilder!(post);
+    }
+    if (widget.imageBuilder != null) return widget.imageBuilder!(post);
+    if (post.mediaType == 1 && controller.api is ProtectedFeedVideos) {
+      return ProtectedVideoView(
+        api: controller.api as ProtectedFeedVideos,
+        post: post,
+        interactive: true,
+        autoPlay: true,
+      );
+    }
+    return _image(post, full: true);
+  }
+
   Future<void> _pickAuthor() async {
     final chooser = widget.onChooseAuthor;
     if (chooser == null) return;
@@ -72,6 +98,7 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
 
   void _open(BuildContext context, FeedPost post) {
     final date = post.createdAt.toLocal();
+    final isVideo = post.mediaType == 1;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
@@ -88,17 +115,32 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
             child: Column(
               children: [
                 Expanded(
-                  child: InteractiveViewer(
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: _image(post, full: true),
+                  child: isVideo
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(24),
+                              child: AspectRatio(
+                                aspectRatio: 1,
+                                child: _detailMedia(post),
+                              ),
+                            ),
+                          ),
+                        )
+                      : InteractiveViewer(
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(24),
+                                child: _detailMedia(post),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(20),
@@ -270,7 +312,9 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
                             final post = posts[index];
                             return Semantics(
                               button: true,
-                              label: 'Xem ảnh của ${post.authorName}',
+                              label: post.mediaType == 1
+                                  ? 'Xem video của ${post.authorName}'
+                                  : 'Xem ảnh của ${post.authorName}',
                               child: Material(
                                 color: const Color(0xFF1C1C1E),
                                 shape: RoundedRectangleBorder(

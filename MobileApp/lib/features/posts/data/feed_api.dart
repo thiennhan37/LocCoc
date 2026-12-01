@@ -74,7 +74,7 @@ class SessionFeedApi
   final _images = <String, Future<Uint8List>>{};
   final _videos = <String, Future<Uint8List>>{};
   static const _maxImages = 6;
-  static const _maxVideos = 3;
+  static const _maxVideos = 10;
   int? _socialRevision;
   SessionFeedApi(this.account);
   @override

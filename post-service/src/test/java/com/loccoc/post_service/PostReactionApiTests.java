@@ -88,7 +88,8 @@ class PostReactionApiTests {
   @Test void rejectsInvalidEmojiAndAcceptsEntireAllowlist() throws Exception {
     for(String body:List.of("{}","{\"emoji\":null}","{\"emoji\":\"❤️\"}","{\"emoji\":\"💛🔥\"}","{\"emoji\":\" 💛\"}"))
       mvc.perform(put("/posts/{id}/reaction",post).header("Authorization","Bearer self").contentType("application/json").content(body)).andExpect(status().isBadRequest());
-    for(String emoji:List.of("💛","🔥","😍","😂","👏")) assertThat(set("self",emoji).get("myReaction").asText()).isEqualTo(emoji);
+    for(String emoji:com.loccoc.post_service.service.PostReactionService.ALLOWED_LIST)
+      assertThat(set("self",emoji).get("myReaction").asText()).isEqualTo(emoji);
   }
   @Test void ownerCannotAddChangeOrRemoveReactionsOnOwnPost() throws Exception {
     jdbc.update("UPDATE moments SET owner_id=? WHERE id=?",SELF,post);

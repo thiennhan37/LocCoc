@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../application/memories_controller.dart';
 import '../../../posts/data/feed_api.dart';
+import '../../../posts/presentation/moment_video_player.dart';
 
 class MemoriesCalendar extends StatelessWidget {
   const MemoriesCalendar({
@@ -8,16 +9,25 @@ class MemoriesCalendar extends StatelessWidget {
     required this.controller,
     this.now,
     this.imageBuilder,
+    this.detailMediaBuilder,
     this.enabled = true,
   });
   final MemoriesController controller;
   final DateTime? now;
   final Widget Function(FeedPost)? imageBuilder;
+  final Widget Function(FeedPost)? detailMediaBuilder;
   final bool enabled;
   static const _gold = Color(0xFFFFC94A);
 
   Widget _image(FeedPost post) {
     if (imageBuilder != null) return imageBuilder!(post);
+    if (post.mediaType == 1 && controller.api is ProtectedFeedVideos) {
+      return ProtectedVideoView(
+        api: controller.api as ProtectedFeedVideos,
+        post: post,
+        interactive: false,
+      );
+    }
     try {
       return Image.network(
         controller.api.imageUri(post.mediaKey).toString(),
@@ -36,6 +46,19 @@ class MemoriesCalendar extends StatelessWidget {
         child: Icon(Icons.image_not_supported_outlined, color: Colors.white54),
       );
     }
+  }
+
+  Widget _detailMedia(FeedPost post) {
+    if (detailMediaBuilder != null) return detailMediaBuilder!(post);
+    if (imageBuilder != null) return imageBuilder!(post);
+    if (post.mediaType == 1 && controller.api is ProtectedFeedVideos) {
+      return ProtectedVideoView(
+        api: controller.api as ProtectedFeedVideos,
+        post: post,
+        interactive: true,
+      );
+    }
+    return _image(post);
   }
 
   void _openDay(BuildContext context, DateTime day, List<FeedPost> posts) {
@@ -76,7 +99,7 @@ class MemoriesCalendar extends StatelessWidget {
                           borderRadius: BorderRadius.circular(24),
                           child: AspectRatio(
                             aspectRatio: 1,
-                            child: _image(post),
+                            child: _detailMedia(post),
                           ),
                         ),
                         const SizedBox(height: 10),

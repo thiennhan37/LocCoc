@@ -242,6 +242,12 @@ class VideoPostApiTests {
         .andExpect(jsonPath("data[0].mediaType").value(1))
         .andExpect(jsonPath("data[0].durationMs").value(7000));
 
+    mvc.perform(get("/moments").header("Authorization", "Bearer valid"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("items[0].id").value(id.toString()))
+        .andExpect(jsonPath("items[0].mediaType").value(1))
+        .andExpect(jsonPath("items[0].durationMs").value(7000));
+
     mvc.perform(post("/posts/videos")
             .header("Authorization", "Bearer valid")
             .contentType("application/json")
