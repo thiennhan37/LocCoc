@@ -54,6 +54,7 @@ class MomentApi {
     String mime,
   ) => user.uploadMoment(id, bytes, mime);
   Future<Uint8List> image(String id) => user.momentImage(id);
+  Future<Uint8List> video(String id) => user.postVideo(id);
   Future<Map<String, dynamic>> get(String id) =>
       user.request('GET', id, area: 'moments');
   Future<void> remove(String id) async {

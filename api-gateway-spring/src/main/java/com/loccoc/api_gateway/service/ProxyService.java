@@ -92,6 +92,8 @@ public class ProxyService {
       boolean mediaUpload = request.getMethod().equals("PUT")
           && (path.matches("/users/me/media/(avatar|cover)")
               || path.matches("/moments/[0-9a-f-]{36}/image"));
+      boolean videoPost = request.getMethod().equals("POST") && path.equals("/posts/videos");
+      boolean postMedia = request.getMethod().equals("GET") && path.matches("/posts/media/[0-9a-fA-F-]{36}");
       boolean aiPreview = request.getMethod().equals("POST") && path.equals("/posts/photos/enhance");
       if (mediaUpload
           && (!Set.of("image/jpeg", "image/png", "image/webp")
@@ -99,8 +101,8 @@ public class ProxyService {
               || request.getHeader("Content-Encoding") != null))
         throw new AppException(ErrorCode.UNSUPPORTED_MEDIA_TYPE);
       int uploadLimit = path.endsWith("/avatar") ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
-      int bodyLimit = mediaUpload ? uploadLimit : properties.maxBodyBytes();
-      long timeout = aiPreview ? 75000 : mediaUpload ? 60000 : properties.requestTimeoutMs();
+      int bodyLimit = mediaUpload ? uploadLimit : videoPost ? 22 * 1024 * 1024 : properties.maxBodyBytes();
+      long timeout = aiPreview ? 75000 : (mediaUpload || videoPost || postMedia) ? 60000 : properties.requestTimeoutMs();
       if (request.getContentLengthLong() > bodyLimit)
         throw new AppException(ErrorCode.REQUEST_TOO_LARGE);
       byte[] body = readBounded(request.getInputStream(), 413, bodyLimit);
@@ -131,7 +133,9 @@ public class ProxyService {
           boolean momentImage = request.getMethod().equals("GET") && path.matches("/moments/[0-9a-f-]{36}/image");
           int responseLimit = aiPreview
               ? 28 * 1024 * 1024
-              : momentImage ? 5 * 1024 * 1024 : properties.maxBodyBytes();
+              : postMedia
+                  ? 16 * 1024 * 1024
+                  : momentImage ? 5 * 1024 * 1024 : properties.maxBodyBytes();
           result = readBounded(stream, 502, responseLimit);
         } catch (IOException e) {
           if (expired.get())

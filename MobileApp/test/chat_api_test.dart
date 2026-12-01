@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -97,7 +98,7 @@ void main() {
           android: true,
           explicitApi: false,
         ),
-        'http://10.0.2.2:8083',
+        'http://127.0.0.1:8083',
       );
       expect(
         ApiConstants.resolveChatSocketUrl(
@@ -135,4 +136,53 @@ void main() {
       );
     }
   });
+  test(
+    'chat post image sends Bearer header, caches preview bytes, and refreshes on 401',
+    () async {
+      final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      );
+      final seenAuth = <String?>[];
+      final seenUrls = <Uri>[];
+      final users = UserApiClient(
+        session: session,
+        refreshSession: (_) async =>
+            AuthSession.fromJson({...session.toJson(), 'accessToken': 'fresh'}),
+        auth: AuthApiClient(
+          baseUrl: 'http://localhost:8080',
+          httpClient: MockClient((request) async {
+            if (request.url.path.endsWith('/me')) {
+              return json({'id': 'me'});
+            }
+            seenUrls.add(request.url);
+            seenAuth.add(request.headers['Authorization']);
+            if (request.headers['Authorization'] == 'Bearer old') {
+              return json({}, 401);
+            }
+            return http.Response.bytes(
+              png,
+              200,
+              headers: {'content-type': 'image/jpeg'},
+            );
+          }),
+        ),
+      );
+      final api = ChatApi(users);
+      const mediaKey = '/posts/media/11111111-1111-4111-8111-111111111111';
+      final first = await api.postImage(mediaKey);
+      final second = await api.postImage(mediaKey);
+      expect(first, Uint8List.fromList(png));
+      expect(second, Uint8List.fromList(png));
+      expect(seenAuth, ['Bearer old', 'Bearer fresh']);
+      expect(
+        seenUrls.last.toString(),
+        'http://localhost:8080/posts/media/11111111-1111-4111-8111-111111111111?preview=true',
+      );
+      await expectLater(
+        api.postImage('https://evil.example/image.png'),
+        throwsFormatException,
+      );
+      expect(seenUrls, hasLength(2));
+    },
+  );
 }

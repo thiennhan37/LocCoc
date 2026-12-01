@@ -244,6 +244,9 @@ class UserApiClient {
   Future<Uint8List> postImage(String id, {bool preview = false}) =>
       _momentBinary((token) => auth.postImage(id, token, preview: preview));
 
+  Future<Uint8List> postVideo(String id) =>
+      _momentBinary((token) => auth.postVideo(id, token));
+
   Future<Uint8List> momentImage(String id) =>
       _momentBinary((token) => auth.momentImage(id, token));
 

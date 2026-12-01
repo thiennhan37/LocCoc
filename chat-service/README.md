@@ -108,7 +108,7 @@ CHAT_TEST_DB_URL='postgres://postgres:test-only@127.0.0.1:55483/chat_test' \
 
 ## Phản hồi bài đăng kèm ảnh
 
-POST messages nhận `postId` UUID tùy chọn cùng `text` và `clientMessageId`. Server gọi `POST_SERVICE_URL` (mặc định `http://127.0.0.1:8087`) với JWT của người gửi để kiểm tra quyền xem và xác nhận chủ bài là người nhận. Client không gửi URL ảnh.
+POST messages nhận `postId` UUID tùy chọn cùng `text` và `clientMessageId`. Server gọi `POST_SERVICE_URL` (mặc định `http://127.0.0.1:8089`) với JWT của người gửi để kiểm tra quyền xem và xác nhận chủ bài là người nhận. Client không gửi URL ảnh.
 
 Chạy `pnpm db:migrate:chat` trước khi khởi động bản mới: migration `AddPostAttachment1794787200000` chỉ thêm cột nullable `messages.post_attachment`, giữ nguyên tin cũ. Metadata `{postId, mediaKey}` đi cùng tin nhắn, inbox, lịch sử và event realtime. Ảnh gốc vẫn ở kho của post-service; không tạo bản sao. Ảnh không còn khả dụng thì mobile hiển thị thông báo thay thế và giữ nội dung chữ.
 

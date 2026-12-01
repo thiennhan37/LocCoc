@@ -51,6 +51,31 @@ public class MomentImages {
   public byte[] preview(byte[] png) {
     return jpeg(png,960,0.82f);
   }
+  /** Compact JPEG placeholder card for video posts on image-only surfaces (chat/calendar). */
+  public byte[] videoPreview(Integer durationMs) {
+    var rgb=new BufferedImage(640,640,BufferedImage.TYPE_INT_RGB);
+    var g=rgb.createGraphics();
+    try {
+      g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+      g.setColor(new Color(0x1C,0x1C,0x1E));
+      g.fillRect(0,0,640,640);
+      g.setColor(new Color(0xFF,0xC9,0x28));
+      g.fillOval(250,250,140,140);
+      g.setColor(new Color(0x14,0x14,0x14));
+      g.fillPolygon(new int[]{302,302,356},new int[]{290,350,320},3);
+      if(durationMs!=null && durationMs>0) {
+        int secs=Math.max(1,(durationMs+500)/1000);
+        g.setColor(new Color(0xCC,0xCC,0xD0));
+        g.setFont(new Font(Font.SANS_SERIF,Font.BOLD,26));
+        g.drawString("0:0"+Math.min(9,secs),296,434);
+      }
+    } finally { g.dispose(); }
+    try {
+      var out=new ByteArrayOutputStream();
+      ImageIO.write(rgb,"jpeg",out);
+      return out.toByteArray();
+    } catch(IOException e) { throw invalid(); }
+  }
   private byte[] jpeg(byte[] png,int maxDimension,float quality) {
     try {
       var source=ImageIO.read(new ByteArrayInputStream(png));

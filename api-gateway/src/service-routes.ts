@@ -1,5 +1,6 @@
 export const SERVICE_ROUTES = {
   posts: {
+    // Includes /posts/photos, /posts/videos (<=7s), /posts/media/:id, /posts/feed, reactions.
     prefix: '/posts',
     urlConfigKey: 'POST_SERVICE_URL',
   },
@@ -21,6 +22,7 @@ export const SERVICE_ROUTES = {
     urlConfigKey: 'AI_SERVICE_URL',
   },
   chat: {
+    // Includes /chat/conversations, /chat/notes (Messenger Notes + replies), and /chat/gifs/:file.
     prefix: '/chat',
     urlConfigKey: 'CHAT_SERVICE_URL',
   },

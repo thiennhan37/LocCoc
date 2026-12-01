@@ -98,14 +98,16 @@ val configureDebugApiReverse = tasks.register("configureDebugApiReverse") {
                 .map { it.trim().split(Regex("\\s+")) }
                 .filter { it.size >= 2 && it[1] == "device" }
                 .forEach { device ->
-                    val forwarding = debugCommandProviders.exec {
-                        commandLine(adbPath, "-s", device[0], "reverse", "tcp:8080", "tcp:8080")
-                        isIgnoreExitValue = true
-                    }
-                    if (forwarding.result.get().exitValue != 0) {
-                        logger.warn("Cannot forward local API to ${device[0]}; use an explicit API_BASE_URL.")
-                    } else {
-                        logger.lifecycle("Local API Gateway forwarded on port 8080 for ${device[0]}")
+                    listOf(8080, 8083).forEach { port ->
+                        val forwarding = debugCommandProviders.exec {
+                            commandLine(adbPath, "-s", device[0], "reverse", "tcp:$port", "tcp:$port")
+                            isIgnoreExitValue = true
+                        }
+                        if (forwarding.result.get().exitValue != 0) {
+                            logger.warn("Cannot forward local port $port to ${device[0]}; use an explicit API_BASE_URL / CHAT_SOCKET_URL.")
+                        } else {
+                            logger.lifecycle("Local port $port forwarded for ${device[0]}")
+                        }
                     }
                 }
         } catch (error: Exception) {

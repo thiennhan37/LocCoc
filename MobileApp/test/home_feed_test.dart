@@ -125,7 +125,7 @@ void main() {
     expect(button, findsOneWidget);
     await tester.tap(button);
     await tester.pumpAndSettle();
-    expect(find.text('Tất cả'), findsOneWidget);
+    expect(find.byKey(const ValueKey('gallery-author-picker')), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(button, findsOneWidget);

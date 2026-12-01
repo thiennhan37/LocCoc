@@ -29,6 +29,7 @@ public class MomentService {
   }
   public Map<String,Object> view(Post p) {
     var row=new LinkedHashMap<String,Object>();row.put("id",p.getId());row.put("caption",p.getCaption());
+    row.put("mediaType",(int)p.getMediaType());row.put("durationMs",p.getDurationMs());row.put("mediaKey",p.getMediaKey());
     row.put("tags",json.readTree(p.getTagsJson()==null?"[]":p.getTagsJson()));row.put("capturedAt",p.captured());row.put("albumId",p.getAlbumId());row.put("place",p.getPlace());
     row.put("state",p.getState());row.put("visibility",p.getVisibility());row.put("indexStatus",p.getIndexStatus());row.put("imagePath","active".equals(p.getState())?"/moments/"+p.getId()+"/image":null);return row;
   }
@@ -66,7 +67,9 @@ public class MomentService {
     });
   }
   public byte[] image(String token,UUID id) {
-    UUID owner=identity.resolve(token);owned(owner,id,true);var result=storage.read(id);owned(identity.resolve(token),id,true);return result;
+    UUID owner=identity.resolve(token);var p=owned(owner,id,true);
+    byte[] result=p.getMediaType()==1?images.videoPreview(p.getDurationMs()):storage.read(id);
+    owned(identity.resolve(token),id,true);return result;
   }
   public Map<String,Object> list(String token,int limit,String cursor) {
     UUID owner=identity.resolve(token);if(limit<1 || limit>50) throw new AppException(ErrorCode.INVALID_PARAMETER);
@@ -93,6 +96,7 @@ public class MomentService {
       accounts.lock(owner);
       var p=posts.lockById(id).orElseThrow(()->new AppException(ErrorCode.ROUTE_NOT_FOUND));
       if(!p.getOwnerId().equals(owner) || p.getDeletedAt()!=null || !"active".equals(p.getState())) throw new AppException(ErrorCode.ROUTE_NOT_FOUND);
+      if(p.getMediaType()==1) { p.indexStatus("ready");return; }
       p.indexStatus("pending");jobs.enqueue(p,"index");
     });
   }

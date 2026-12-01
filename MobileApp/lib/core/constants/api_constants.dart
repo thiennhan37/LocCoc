@@ -38,7 +38,7 @@ class ApiConstants {
     final api = Uri.parse(apiBaseUrl);
     return Uri(
       scheme: api.scheme,
-      host: !explicitApi && android ? '10.0.2.2' : api.host,
+      host: api.host,
       port: 8083,
     ).toString();
   }
@@ -56,6 +56,7 @@ class ApiConstants {
   static const changePasswordPath = '/auth/change-password';
   static const postsPath = '/posts';
   static const photoPostsPath = '/posts/photos';
+  static const videoPostsPath = '/posts/videos';
   static const feedPath = '/posts/feed';
   static String seenPath(String id) => '/posts/${Uri.encodeComponent(id)}/seen';
   static Uri get login => Uri.parse(baseUrl).resolve(loginPath);

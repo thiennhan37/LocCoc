@@ -141,9 +141,9 @@ export class SocialRepository {
     return row!;
   }
 
-  async feedAuthors(id: string): Promise<{id: string; username: string; displayName: string | null}[]> {
-    const rows: {id: string; username: string; displayName: string | null}[] = await this.db!.query(
-      `SELECT u.id,u.username,u.display_name AS "displayName" FROM users u
+  async feedAuthors(id: string): Promise<{id: string; username: string; displayName: string | null; avatarUrl: string | null}[]> {
+    const rows: {id: string; username: string; displayName: string | null; avatarUrl: string | null}[] = await this.db!.query(
+      `SELECT u.id,u.username,u.display_name AS "displayName",u.avatar_url AS "avatarUrl" FROM users u
        LEFT JOIN friendships f ON f.user_low_id=LEAST($1::uuid,u.id) AND f.user_high_id=GREATEST($1::uuid,u.id)
        WHERE (u.id=$1 OR f.id IS NOT NULL) AND u.username IS NOT NULL
          AND u.deleted_at IS NULL AND u.account_status='active'

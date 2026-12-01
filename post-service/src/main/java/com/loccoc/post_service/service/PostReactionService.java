@@ -11,7 +11,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class PostReactionService {
-  private static final Set<String> ALLOWED=Set.of("💛","🔥","😍","😂","👏");
+  public static final List<String> ALLOWED_LIST=List.of(
+      "💛","🔥","😍","😂","👏",
+      "🥰","💗","🫶","🤩","😭",
+      "😮","🥺","😡","🎉","👍",
+      "💯","✨","🙏","🤭","😎",
+      "😴","🤔","🥳","👀");
+  private static final Set<String> ALLOWED=Set.copyOf(ALLOWED_LIST);
   private final FeedAudienceClient audienceClient;
   private final PostRepository posts;
   private final PostReactionRepository reactions;

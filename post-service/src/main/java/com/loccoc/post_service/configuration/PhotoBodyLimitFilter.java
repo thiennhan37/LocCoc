@@ -9,6 +9,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class PhotoBodyLimitFilter extends OncePerRequestFilter {
   private static final int LIMIT=8*1024*1024;
+  private static final int VIDEO_LIMIT=22*1024*1024;
   @Override protected boolean shouldNotFilter(HttpServletRequest request) {
     return !(request.getRequestURI().startsWith("/posts") || request.getRequestURI().startsWith("/moments"));
   }
@@ -16,7 +17,13 @@ public class PhotoBodyLimitFilter extends OncePerRequestFilter {
       throws IOException,ServletException {
     response.setHeader("Cache-Control","private, no-store");
     if(java.util.Set.of("GET","HEAD","DELETE").contains(request.getMethod())) { chain.doFilter(request,response);return; }
-    int limit=request.getMethod().equals("PUT") && request.getRequestURI().matches("/moments/[0-9a-fA-F-]{36}/image") ? 10*1024*1024 : (request.getRequestURI().equals("/posts/photos") || request.getRequestURI().equals("/posts/photos/enhance")) ? LIMIT : 64*1024;
+    int limit=request.getMethod().equals("PUT") && request.getRequestURI().matches("/moments/[0-9a-fA-F-]{36}/image")
+        ? 10*1024*1024
+        : request.getMethod().equals("POST") && request.getRequestURI().equals("/posts/videos")
+            ? VIDEO_LIMIT
+            : (request.getRequestURI().equals("/posts/photos") || request.getRequestURI().equals("/posts/photos/enhance"))
+                ? LIMIT
+                : 64*1024;
     if(request.getHeader("Content-Encoding")!=null) { response.setStatus(415);return; }
     byte[] body=request.getContentLengthLong()>limit ? null : request.getInputStream().readNBytes(limit+1);
     if(body==null || body.length>limit) {

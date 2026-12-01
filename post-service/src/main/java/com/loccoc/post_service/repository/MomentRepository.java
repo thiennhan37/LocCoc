@@ -12,7 +12,7 @@ public class MomentRepository {
   public MomentRepository(EntityManager em) { this.em=em; }
   public List<Post> list(UUID owner,Instant before,UUID id,int limit) {
     String after=before==null?"":" and (coalesce(p.capturedAt,p.createdAt)<:before or (coalesce(p.capturedAt,p.createdAt)=:before and p.id<:id))";
-    var q=em.createQuery("select p from Post p where p.ownerId=:owner and p.deletedAt is null and p.state='active' and p.mediaType=0 and p.mediaKey=concat('/posts/media/',cast(p.id as string))"+after+" order by coalesce(p.capturedAt,p.createdAt) desc,p.id desc",Post.class).setParameter("owner",owner).setMaxResults(limit);
+    var q=em.createQuery("select p from Post p where p.ownerId=:owner and p.deletedAt is null and p.state='active' and p.mediaType in (0,1) and p.mediaKey=concat('/posts/media/',cast(p.id as string))"+after+" order by coalesce(p.capturedAt,p.createdAt) desc,p.id desc",Post.class).setParameter("owner",owner).setMaxResults(limit);
     if(before!=null) q.setParameter("before",before).setParameter("id",id);return q.getResultList();
   }
   public List<Post> textPage(UUID owner,MomentSearch dto,int offset) {
@@ -23,7 +23,7 @@ public class MomentRepository {
     return searchQuery(owner,dto,assets).setMaxResults(400).getResultList();
   }
   private TypedQuery<Post> searchQuery(UUID owner,MomentSearch dto,Collection<UUID> assets) {
-    String where="p.ownerId=:owner and p.deletedAt is null and p.state='active' and p.mediaType=0 and p.mediaKey=concat('/posts/media/',cast(p.id as string))";
+    String where="p.ownerId=:owner and p.deletedAt is null and p.state='active' and p.mediaType in (0,1) and p.mediaKey=concat('/posts/media/',cast(p.id as string))";
     if(dto.albumId()!=null) where+=" and p.albumId=:album";
     if(dto.place()!=null && !dto.place().isBlank()) where+=" and lower(p.place)=:place";
     if(dto.dateFrom()!=null) where+=" and coalesce(p.capturedAt,p.createdAt)>=:from";

@@ -5,6 +5,7 @@ import 'post_actions.dart';
 import 'package:flutter/material.dart';
 import '../application/feed_controller.dart';
 import '../data/feed_api.dart';
+import 'moment_video_player.dart';
 import 'view_dwell.dart';
 
 class FeedSliver extends StatelessWidget {
@@ -172,12 +173,14 @@ class _FeedCardState extends State<_FeedCard> {
   bool _loaded = false;
   int _retry = 0;
   Future<Uint8List>? _protectedImage;
+  Future<Uint8List>? _protectedVideo;
   @override
   void didUpdateWidget(covariant _FeedCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller.api != widget.controller.api ||
         oldWidget.post.id != widget.post.id) {
       _protectedImage = null;
+      _protectedVideo = null;
       _loaded = false;
     }
   }
@@ -194,7 +197,7 @@ class _FeedCardState extends State<_FeedCard> {
     final post = widget.post;
     String? url;
     try {
-      if (post.mediaType == 0) {
+      if (post.mediaType == 0 || post.mediaType == 1) {
         url = widget.controller.api.imageUri(post.mediaKey).toString();
       }
     } catch (_) {
@@ -263,6 +266,51 @@ class _FeedCardState extends State<_FeedCard> {
                                         textAlign: TextAlign.center,
                                       ),
                                     )
+                                  : post.mediaType == 1
+                                  ? widget.controller.api is ProtectedFeedVideos
+                                        ? FutureBuilder<Uint8List>(
+                                            future: _protectedVideo ??=
+                                                (widget.controller.api
+                                                        as ProtectedFeedVideos)
+                                                    .video(post.mediaKey),
+                                            builder: (context, snapshot) {
+                                              if (snapshot.hasData) {
+                                                return MomentVideoPlayer(
+                                                  key: ValueKey(
+                                                    'post-video-${post.id}',
+                                                  ),
+                                                  bytes: snapshot.data!,
+                                                  active: widget.active,
+                                                  caption: post.caption,
+                                                  onReady: _imageReady,
+                                                );
+                                              }
+                                              _imageReady(false);
+                                              if (snapshot.hasError) {
+                                                return Center(
+                                                  child: TextButton(
+                                                    onPressed: () => setState(
+                                                      () => _protectedVideo =
+                                                          null,
+                                                    ),
+                                                    child: const Text(
+                                                      'Tải lại video',
+                                                    ),
+                                                  ),
+                                                );
+                                              }
+                                              return const Center(
+                                                child:
+                                                    CircularProgressIndicator(),
+                                              );
+                                            },
+                                          )
+                                        : const Center(
+                                            child: Text(
+                                              'Video này chưa có bản xem trước.',
+                                              textAlign: TextAlign.center,
+                                            ),
+                                          )
                                   : widget.controller.api is ProtectedFeedImages
                                   ? FutureBuilder<Uint8List>(
                                       future: _protectedImage ??=

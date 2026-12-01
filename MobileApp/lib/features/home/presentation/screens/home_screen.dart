@@ -10,6 +10,7 @@ import '../../application/camera_session.dart';
 import '../../../posts/application/feed_controller.dart';
 import '../../../posts/data/feed_api.dart';
 import '../../../posts/presentation/feed_sliver.dart';
+import '../../../posts/presentation/moment_video_player.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../../../core/widgets/user_cover.dart';
 import '../../../../core/widgets/full_screen_image_viewer.dart';
@@ -22,10 +23,13 @@ import '../../../auth/presentation/widgets/session_boundary.dart';
 import 'capture_moment_screen.dart';
 import '../../../posts/presentation/photo_editor_screen.dart';
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 import '../../../chat/data/chat_api.dart';
 import '../../../chat/data/chat_socket_client.dart';
 import '../../../chat/presentation/chat_controller.dart';
 import '../../../chat/presentation/chat_screens.dart';
+import '../../../chat/presentation/note_modals.dart';
+import '../../../chat/presentation/notes_bar.dart';
 import '../../../notifications/data/notification_api.dart';
 import '../../../notifications/data/push_notifications.dart';
 import '../../../notifications/presentation/notifications_screen.dart';
@@ -97,6 +101,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? _memoriesMoreError;
   int _memoriesRevision = 0;
   final Map<String, Future<Uint8List>> _memoryImages = {};
+  final Map<String, Future<Uint8List>> _memoryVideos = {};
 
   Future<void> _refreshHome() async {
     await Future.wait([
@@ -166,9 +171,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<Uint8List> _getMemoryVideo(String id) {
+    final existing = _memoryVideos[id];
+    if (existing != null) return existing;
+    late final Future<Uint8List> pending;
+    pending = _effectiveUserApi.postVideo(id).catchError((Object e, StackTrace s) {
+      if (identical(_memoryVideos[id], pending)) _memoryVideos.remove(id);
+      Error.throwWithStackTrace(e, s);
+    });
+    _memoryVideos[id] = pending;
+    return pending;
+  }
+
   void _retryMemoryImage(String id) {
     setState(() {
       _memoryImages.remove(id);
+      _memoryVideos.remove(id);
     });
   }
 
@@ -213,12 +231,78 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _socialVersion = 0;
   PushNotifications? _push;
   ChatController? _chat;
+  ChatController? _notesController;
   ChatController _createChatController() =>
       widget.chatControllerFactory?.call() ??
       ChatController(
         api: ChatApi(_effectiveUserApi),
         socket: ChatSocketClient(),
       );
+
+  void _onNotesChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _disposeNotesController() {
+    _notesController?.removeListener(_onNotesChanged);
+    _notesController?.dispose();
+    _notesController = null;
+  }
+
+  ChatController? _ensureNotesController() {
+    if (!_realSession ||
+        !session.authenticated ||
+        session.accessToken.isEmpty ||
+        _isLoggingOut ||
+        _isDeletingAccount) {
+      return null;
+    }
+    return _notesController ??= _createChatController()
+      ..addListener(_onNotesChanged);
+  }
+
+  Future<void> _refreshFriendsNotes() async {
+    final ctrl = _ensureNotesController();
+    if (ctrl != null) await ctrl.loadNotes();
+  }
+
+  Future<void> _openFriendsNoteComposer() async {
+    if (!_realSession) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Hãy đăng nhập tài khoản thật để đăng ghi chú.'),
+        ),
+      );
+      return;
+    }
+    final ctrl = _ensureNotesController();
+    if (ctrl == null || ctrl.expired) return;
+    await showNoteComposerModal(
+      context: context,
+      controller: ctrl,
+      selfDisplayName: _displayName,
+      selfAvatarUrl: _profile?['avatarUrl'] as String?,
+    );
+  }
+
+  Future<void> _openFriendsNoteReply(ChatNote note) async {
+    final ctrl = _ensureNotesController();
+    if (ctrl == null || ctrl.expired) return;
+    final conversationId = await showNoteReplyModal(
+      context: context,
+      controller: ctrl,
+      note: note,
+    );
+    if (conversationId != null && mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              ChatDetailScreen(controller: ctrl, conversationId: conversationId),
+        ),
+      );
+      if (mounted) unawaited(_refreshFriendsNotes());
+    }
+  }
 
   Future<void> _openChat() async {
     if (!_realSession ||
@@ -231,12 +315,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => ChatInboxScreen(controller: controller),
+          builder: (_) => ChatInboxScreen(
+            controller: controller,
+            selfDisplayName: _displayName,
+            selfAvatarUrl: _realSession
+                ? (_profile?['avatarUrl'] as String?)
+                : null,
+          ),
         ),
       );
     } finally {
       controller.dispose();
       if (identical(_chat, controller)) _chat = null;
+    }
+    if (mounted && _notesController != null) {
+      unawaited(_notesController!.loadNotes());
     }
   }
 
@@ -304,6 +397,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_realSession) unawaited(_feed.refresh());
     if (_realSession && _currentTab == HomeTab.memories) {
       unawaited(_calendar.refresh());
+    }
+    if (_realSession && _currentTab == HomeTab.friends) {
+      unawaited(_refreshFriendsNotes());
     }
     _authService.addReplacementCleanup(_prepareSessionReplacement);
     WidgetsBinding.instance.addObserver(this);
@@ -407,6 +503,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         !_isDeletingAccount) {
       unawaited(_refreshNotifications());
       unawaited(_refreshSocialSummary());
+      if (_currentTab == HomeTab.friends && _realSession) {
+        unawaited(_refreshFriendsNotes());
+      }
       unawaited(_push?.sync());
     }
   }
@@ -418,6 +517,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _calendar.dispose();
     _authService.removeReplacementCleanup(_prepareSessionReplacement);
     _chat?.dispose();
+    _disposeNotesController();
     WidgetsBinding.instance.removeObserver(this);
     _notificationTimer?.cancel();
     _push?.dispose();
@@ -691,6 +791,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _memoriesMoreError = null;
     _memories.clear();
     _memoryImages.clear();
+    _memoryVideos.clear();
+    _disposeNotesController();
     _push?.dispose();
   }
 
@@ -948,38 +1050,92 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
   );
 
-  Widget _buildProtectedPhoto(FeedApi api, FeedPost post) =>
-      FutureBuilder<Uint8List>(
-        future: (api as ProtectedFeedImages).image(post.mediaKey),
-        builder: (_, snapshot) {
-          if (snapshot.hasData) {
-            return Image.memory(
-              snapshot.data!,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) =>
-                  const Icon(Icons.broken_image_outlined),
-            );
-          }
-          return Icon(
-            snapshot.hasError
-                ? Icons.broken_image_outlined
-                : Icons.photo_outlined,
-          );
-        },
+  Widget _buildProtectedPhoto(
+    FeedApi api,
+    FeedPost post, {
+    bool interactiveVideo = false,
+    bool autoPlayVideo = false,
+  }) {
+    if (post.mediaType == 1 && api is ProtectedFeedVideos) {
+      return ProtectedVideoView(
+        api: api as ProtectedFeedVideos,
+        post: post,
+        interactive: interactiveVideo,
+        autoPlay: autoPlayVideo,
       );
+    }
+    Future<Uint8List> future;
+    try {
+      future = (api as ProtectedFeedImages).image(post.mediaKey);
+    } on FormatException {
+      return const Center(
+        child: Icon(Icons.image_not_supported_outlined, color: Colors.white54),
+      );
+    }
+    return FutureBuilder<Uint8List>(
+      future: future,
+      builder: (_, snapshot) {
+        if (snapshot.hasData) {
+          return Image.memory(
+            snapshot.data!,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const Center(
+              child: Icon(Icons.broken_image_outlined, color: Colors.white54),
+            ),
+          );
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Icon(
+              snapshot.error is FormatException
+                  ? Icons.image_not_supported_outlined
+                  : Icons.broken_image_outlined,
+              color: Colors.white54,
+            ),
+          );
+        }
+        return const Center(
+          child: Icon(Icons.photo_outlined, color: Colors.white38),
+        );
+      },
+    );
+  }
 
   Future<void> _openPhotoGallery() async {
-    final controller = GalleryController(
+    var selectedAuthor = _selectedAuthor;
+    final feedApi = AuthorFeedApi(
       SessionFeedApi(_effectiveUserApi),
-      session.user.id,
+      () => selectedAuthor.id,
     );
+    final controller = GalleryController(feedApi, session.user.id);
     if (_realSession) unawaited(controller.refresh());
     try {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => PhotoGalleryScreen(
             controller: controller,
+            initialAuthor: selectedAuthor,
+            onChooseAuthor: _realSession
+                ? (galleryContext, current) => showAuthorPicker(
+                    galleryContext,
+                    api: _effectiveUserApi,
+                    selfName: _displayName,
+                    selfAvatar: _profile?['avatarUrl'] as String?,
+                    selectedId: current.id,
+                    hasSelection: true,
+                  )
+                : null,
+            onAuthorSelected: (choice) async {
+              selectedAuthor = choice;
+              await controller.refresh(clear: true);
+            },
             imageBuilder: (post) => _buildProtectedPhoto(controller.api, post),
+            detailMediaBuilder: (post) => _buildProtectedPhoto(
+              controller.api,
+              post,
+              interactiveVideo: true,
+              autoPlayVideo: true,
+            ),
           ),
         ),
       );
@@ -1042,6 +1198,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       api: _effectiveUserApi,
       selfName: _displayName,
       selfAvatar: _profile?['avatarUrl'] as String?,
+      selectedId: _selectedAuthor.id,
+      hasSelection: true,
     );
     if (!mounted) return;
     setState(() => _authorMenuOpen = false);
@@ -1067,18 +1225,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               backgroundColor: const Color(0xFF202020),
             ),
             icon: const Icon(Icons.grid_view_rounded, color: Colors.white),
-          ),
-          IconButton.filledTonal(
-            tooltip: 'Thông báo',
-            onPressed: _realSession ? _openNotifications : null,
-            style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFF202020),
-            ),
-            icon: Badge(
-              isLabelVisible: _unseenCount > 0,
-              label: Text('$_unseenCount'),
-              child: const Icon(Icons.campaign_outlined, color: Colors.white),
-            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1250,107 +1396,289 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       {'name': 'Linh', 'asset': 'assets/images/story_linh_clean.png'},
       {'name': 'Bân', 'asset': 'assets/images/story_ban_clean.png'},
     ];
+    final notesCtrl = _notesController;
+    final myNote = _realSession ? notesCtrl?.myNote : null;
+    final friendNotes = _realSession
+        ? (notesCtrl?.friendNotes ?? const <ChatNote>[])
+        : const <ChatNote>[];
+    final hasAnyBubble = myNote != null || friendNotes.isNotEmpty;
+    final labelExtra = MediaQuery.textScalerOf(context).scale(11) * 1.5;
+    final rowHeight = (hasAnyBubble ? 120.0 : 72.0) + labelExtra;
+    final selfAvatarUrl = _realSession
+        ? (_profile?['avatarUrl'] as String? ?? myNote?.author.avatarUrl)
+        : null;
 
     return SizedBox(
-      height: 70 + MediaQuery.textScalerOf(context).scale(11) * 1.5,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        children: [
-          // Invite friends button
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: GestureDetector(
-              onTap: _openCamera,
-              child: Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: HomeColors.coralLight,
-                      border: Border.all(
-                        color: HomeColors.coralBorder,
-                        width: 1.5,
+      height: rowHeight,
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(
+          dragDevices: const {
+            PointerDeviceKind.touch,
+            PointerDeviceKind.mouse,
+            PointerDeviceKind.trackpad,
+          },
+        ),
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          children: [
+            // 1. Plus button ("Đăng ghi chú") — always keeps the '+' circle icon
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: GestureDetector(
+                key: const Key('friends-post-note-button'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _openFriendsNoteComposer,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _buildPostNoteCircle(),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Đăng ghi chú',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: HomeColors.textSecondary,
                       ),
                     ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.add_rounded,
-                        color: HomeColors.primary,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Thêm tin',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: HomeColors.textSecondary,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
 
-          // Friend stories
-          ...stories.map((story) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: HomeColors.primary, width: 2.2),
-                      color: Colors.white,
+            // 2. Current user's active note ("Ghi chú của bạn"), shown when available
+            if (myNote != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: GestureDetector(
+                  key: const Key('friends-my-note-item'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _openFriendsNoteComposer,
+                  child: SizedBox(
+                    width: 88,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.bottomCenter,
+                            children: [
+                              Positioned(
+                                bottom: 0,
+                                child: Container(
+                                  width: 56,
+                                  height: 56,
+                                  padding: const EdgeInsets.all(2.2),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: HomeColors.primary,
+                                      width: 2.2,
+                                    ),
+                                  ),
+                                  child: UserAvatar(
+                                    avatarUrl: selfAvatarUrl,
+                                    displayName: _displayName,
+                                    size: 51,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                child: Align(
+                                  alignment: Alignment.topCenter,
+                                  child: NoteSpeechBubble(
+                                    content: myNote.content,
+                                    gifUri: notesCtrl?.gifUri(myNote.gifUrl),
+                                    compact: true,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Ghi chú của bạn',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: HomeColors.textPrimary,
+                          ),
+                        ),
+                      ],
                     ),
-                    padding: const EdgeInsets.all(2.5),
-                    child: ClipOval(
-                      child: _buildSafeAssetImage(
-                        story['asset']!,
-                        fallback: Container(
-                          color: HomeColors.primarySoft,
-                          child: Center(
-                            child: Text(
-                              story['name']![0],
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: HomeColors.primary,
+                  ),
+                ),
+              ),
+
+            // 3. Active notes from real friends (with speech bubbles & Reply-to-DM)
+            ...friendNotes.map((note) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: GestureDetector(
+                  key: Key('friends-note-item-${note.userId}'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _openFriendsNoteReply(note),
+                  child: SizedBox(
+                    width: 88,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.bottomCenter,
+                            children: [
+                              Positioned(
+                                bottom: 0,
+                                child: Container(
+                                  width: 56,
+                                  height: 56,
+                                  padding: const EdgeInsets.all(2.2),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: HomeColors.primary,
+                                      width: 2.2,
+                                    ),
+                                  ),
+                                  child: UserAvatar(
+                                    avatarUrl: note.author.avatarUrl,
+                                    displayName: note.author.displayName,
+                                    size: 51,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                child: Align(
+                                  alignment: Alignment.topCenter,
+                                  child: NoteSpeechBubble(
+                                    content: note.content,
+                                    gifUri: notesCtrl?.gifUri(note.gifUrl),
+                                    compact: true,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          note.author.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: HomeColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+
+            // 4. Friend icons preserved as before
+            ...stories.map((story) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: HomeColors.primary,
+                          width: 2.2,
+                        ),
+                        color: Colors.white,
+                      ),
+                      padding: const EdgeInsets.all(2.5),
+                      child: ClipOval(
+                        child: _buildSafeAssetImage(
+                          story['asset']!,
+                          fallback: Container(
+                            color: HomeColors.primarySoft,
+                            child: Center(
+                              child: Text(
+                                story['name']![0],
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: HomeColors.primary,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    story['name']!,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: HomeColors.textPrimary,
+                    const SizedBox(height: 6),
+                    Text(
+                      story['name']!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: HomeColors.textPrimary,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPostNoteCircle() {
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: HomeColors.coralLight,
+        border: Border.all(
+          color: HomeColors.coralBorder,
+          width: 1.5,
+        ),
+      ),
+      child: const Center(
+        child: Icon(
+          Icons.add_rounded,
+          color: HomeColors.primary,
+          size: 24,
+        ),
       ),
     );
   }
 
   void _selectTab(HomeTab tab) {
     setState(() => _currentTab = tab);
+    if (tab == HomeTab.friends && _realSession) {
+      unawaited(_refreshFriendsNotes());
+    }
     if (tab == HomeTab.memories && _realSession) {
       unawaited(_calendar.refresh());
     }
@@ -1366,12 +1694,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_realSession) unawaited(_calendar.refresh());
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Lịch kỷ niệm')),
-          body: MemoriesCalendar(
-            controller: _calendar,
-            enabled: _realSession,
-            imageBuilder: (post) => _buildProtectedPhoto(_calendar.api, post),
+        builder: (_) => Theme(
+          data: HomeColors.theme,
+          child: Scaffold(
+            backgroundColor: HomeColors.background,
+            appBar: AppBar(
+              backgroundColor: HomeColors.background,
+              foregroundColor: HomeColors.textPrimary,
+              surfaceTintColor: Colors.transparent,
+              title: const Text('Lịch kỷ niệm'),
+            ),
+            body: MemoriesCalendar(
+              controller: _calendar,
+              enabled: _realSession,
+              imageBuilder: (post) =>
+                  _buildProtectedPhoto(_calendar.api, post),
+              detailMediaBuilder: (post) => _buildProtectedPhoto(
+                _calendar.api,
+                post,
+                interactiveVideo: true,
+              ),
+            ),
           ),
         ),
       ),
@@ -1401,13 +1744,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFFBF9), Color(0xFFFFF5F0), Color(0xFFFFFFFF)],
-          ),
-        ),
+        color: HomeColors.background,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -1427,7 +1764,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF1E293B),
+                          color: HomeColors.textPrimary,
                         ),
                       ),
                       Container(
@@ -1436,16 +1773,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFECE5),
+                          color: HomeColors.coralLight,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFFFCCBC)),
+                          border: Border.all(color: HomeColors.coralBorder),
                         ),
                         child: const Text(
                           'Bản xem trước',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFFFF5722),
+                            color: HomeColors.primary,
                           ),
                         ),
                       ),
@@ -1477,19 +1814,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Container(
       width: double.infinity,
       height: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFFBF9), Color(0xFFFFF5F0), Color(0xFFFFFFFF)],
-        ),
-      ),
+      color: HomeColors.background,
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: RefreshIndicator(
-            color: const Color(0xFFFF5722),
+            color: HomeColors.primary,
             onRefresh: _loadMemories,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -1511,7 +1842,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               style: TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF1E293B),
+                                color: HomeColors.textPrimary,
                               ),
                             ),
                             Container(
@@ -1520,10 +1851,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFFECE5),
+                                color: HomeColors.coralLight,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: const Color(0xFFFFCCBC),
+                                  color: HomeColors.coralBorder,
                                 ),
                               ),
                               child: Text(
@@ -1533,7 +1864,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFFFF5722),
+                                  color: HomeColors.primary,
                                 ),
                               ),
                             ),
@@ -1544,7 +1875,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         key: const Key('memories_calendar'),
                         tooltip: 'Lịch kỷ niệm',
                         onPressed: _openMemoriesCalendar,
-                        icon: const Icon(Icons.calendar_month),
+                        icon: const Icon(
+                          Icons.calendar_month,
+                          color: HomeColors.textPrimary,
+                        ),
                       ),
                       Material(
                         color: Colors.transparent,
@@ -1554,15 +1888,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           child: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFFECE5),
+                              color: HomeColors.coralLight,
                               shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFFFFCCBC),
-                              ),
+                              border: Border.all(color: HomeColors.coralBorder),
                             ),
                             child: const Icon(
                               Icons.search_rounded,
-                              color: Color(0xFFFF5722),
+                              color: HomeColors.primary,
                               size: 22,
                             ),
                           ),
@@ -1570,12 +1902,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 16),
                   if (_memoriesLoading && _memories.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 48),
                       child: Center(
                         child: CircularProgressIndicator(
-                          color: Color(0xFFFF5722),
+                          color: HomeColors.primary,
                         ),
                       ),
                     )
@@ -1583,25 +1916,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: HomeColors.surface,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFFFE0D6)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFFFF5722,
-                            ).withValues(alpha: 0.06),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+                        border: Border.all(color: HomeColors.border),
                       ),
                       child: Column(
                         children: [
                           Text(
                             _memoriesError!,
                             style: const TextStyle(
-                              color: Color(0xFF64748B),
+                              color: HomeColors.textSecondary,
                               fontSize: 14,
                             ),
                           ),
@@ -1609,8 +1933,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ElevatedButton(
                             onPressed: _loadMemories,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFF5722),
-                              foregroundColor: Colors.white,
+                              backgroundColor: HomeColors.primary,
+                              foregroundColor: const Color(0xFF35100B),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -1627,31 +1951,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         horizontal: 24,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: HomeColors.surface,
                         borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: const Color(0xFFFFE0D6)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFFFF5722,
-                            ).withValues(alpha: 0.06),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+                        border: Border.all(color: HomeColors.border),
                       ),
                       child: Column(
                         children: [
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: const BoxDecoration(
-                              color: Color(0xFFFFECE5),
+                              color: HomeColors.coralLight,
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
                               Icons.photo_library_outlined,
                               size: 40,
-                              color: Color(0xFFFF5722),
+                              color: HomeColors.primary,
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -1660,7 +1975,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF1E293B),
+                              color: HomeColors.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -1669,7 +1984,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 14,
-                              color: Color(0xFF64748B),
+                              color: HomeColors.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 20),
@@ -1678,8 +1993,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             icon: const Icon(Icons.camera_alt_rounded),
                             label: const Text('Chụp khoảnh khắc'),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFF5722),
-                              foregroundColor: Colors.white,
+                              backgroundColor: HomeColors.primary,
+                              foregroundColor: const Color(0xFF35100B),
                               elevation: 2,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
@@ -1713,7 +2028,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       padding: const EdgeInsets.only(top: 16),
                       child: Text(
                         _memoriesMoreError!,
-                        style: const TextStyle(color: Color(0xFF64748B)),
+                        style: const TextStyle(color: HomeColors.textSecondary),
                       ),
                     ),
                   if (_memoriesCursor != null)
@@ -1725,7 +2040,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ? null
                             : () => _loadMemories(more: true),
                         style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFFFF5722),
+                          foregroundColor: HomeColors.primary,
                         ),
                         child: Text(
                           _memoriesLoadingMore
@@ -1743,55 +2058,112 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildGridMemoryTile(Map<String, dynamic> m) {
+  Widget _buildMemoryMedia(
+    Map<String, dynamic> m, {
+    required bool interactive,
+  }) {
     final id = m['id']?.toString() ?? '';
+    final isVideo = (m['mediaType'] as num?)?.toInt() == 1;
+    final durationMs = (m['durationMs'] as num?)?.toInt();
+
+    if (isVideo) {
+      return FutureBuilder<Uint8List>(
+        future: _getMemoryVideo(id),
+        builder: (context, snap) {
+          if (snap.hasData) {
+            return MomentVideoPlayer(
+              key: ValueKey(
+                'goc-memory-video-$id-${interactive ? 'detail' : 'thumb'}',
+              ),
+              bytes: snap.data!,
+              active: interactive,
+              autoPlay: interactive,
+              tapToTogglePlay: interactive,
+              thumbnailOnly: !interactive,
+              fallbackDurationMs: durationMs,
+            );
+          }
+          if (snap.hasError) {
+            return Center(
+              child: IconButton(
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: HomeColors.primary,
+                  size: 20,
+                ),
+                onPressed: () => _retryMemoryImage(id),
+              ),
+            );
+          }
+          return Container(
+            color: interactive ? HomeColors.background : HomeColors.surface,
+            child: Center(
+              child: SizedBox(
+                width: interactive ? 26 : 18,
+                height: interactive ? 26 : 18,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: HomeColors.primary,
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    return FutureBuilder<Uint8List>(
+      future: _getMemoryImage(id),
+      builder: (context, snap) {
+        if (snap.hasData) {
+          return Image.memory(snap.data!, fit: BoxFit.cover);
+        }
+        if (snap.hasError && !interactive) {
+          return Center(
+            child: IconButton(
+              icon: const Icon(
+                Icons.refresh_rounded,
+                color: HomeColors.primary,
+                size: 20,
+              ),
+              onPressed: () => _retryMemoryImage(id),
+            ),
+          );
+        }
+        return Container(
+          color: interactive ? HomeColors.background : HomeColors.surface,
+          child: Center(
+            child: SizedBox(
+              width: interactive ? 26 : 18,
+              height: interactive ? 26 : 18,
+              child: const CircularProgressIndicator(
+                strokeWidth: 2,
+                color: HomeColors.primary,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildGridMemoryTile(Map<String, dynamic> m) {
     final dateTag = _formatMemoryDate(m['capturedAt'] ?? m['createdAt']);
 
     return GestureDetector(
+      key: ValueKey('goc-memory-tile-${m['id']}'),
       onTap: () => _showMemoryDetailDialog(m),
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F5F9),
+          color: HomeColors.surface,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFFFE0D6)),
+          border: Border.all(color: HomeColors.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            FutureBuilder<Uint8List>(
-              future: _getMemoryImage(id),
-              builder: (context, snap) {
-                if (snap.hasData) {
-                  return Image.memory(snap.data!, fit: BoxFit.cover);
-                }
-                if (snap.hasError) {
-                  return Center(
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.refresh_rounded,
-                        color: Color(0xFFFF5722),
-                        size: 20,
-                      ),
-                      onPressed: () => _retryMemoryImage(id),
-                    ),
-                  );
-                }
-                return Container(
-                  color: const Color(0xFFFFF0EB),
-                  child: const Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Color(0xFFFF5722),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+            _buildMemoryMedia(m, interactive: false),
             Positioned(
               left: 0,
               right: 0,
@@ -1827,7 +2199,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _showMemoryDetailDialog(Map<String, dynamic> m) {
-    final id = m['id']?.toString() ?? '';
     final dateTag = _formatMemoryDate(m['capturedAt'] ?? m['createdAt']);
     final caption = (m['caption'] as String?)?.trim();
     final place = (m['place'] as String?)?.trim();
@@ -1835,11 +2206,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 480),
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         return Container(
           decoration: const BoxDecoration(
-            color: Color(0xFFFFFBF9),
+            color: HomeColors.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: EdgeInsets.fromLTRB(
@@ -1848,108 +2221,95 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             20,
             MediaQuery.of(ctx).padding.bottom + 20,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFCCBC),
-                    borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: HomeColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: AspectRatio(
-                  aspectRatio: 1.0,
-                  child: FutureBuilder<Uint8List>(
-                    future: _getMemoryImage(id),
-                    builder: (context, snap) {
-                      if (snap.hasData) {
-                        return Image.memory(snap.data!, fit: BoxFit.cover);
-                      }
-                      return Container(
-                        color: const Color(0xFFFFF0EB),
-                        child: const Center(
-                          child: CircularProgressIndicator(
-                            color: Color(0xFFFF5722),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: AspectRatio(
+                    aspectRatio: 1.0,
+                    child: _buildMemoryMedia(m, interactive: true),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (caption != null && caption.isNotEmpty) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.favorite_rounded,
+                        color: HomeColors.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          caption,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: HomeColors.textPrimary,
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (caption != null && caption.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                ],
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Icon(
-                      Icons.favorite_rounded,
-                      color: Color(0xFFFF5722),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        caption,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1E293B),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-              ],
-              Row(
-                children: [
-                  const Icon(
-                    Icons.access_time_rounded,
-                    color: Color(0xFF64748B),
-                    size: 16,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    dateTag,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  if (place != null && place.isNotEmpty) ...[
-                    const SizedBox(width: 14),
-                    const Icon(
-                      Icons.location_on_outlined,
-                      color: Color(0xFF64748B),
+                      Icons.access_time_rounded,
+                      color: HomeColors.textSecondary,
                       size: 16,
                     ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        place,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF64748B),
-                          fontWeight: FontWeight.w500,
-                        ),
+                    const SizedBox(width: 6),
+                    Text(
+                      dateTag,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: HomeColors.textSecondary,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
+                    if (place != null && place.isNotEmpty) ...[
+                      const SizedBox(width: 14),
+                      const Icon(
+                        Icons.location_on_outlined,
+                        color: HomeColors.textSecondary,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          place,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: HomeColors.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -1959,9 +2319,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildMockGridMemoryTile(Map<String, String> m) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: HomeColors.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFFE0D6)),
+        border: Border.all(color: HomeColors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -2436,7 +2796,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildRealMemoryMiniCard(Map<String, dynamic> m) {
-    final id = m['id']?.toString() ?? '';
     final tag = _formatMemoryDate(m['capturedAt'] ?? m['createdAt']);
     return GestureDetector(
       onTap: () => setState(() => _currentTab = HomeTab.memories),
@@ -2452,27 +2811,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            FutureBuilder<Uint8List>(
-              future: _getMemoryImage(id),
-              builder: (context, snap) {
-                if (snap.hasData) {
-                  return Image.memory(snap.data!, fit: BoxFit.cover);
-                }
-                return Container(
-                  color: HomeColors.surface,
-                  child: const Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: HomeColors.primary,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+            _buildMemoryMedia(m, interactive: false),
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

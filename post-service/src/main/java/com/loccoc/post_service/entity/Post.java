@@ -22,6 +22,7 @@ public class Post {
   @Column(length = 1000) private String caption;
   private Integer width;
   private Integer height;
+  @Column(name = "duration_ms") private Integer durationMs;
   @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
   @Column(name = "deleted_at") private Instant deletedAt;
 
@@ -46,6 +47,13 @@ public class Post {
   }
   public void reserve(String hash) { this.uploadHash=hash; }
   public void activate(int width,int height) { this.state="active"; this.width=width; this.height=height; this.indexStatus="pending"; }
+  public void activateVideo(int width, int height, int durationMs) {
+    this.state = "active";
+    this.width = width;
+    this.height = height;
+    this.durationMs = durationMs;
+    this.indexStatus = "ready";
+  }
   public void tombstone() { if(deletedAt==null) deletedAt=Instant.now(); state="deleted"; }
   public void indexStatus(String value) { indexStatus=value; }
   public UUID asset() { return assetId==null ? id : assetId; }

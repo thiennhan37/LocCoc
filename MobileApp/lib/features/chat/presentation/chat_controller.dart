@@ -66,8 +66,12 @@ class ChatController extends ChangeNotifier {
   int _inboxGeneration = 0;
   String? _socketToken, _visible;
   String? error;
-  bool connected = false, inboxLoading = false;
+  bool connected = false, inboxLoading = false, notesLoading = false;
   String? nextCursor;
+  ChatNote? _myNote;
+  final _friendNotes = <String, ChatNote>{};
+  List<PresetGifItem> _presetGifs = const [];
+  int _notesGeneration = 0;
   ChatController({
     required this.api,
     required this.socket,
@@ -92,6 +96,48 @@ class ChatController extends ChangeNotifier {
       return null;
     }
     return origin.resolve(attachment.mediaKey);
+  }
+
+  Future<Uint8List>? postImage(ChatPostAttachment attachment) {
+    if (_expired || postImageUri(attachment) == null) return null;
+    if (api case final ProtectedChatImages images) {
+      return images.postImage(attachment.mediaKey);
+    }
+    return null;
+  }
+
+  bool get supportsNotes => api is ChatNotesRepository;
+  ChatNote? get myNote =>
+      _valid && _myNote != null && !_myNote!.isExpired ? _myNote : null;
+  List<ChatNote> get friendNotes {
+    if (!_valid) return const [];
+    final active =
+        _friendNotes.values.where((n) => !n.isExpired && !n.mine).toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return List.unmodifiable(active);
+  }
+
+  List<PresetGifItem> get presetGifs => _presetGifs;
+
+  Uri? gifUri(String? gifUrl) {
+    if (!_valid || gifUrl == null || gifUrl.trim().isEmpty) return null;
+    final trimmed = gifUrl.trim();
+    String pathPart = trimmed;
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      final parsed = Uri.tryParse(trimmed);
+      if (parsed == null) return null;
+      pathPart = parsed.path;
+    }
+    if (!RegExp(r'^/chat/gifs/[a-z0-9_-]{1,40}\.gif$').hasMatch(pathPart)) {
+      return null;
+    }
+    final origin = Uri.tryParse(api.mediaOrigin);
+    if (origin == null ||
+        !['http', 'https'].contains(origin.scheme) ||
+        origin.host.isEmpty) {
+      return null;
+    }
+    return origin.resolve(pathPart);
   }
 
   bool get foreground => _foreground;
@@ -204,9 +250,12 @@ class ChatController extends ChangeNotifier {
     connected = false;
     _socketToken = null;
     socket.disconnect();
+    if (api is ChatImageCache) (api as ChatImageCache).clearImages();
     _messages.clear();
     _drafts.clear();
     _conversations.clear();
+    _myNote = null;
+    _friendNotes.clear();
     for (final timer in _timers.values) {
       timer.cancel();
     }
@@ -215,6 +264,9 @@ class ChatController extends ChangeNotifier {
 
   Future<void> loadInbox({bool more = false}) async {
     if (!_valid || _expired) return;
+    if (!more && api is ChatNotesRepository) {
+      unawaited(loadNotes());
+    }
     if (inboxLoading) {
       // A socket invalidation is a new first-page snapshot, never another page
       // from the stale cursor chain currently being fetched.
@@ -263,6 +315,111 @@ class ChatController extends ChangeNotifier {
       }
       return null;
     }
+  }
+
+  Future<void> loadNotes() async {
+    if (!_valid || _expired || api is! ChatNotesRepository) return;
+    final notesApi = api as ChatNotesRepository;
+    final ticket = ++_notesGeneration;
+    notesLoading = true;
+    _notify();
+    try {
+      final feed = await notesApi.listNotes();
+      if (!_valid || ticket != _notesGeneration) return;
+      _myNote = feed.myNote;
+      _friendNotes
+        ..clear()
+        ..addEntries(feed.friendNotes.map((n) => MapEntry(n.userId, n)));
+    } catch (e) {
+      if (_valid &&
+          ticket == _notesGeneration &&
+          e is AuthApiException &&
+          e.statusCode == 401) {
+        _expire();
+      }
+    } finally {
+      if (_valid && ticket == _notesGeneration) {
+        notesLoading = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<List<PresetGifItem>> loadPresetGifs({String? query}) async {
+    if (!_valid || _expired || api is! ChatNotesRepository) return const [];
+    final notesApi = api as ChatNotesRepository;
+    if (_presetGifs.isEmpty) {
+      _presetGifs = await notesApi.listGifs();
+      if (_valid) _notify();
+    }
+    final q = _foldVietnamese(query ?? '');
+    if (q.isEmpty) return _presetGifs;
+    final tokens = q.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+    return _presetGifs.where((item) {
+      final haystack = [
+        item.id,
+        item.title,
+        ...item.tags,
+      ].map(_foldVietnamese).join(' ');
+      return tokens.every(haystack.contains);
+    }).toList();
+  }
+
+  static String _foldVietnamese(String input) {
+    const accented =
+        'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
+    const plain =
+        'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
+    final lower = input.toLowerCase().trim();
+    final buf = StringBuffer();
+    for (final rune in lower.runes) {
+      final ch = String.fromCharCode(rune);
+      final idx = accented.indexOf(ch);
+      buf.write(idx >= 0 ? plain[idx] : ch);
+    }
+    return buf.toString();
+  }
+
+  Future<ChatNote> saveMyNote({String? content, String? gifUrl}) async {
+    if (!_valid || _expired || api is! ChatNotesRepository) {
+      throw StateError('Notes unavailable');
+    }
+    final saved = await (api as ChatNotesRepository).upsertMyNote(
+      content: content,
+      gifUrl: gifUrl,
+    );
+    if (_valid) {
+      _myNote = saved;
+      _notify();
+    }
+    return saved;
+  }
+
+  Future<void> deleteMyNote() async {
+    if (!_valid || _expired || api is! ChatNotesRepository) return;
+    await (api as ChatNotesRepository).deleteMyNote();
+    if (_valid) {
+      _myNote = null;
+      _notify();
+    }
+  }
+
+  Future<String> replyToNote(ChatNote note, String text) async {
+    if (!_valid || _expired || api is! ChatNotesRepository) {
+      throw StateError('Notes unavailable');
+    }
+    final result = await (api as ChatNotesRepository).replyToNote(
+      noteId: note.id,
+      clientMessageId: idGenerator(),
+      text: text,
+    );
+    if (_valid) {
+      _merge(result.message);
+      _inboxIds.add(result.conversationId);
+      _notify();
+      unawaited(loadInbox());
+    }
+    return result.conversationId;
   }
 
   Future<void> open(String id) async {
@@ -671,6 +828,26 @@ class ChatController extends ChangeNotifier {
           _scheduleInbox();
         case 'conversation:updated':
           _scheduleInbox();
+        case 'note:updated':
+          if (event.data['note'] is Map) {
+            final raw = Map<String, dynamic>.from(event.data['note'] as Map);
+            final mine = raw['userId'] == accountId;
+            final note = ChatNote.fromJson({...raw, 'mine': mine});
+            if (mine) {
+              _myNote = note;
+            } else {
+              _friendNotes[note.userId] = note;
+            }
+          }
+        case 'note:deleted':
+          final userId = event.data['userId'];
+          if (userId is String) {
+            if (userId == accountId) {
+              _myNote = null;
+            } else {
+              _friendNotes.remove(userId);
+            }
+          }
         case 'conversation:read':
           final id = event.data['conversationId'] as String;
           final c = _conversations[id];
@@ -708,6 +885,7 @@ class ChatController extends ChangeNotifier {
             // This is an operation policy denial, not session revocation. The
             // server does not identify its conversation, so recheck the active
             // detail and inbox without removing any participant history.
+            if (api is ChatImageCache) (api as ChatImageCache).clearImages();
             error = 'Hiện không thể tiếp tục hội thoại này.';
             final active = _visible;
             if (active != null) {
@@ -777,6 +955,10 @@ class ChatController extends ChangeNotifier {
     _conversations.clear();
     _inboxIds.clear();
     _drafts.clear();
+    _myNote = null;
+    _friendNotes.clear();
+    _notesGeneration++;
+    if (api is ChatImageCache) (api as ChatImageCache).clearImages();
     socket.disconnect();
     socket.dispose();
     super.dispose();

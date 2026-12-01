@@ -49,6 +49,8 @@ export class GatewayAccountAccessGuard implements CanActivate {
       return true;
     if (req.method === 'GET' && (path === '/' || path === '/health'))
       return true;
+    if (req.method === 'GET' && /^\/chat\/gifs\/[a-z0-9_-]{1,40}\.gif$/.test(path))
+      return true;
     if (
       req.method === 'POST' &&
       (publicPosts.has(path) ||

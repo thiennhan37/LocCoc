@@ -1,0 +1,286 @@
+[
+  {
+    "id": "happy",
+    "title": "Vui vẻ",
+    "url": "/chat/gifs/happy.gif",
+    "tags": [
+      "vui",
+      "vui vẻ",
+      "hạnh phúc",
+      "tươi",
+      "cười mỉm",
+      "happy",
+      "smile",
+      "joy"
+    ]
+  },
+  {
+    "id": "laugh",
+    "title": "Cười lớn",
+    "url": "/chat/gifs/laugh.gif",
+    "tags": [
+      "cười",
+      "cười lớn",
+      "haha",
+      "hihi",
+      "hài",
+      "hài hước",
+      "laugh",
+      "lol",
+      "funny"
+    ]
+  },
+  {
+    "id": "love",
+    "title": "Thả tim",
+    "url": "/chat/gifs/love.gif",
+    "tags": [
+      "thả tim",
+      "tim",
+      "yêu",
+      "thương",
+      "crush",
+      "đáng yêu",
+      "love",
+      "heart",
+      "cute"
+    ]
+  },
+  {
+    "id": "sad",
+    "title": "Buồn bã",
+    "url": "/chat/gifs/sad.gif",
+    "tags": [
+      "buồn",
+      "khóc",
+      "tâm trạng",
+      "tủi thân",
+      "huhu",
+      "sad",
+      "cry",
+      "tears"
+    ]
+  },
+  {
+    "id": "surprised",
+    "title": "Ngạc nhiên",
+    "url": "/chat/gifs/surprised.gif",
+    "tags": [
+      "ngạc nhiên",
+      "bất ngờ",
+      "ủa",
+      "hả",
+      "wow",
+      "sốc",
+      "surprised",
+      "shock",
+      "omg"
+    ]
+  },
+  {
+    "id": "sleepy",
+    "title": "Buồn ngủ",
+    "url": "/chat/gifs/sleepy.gif",
+    "tags": [
+      "buồn ngủ",
+      "ngủ",
+      "ngáp",
+      "mệt",
+      "khò",
+      "ngủ ngon",
+      "sleepy",
+      "sleep",
+      "tired",
+      "zzz"
+    ]
+  },
+  {
+    "id": "clap",
+    "title": "Vỗ tay",
+    "url": "/chat/gifs/clap.gif",
+    "tags": [
+      "vỗ tay",
+      "khen",
+      "đỉnh",
+      "hay quá",
+      "xuất sắc",
+      "tuyệt vời",
+      "clap",
+      "applause",
+      "bravo"
+    ]
+  },
+  {
+    "id": "party",
+    "title": "Ăn mừng",
+    "url": "/chat/gifs/party.gif",
+    "tags": [
+      "ăn mừng",
+      "tiệc",
+      "quẩy",
+      "chúc mừng",
+      "sinh nhật",
+      "vui quá",
+      "party",
+      "celebrate",
+      "yay"
+    ]
+  },
+  {
+    "id": "coffee",
+    "title": "Cà phê",
+    "url": "/chat/gifs/coffee.gif",
+    "tags": [
+      "cà phê",
+      "cafe",
+      "trà",
+      "trà sữa",
+      "buổi sáng",
+      "tỉnh táo",
+      "chill",
+      "coffee",
+      "tea",
+      "morning"
+    ]
+  },
+  {
+    "id": "fire",
+    "title": "Cháy phố",
+    "url": "/chat/gifs/fire.gif",
+    "tags": [
+      "cháy",
+      "lửa",
+      "nhiệt huyết",
+      "nóng",
+      "bùng nổ",
+      "cực căng",
+      "fire",
+      "lit",
+      "hot"
+    ]
+  },
+  {
+    "id": "angry",
+    "title": "Dỗi nhẹ",
+    "url": "/chat/gifs/angry.gif",
+    "tags": [
+      "dỗi",
+      "giận",
+      "bực",
+      "cáu",
+      "hừ",
+      "khó chịu",
+      "angry",
+      "mad",
+      "pout"
+    ]
+  },
+  {
+    "id": "thinking",
+    "title": "Suy tư",
+    "url": "/chat/gifs/thinking.gif",
+    "tags": [
+      "suy nghĩ",
+      "suy tư",
+      "hmm",
+      "nghĩ",
+      "thắc mắc",
+      "đắn đo",
+      "thinking",
+      "hmm",
+      "wonder"
+    ]
+  },
+  {
+    "id": "wave",
+    "title": "Xin chào",
+    "url": "/chat/gifs/wave.gif",
+    "tags": [
+      "xin chào",
+      "chào",
+      "vẫy tay",
+      "hế lô",
+      "hi",
+      "hello",
+      "hey",
+      "wave"
+    ]
+  },
+  {
+    "id": "cool",
+    "title": "Ngầu đét",
+    "url": "/chat/gifs/cool.gif",
+    "tags": [
+      "ngầu",
+      "chất",
+      "tự tin",
+      "kính râm",
+      "bảnh",
+      "cool",
+      "chill",
+      "sunglasses"
+    ]
+  },
+  {
+    "id": "hug",
+    "title": "Ôm cái",
+    "url": "/chat/gifs/hug.gif",
+    "tags": [
+      "ôm",
+      "thương",
+      "an ủi",
+      "ấm áp",
+      "cưng",
+      "hug",
+      "cuddle",
+      "comfort"
+    ]
+  },
+  {
+    "id": "study",
+    "title": "Cày deadline",
+    "url": "/chat/gifs/study.gif",
+    "tags": [
+      "học",
+      "làm việc",
+      "deadline",
+      "code",
+      "bận",
+      "chăm chỉ",
+      "study",
+      "work",
+      "busy"
+    ]
+  },
+  {
+    "id": "star",
+    "title": "Lấp lánh",
+    "url": "/chat/gifs/star.gif",
+    "tags": [
+      "lấp lánh",
+      "ngôi sao",
+      "lung linh",
+      "ước",
+      "tỏa sáng",
+      "star",
+      "sparkle",
+      "magic"
+    ]
+  },
+  {
+    "id": "ok",
+    "title": "Okela",
+    "url": "/chat/gifs/ok.gif",
+    "tags": [
+      "ok",
+      "okela",
+      "đồng ý",
+      "duyệt",
+      "nhất trí",
+      "chuẩn",
+      "like",
+      "thumbs up",
+      "yes"
+    ]
+  }
+]
