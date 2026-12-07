@@ -20,7 +20,8 @@ class PaymentSecurityTest {
     void recognizesOnlyExplicitAdminRoles() {
         assertThat(PaymentSecurity.hasAdminRole("ROLE_ADMIN")).isTrue();
         assertThat(PaymentSecurity.hasAdminRole("user, super_admin")).isTrue();
+        assertThat(PaymentSecurity.hasAdminRole("user", "USER,ROLE_ADMIN")).isTrue();
         assertThat(PaymentSecurity.hasAdminRole("moderator")).isFalse();
-        assertThat(PaymentSecurity.hasAdminRole(null)).isFalse();
+        assertThat(PaymentSecurity.hasAdminRole((String) null)).isFalse();
     }
 }

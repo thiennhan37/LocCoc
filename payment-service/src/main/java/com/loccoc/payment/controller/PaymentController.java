@@ -37,9 +37,10 @@ public class PaymentController {
     public ResponseEntity<ApiResponse<PaymentTransactionResponse>> getPayment(
             @PathVariable Long orderCode,
             @RequestHeader("x-user-id") String userId,
-            @RequestHeader(value = "x-user-role", required = false) String userRole) {
+            @RequestHeader(value = "x-user-role", required = false) String userRole,
+            @RequestHeader(value = "x-user-roles", required = false) String userRoles) {
         Optional<PaymentTransactionResponse> payment =
-                paymentService.getPayment(orderCode, userId, PaymentSecurity.hasAdminRole(userRole));
+                paymentService.getPayment(orderCode, userId, PaymentSecurity.hasAdminRole(userRole, userRoles));
         return payment
                 .map(response -> ResponseEntity.ok(ApiResponse.ok(response)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -50,6 +51,7 @@ public class PaymentController {
     public ResponseEntity<ApiResponse<Page<PaymentTransactionResponse>>> getPaymentHistory(
             @RequestHeader("x-user-id") String userId,
             @RequestHeader(value = "x-user-role", required = false) String userRole,
+            @RequestHeader(value = "x-user-roles", required = false) String userRoles,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         if (page < 0 || size < 1 || size > 100) {
@@ -57,7 +59,7 @@ public class PaymentController {
         }
         Page<PaymentTransactionResponse> history = paymentService.getPaymentHistory(
                 userId,
-                PaymentSecurity.hasAdminRole(userRole),
+                PaymentSecurity.hasAdminRole(userRole, userRoles),
                 PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
         );
         return ResponseEntity.ok(ApiResponse.ok(history));

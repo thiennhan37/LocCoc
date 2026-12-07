@@ -99,15 +99,22 @@ Tài liệu này là chuẩn bắt buộc khi sửa hoặc mở rộng Payment S
 - Dùng H2 `MODE=MySQL` khi cần test JPA/query/migration; nếu cần thêm test dependency, làm trong implementation phase cùng với manifest update.
 - Chạy `mvnw test` trước khi hoàn tất; báo riêng các test không chạy được và lý do. Không coi compile thành công là đủ.
 
-## 10. Các khoảng trống quan sát được ở code hiện tại
+## 10. Hiện trạng implementation và các việc còn lại
 
-Danh sách này ghi nhận trạng thái lúc tạo quy chuẩn để người triển khai không nhầm hiện trạng với yêu cầu đích:
+Tài liệu chi tiết được chia theo [00-architecture-and-security.md](../doc/00-architecture-and-security.md), [01-checkout-and-payos.md](../doc/01-checkout-and-payos.md), [02-webhook-and-idempotency.md](../doc/02-webhook-and-idempotency.md) và [03-subscription-lifecycle.md](../doc/03-subscription-lifecycle.md). Các quy tắc ở trên là tiêu chuẩn đích; không được hiểu mô tả một tính năng là bằng chứng rằng mọi tiêu chí production đã được xác minh.
 
-- Đã có UUID canonical hóa ở checkout và UUID string trong entity user/admin; controller không khai báo `defaultValue = "1"`.
-- Đã có cache subscription JSON với TTL 3600, Kafka envelope dùng ObjectMapper, consumer đồng bộ Tier từ `tier.events`, và consumer nhận `TIER_OVERRIDDEN` từ Admin.
-- Checkout hiện vẫn sinh `orderCode` từ epoch seconds; có thể collision khi nhiều request cùng giây. Chưa chặn Tier giá miễn phí.
-- Ghi transaction PENDING, gọi PayOS và ghi FAILED cùng một `@Transactional` method rồi ném exception có nguy cơ rollback trạng thái FAILED.
-- Webhook hiện ACK HTTP 200 cả khi verify chữ ký thất bại/lỗi xử lý; chưa đối chiếu amount và chưa khóa row chống callback đồng thời; xử lý trạng thái thất bại/hủy chưa hoàn chỉnh.
-- `POST /payments/webhook/confirm` hiện chưa có kiểm tra Admin trong Java controller/service. Gateway/direct-network authorization cần được chốt và kiểm chứng.
-- Chưa có Scheduled expiry job. Các endpoint `/subscriptions/tiers`, `/payments/{orderCode}` và `/payments/history` chưa được triển khai.
-- `application.yml` hiện dùng PayOS dummy defaults và Hibernate `ddl-auto: update`; `pom.xml` hiện chưa cấu hình Lombok annotation processor riêng/test H2. Các điểm này cần được xử lý ở giai đoạn code/migration theo môi trường triển khai.
+Hiện đã có:
+
+- Checkout chỉ chấp nhận Tier active có giá dương và chuyển đổi amount thành VND nguyên chính xác.
+- `orderCode` được cấp từ bảng MySQL auto-increment reservation, khởi tạo vượt quá order code lịch sử, đồng thời payment transaction có unique constraint.
+- Payment PENDING được lưu trước khi gọi PayOS; ghi checkout result và FAILED dùng transaction độc lập.
+- Webhook verify PayOS, khóa transaction bằng pessimistic lock, đối chiếu amount và chuyển trạng thái `SUCCESS` / `FAILED` / `CANCELLED`; lỗi xử lý DB được để thành HTTP 500.
+- API Tier catalog, tra payment theo orderCode và lịch sử payment phân trang đã có. Expiry scheduler, subscription cycle, cache JSON TTL 3600s và consumer Tier/override cũng đã có.
+
+Các khoảng trống/rủi ro cần xử lý hoặc xác minh trước production:
+
+- Kafka được gửi trực tiếp/after-commit, chưa có transactional outbox/inbox bền vững; cần retry, dedup eventId và xử lý event cũ đến sau để tránh mất hoặc ghi đè đồng bộ.
+- `GET /subscriptions/history` hiện trả danh sách entity không phân trang. `GET /subscriptions/me` cần kiểm tra chính sách khi bản ghi ACTIVE mới nhất đã hết hạn nhưng còn bản ACTIVE cũ hơn.
+- Unit tests mock order-code repository không chứng minh tính duy nhất khi nhiều request/instance thật; cần integration test dùng MySQL hoặc database tương đương cho cấp sequence và pessimistic lock.
+- Các cài đặt đã tồn tại cần migration có kiểm soát; xác minh production không chạy với `ddl-auto=update`, `show-sql` hoặc credential PayOS mặc định.
+- Webhook controller hiện phân loại exception từ SDK verify thành HTTP 400; xác minh SDK chỉ ném các lỗi xác thực/payload ở nhánh này, nếu không phải tách lỗi provider nội bộ để trả 5xx.

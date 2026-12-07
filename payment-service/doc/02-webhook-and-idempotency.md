@@ -112,3 +112,11 @@ Không chỉ dùng check-then-act (`findByOrderCode` rồi kiểm status không 
 - Exception DB được ném lên tầng controller thành HTTP 500; không bị catch/ACK 200.
 - `POST /payments/webhook/confirm`: thiếu role 403, URL lỗi 400, đúng Admin gọi SDK mock.
 - Unit tests mock PayOS, Kafka, Redis; repository lock behavior dùng H2 hoặc database test container khi phù hợp.
+
+## 8. Hiện trạng cần giữ đúng khi sửa
+
+- Controller hiện trả HTTP 400 khi parse payload hoặc `payOS.webhooks().verify(...)` ném exception; `processPaymentWebhook(...)` chạy ngoài nhánh catch verify để lỗi database/transaction được exception handler trả HTTP 500.
+- Service khóa row `payment_transactions` theo `orderCode`, so amount với amount đã ghi, bỏ qua webhook replay khi payment đã terminal và chỉ cấp subscription với trạng thái SUCCESS.
+- `FAILED` và `CANCELLED` được lưu mà không tạo entitlement; Admin role được kiểm tra cho `/payments/webhook/confirm`.
+- Cần xác minh loại exception SDK ném trong `verify()` trước khi coi mọi exception là chữ ký sai; lỗi SDK nội bộ/tạm thời không nên bị ánh xạ thành 400.
+- Sau DB commit, Kafka/Redis chưa được bảo vệ bằng transactional outbox bền vững. Giữ lỗi DB có thể retry qua HTTP 500, đồng thời bổ sung cơ chế durable retry cho side effect sau commit để không mất event khi broker lỗi.

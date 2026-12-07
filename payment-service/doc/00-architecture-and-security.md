@@ -97,21 +97,23 @@ Use safe, structured logs with correlation/request ID, order code, event ID/type
 
 ## 8. Implementation status and remaining gaps
 
-The checkout/security/history work now implements:
+The current implementation includes:
 
-- Canonical UUID validation and Gateway-injected Admin role checks for webhook confirmation and cross-user payment reads.
-- Positive-price paid Tier validation and exact integer-VND amount conversion.
-- Persistent DB-backed order-code allocation seeded above historical order codes, plus a unique transaction constraint.
-- User-scoped idempotency keys; a matching retry reuses the saved checkout response and a key collision with different input is `409`.
-- Separate committed transactions for PENDING creation and FAILED/link persistence, so a PayOS create failure does not roll back FAILED.
-- `GET /subscriptions/tiers`, `GET /payments/{orderCode}` and paginated `GET /payments/history`.
+- UUID identity validation, ownership-scoped payment queries and Admin-role checking for webhook URL confirmation.
+- Checkout rejection for inactive or non-positive-price Tiers and exact integer-VND amount conversion.
+- Persistent MySQL auto-increment order-code reservations seeded above historical orders, plus a unique payment order-code constraint.
+- User-scoped checkout idempotency and separate committed writes for PENDING, checkout-link and FAILED states.
+- Verified webhook handling with a pessimistic payment-row lock, exact amount comparison, terminal `FAILED`/`CANCELLED` states and propagated processing errors.
+- `GET /subscriptions/tiers`, ownership-scoped `GET /payments/{orderCode}`, paginated `GET /payments/history`, subscription cycle history and a bounded expiry scheduler.
+- Redis tier JSON with one-hour TTL and Kafka JSON envelopes serialized through `ObjectMapper`; consumers project Admin Tier/override events into `payment_db`.
 
-The following work remains outside this implementation scope:
+Remaining production-hardening items:
 
-1. Lock webhook transaction rows, verify webhook amount, map failed/cancelled provider events, and return retry-aware 400/500 responses.
-2. Add scheduled expiry processing with idempotent events and cache invalidation.
-3. Add schema migrations for existing installations and integration coverage for concurrent database order-code allocation.
-4. Complete isolated tests for all error paths and keep OpenAPI/schema migrations synchronized.
+1. Add transactional outbox/inbox or equivalent durable publish/retry and event deduplication. Current Kafka sends are direct or after-commit; a broker failure after DB commit can lose an event, and consumer event ordering/versioning needs an explicit policy.
+2. Paginate `GET /subscriptions/history` and return a response DTO rather than JPA entities. Define behavior for `/subscriptions/me` when the newest ACTIVE row has expired while older ACTIVE rows exist.
+3. Add database-backed integration tests for concurrent order allocation, webhook pessimistic locking, expiry workers and event consumer replay/out-of-order behavior; current unit tests alone do not prove MySQL multi-instance locking.
+4. Provide migration/upgrade steps for existing databases and confirm production profiles require real PayOS credentials, disable SQL logging and avoid Hibernate schema mutation.
+5. Narrow PayOS SDK verification exception handling if the SDK can throw transient/internal errors that should not be classified as HTTP 400.
 
 ## 9. Acceptance criteria
 

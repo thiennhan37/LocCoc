@@ -32,6 +32,9 @@ public class UserReportController {
         String reporterId;
         try {
             reporterId = UuidUtils.requireUuid(authenticatedUserId, "x-user-id");
+            if (!reporterId.equalsIgnoreCase(authenticatedUserId.trim())) {
+                throw new IllegalArgumentException("x-user-id must use canonical UUID format");
+            }
         } catch (IllegalArgumentException ex) {
             throw new UnauthorizedException("Invalid authenticated user identity");
         }

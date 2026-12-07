@@ -25,11 +25,13 @@ public final class PaymentSecurity {
         }
     }
 
-    public static boolean hasAdminRole(String roles) {
-        if (roles == null || roles.isBlank()) {
+    public static boolean hasAdminRole(String... roleHeaders) {
+        if (roleHeaders == null || roleHeaders.length == 0) {
             return false;
         }
-        return Arrays.stream(roles.split(","))
+        return Arrays.stream(roleHeaders)
+                .filter(roles -> roles != null && !roles.isBlank())
+                .flatMap(roles -> Arrays.stream(roles.split(",")))
                 .map(String::trim)
                 .map(role -> role.toLowerCase(Locale.ROOT))
                 .anyMatch(role -> role.equals("admin")

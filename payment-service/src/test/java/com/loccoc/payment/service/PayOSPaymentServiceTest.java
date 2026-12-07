@@ -18,6 +18,7 @@ import vn.payos.PayOS;
 import java.math.BigDecimal;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -70,6 +71,18 @@ class PayOSPaymentServiceTest {
                 .hasMessageContaining("price greater than zero");
 
         verifyNoInteractions(orderCodeGenerator, transactionWriter, payOS);
+    }
+
+    @Test
+    void includesEveryActiveTierInCatalogIncludingFreeTiers() {
+        Tier freeTier = Tier.builder().id(1L).code("FREE").price(BigDecimal.ZERO).isActive(true).build();
+        Tier proTier = Tier.builder().id(4L).code("PRO").price(new BigDecimal("1000")).isActive(true).build();
+        when(tierRepository.findByIsActiveTrueOrderByPriceAsc()).thenReturn(java.util.List.of(freeTier, proTier));
+
+        var tiers = service.getAvailableTiers(USER_ID);
+
+        assertThat(tiers).extracting("code").containsExactly("FREE", "PRO");
+        verify(tierRepository).findByIsActiveTrueOrderByPriceAsc();
     }
 
     @Test

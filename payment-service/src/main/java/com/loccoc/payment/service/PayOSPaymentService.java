@@ -163,7 +163,6 @@ public class PayOSPaymentService {
     public List<TierCatalogResponse> getAvailableTiers(String userId) {
         PaymentSecurity.requireCanonicalUserId(userId);
         return tierRepository.findByIsActiveTrueOrderByPriceAsc().stream()
-                .filter(tier -> tier.getPrice() != null && tier.getPrice().signum() > 0)
                 .map(TierCatalogResponse::fromEntity)
                 .toList();
     }

@@ -112,6 +112,7 @@ paths:
       parameters:
         - {$ref: '#/components/parameters/UserHeader'}
         - {$ref: '#/components/parameters/UserRoleHeader'}
+        - {$ref: '#/components/parameters/UserRolesHeader'}
         - name: page
           in: query
           schema: {type: integer, minimum: 0, default: 0}
@@ -140,6 +141,7 @@ paths:
       parameters:
         - {$ref: '#/components/parameters/UserHeader'}
         - {$ref: '#/components/parameters/UserRoleHeader'}
+        - {$ref: '#/components/parameters/UserRolesHeader'}
         - name: orderCode
           in: path
           required: true
@@ -188,12 +190,12 @@ paths:
     get:
       tags: [Subscriptions]
       operationId: subscriptionAvailableTiers
-      summary: List active paid tiers available to the current user
+      summary: List all active tiers available to the current user
       parameters:
         - {$ref: '#/components/parameters/UserHeader'}
       responses:
         '200':
-          description: Active tiers with positive prices
+          description: All active tiers, including free tiers; checkout still rejects non-positive prices.
           content:
             application/json:
               schema:
@@ -316,6 +318,7 @@ paths:
       parameters:
         - {$ref: '#/components/parameters/UserHeader'}
         - {$ref: '#/components/parameters/UserRoleHeader'}
+        - {$ref: '#/components/parameters/UserRolesHeader'}
       responses:
         '200':
           description: Webhook confirmed successfully
@@ -367,6 +370,12 @@ components:
       in: header
       required: false
       description: Trusted Gateway-injected role. Only ADMIN/ROLE_ADMIN/SUPER_ADMIN grants cross-user payment access.
+      schema: {type: string}
+    UserRolesHeader:
+      name: x-user-roles
+      in: header
+      required: false
+      description: Trusted Gateway-injected comma-separated roles; any explicit Admin role grants cross-user payment access.
       schema: {type: string}
   responses:
     Health:

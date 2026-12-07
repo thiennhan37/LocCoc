@@ -56,9 +56,14 @@ class ReportAnalyticsServiceTest {
 
         DashboardOverviewResponse overview = service.getDashboardOverview();
 
+        assertThat(overview.getTotalTiers()).isEqualTo(3L);
+        assertThat(overview.getActiveTiers()).isEqualTo(2L);
+        assertThat(overview.getTotalSubscriptions()).isEqualTo(9L);
+        assertThat(overview.getActiveSubscriptions()).isEqualTo(5L);
+        assertThat(overview.getPendingReports()).isEqualTo(2L);
+        assertThat(overview.getTotalAuditLogs()).isEqualTo(11L);
         assertThat(overview.getEstimatedMonthlyRevenue()).isEqualByComparingTo("166.67");
         assertThat(overview.getSubscriptionsByTier()).containsEntry("PRO", 5L);
-        assertThat(overview.getActiveSubscriptions()).isEqualTo(5L);
         verify(subscriptionRepository).sumMonthlyRevenueFromCurrentPaidSubscriptions(any());
         verify(tierRepository, never()).findAll();
         verify(subscriptionRepository, never()).findAll();
@@ -74,10 +79,30 @@ class ReportAnalyticsServiceTest {
         List<TierDistributionResponse> result = service.getTierDistribution();
 
         assertThat(result).hasSize(2);
+        assertThat(result.get(0).getTierCode()).isEqualTo("FREE");
+        assertThat(result.get(0).getTierName()).isEqualTo("Free");
+        assertThat(result.get(0).getPrice()).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(result.get(0).getUserCount()).isEqualTo(2L);
         assertThat(result.get(0).getPercentage()).isEqualTo(40.0);
+        assertThat(result.get(1).getTierCode()).isEqualTo("PRO");
+        assertThat(result.get(1).getTierName()).isEqualTo("Pro");
+        assertThat(result.get(1).getPrice()).isEqualByComparingTo("1000.00");
+        assertThat(result.get(1).getUserCount()).isEqualTo(3L);
         assertThat(result.get(1).getPercentage()).isEqualTo(60.0);
         verify(tierRepository, never()).findAll();
         verify(subscriptionRepository, never()).findAll();
+    }
+
+    @Test
+    void assignsZeroPercentageWhenGroupedTiersHaveNoActiveSubscriptions() {
+        when(tierRepository.countCurrentActiveSubscriptionsByTier(any())).thenReturn(List.<Object[]>of(
+                new Object[]{"FREE", "Free", BigDecimal.ZERO, 0L}
+        ));
+
+        List<TierDistributionResponse> result = service.getTierDistribution();
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getUserCount()).isZero();
+        assertThat(result.get(0).getPercentage()).isZero();
     }
 }

@@ -1,6 +1,7 @@
 package com.loccoc.admin.controller;
 
 import com.loccoc.admin.exception.GlobalExceptionHandler;
+import com.loccoc.admin.exception.ConflictException;
 import com.loccoc.admin.model.dto.SystemReportResponse;
 import com.loccoc.admin.security.AdminAuthInterceptor;
 import com.loccoc.admin.security.AdminPrincipalArgumentResolver;
@@ -19,6 +20,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -63,5 +65,35 @@ class SystemReportControllerTest {
                 .andExpect(jsonPath("$.data.status").value("RESOLVED"));
 
         verify(reportService).resolveReport(any(), eq(7L), any(), eq("203.0.113.9"));
+    }
+
+    @Test
+    void returnsConflictWhenAdminAttemptsToResolveAnAlreadyResolvedReport() throws Exception {
+        when(reportService.resolveReport(any(), eq(7L), any(), any()))
+                .thenThrow(new ConflictException("Report 7 is already RESOLVED"));
+
+        mockMvc.perform(put("/admin/reports/7/resolve")
+                        .header("x-user-id", ADMIN_ID)
+                        .header("x-user-role", "admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"REJECTED","actionTaken":"DISMISS"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.statusCode").value(409));
+    }
+
+    @Test
+    void deniesNonAdminFromResolvingAReport() throws Exception {
+        mockMvc.perform(put("/admin/reports/7/resolve")
+                        .header("x-user-id", ADMIN_ID)
+                        .header("x-user-role", "user")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"RESOLVED","actionTaken":"DISMISS"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        verify(reportService, never()).resolveReport(any(), any(), any(), any());
     }
 }

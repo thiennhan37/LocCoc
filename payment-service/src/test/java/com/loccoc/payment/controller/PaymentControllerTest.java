@@ -25,7 +25,7 @@ class PaymentControllerTest {
         PaymentController controller = new PaymentController(service);
         when(service.getPayment(42L, USER_ID, false)).thenReturn(Optional.empty());
 
-        var response = controller.getPayment(42L, USER_ID, "user");
+        var response = controller.getPayment(42L, USER_ID, "user", null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         verify(service).getPayment(42L, USER_ID, false);
@@ -39,11 +39,23 @@ class PaymentControllerTest {
         when(service.getPaymentHistory(USER_ID, true, pageRequest))
                 .thenReturn(new PageImpl<>(List.of(), pageRequest, 0));
 
-        var response = controller.getPaymentHistory(USER_ID, "ROLE_ADMIN", 1, 25);
+        var response = controller.getPaymentHistory(USER_ID, "ROLE_ADMIN", null, 1, 25);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         verify(service).getPaymentHistory(USER_ID, true, pageRequest);
-        assertThatThrownBy(() -> controller.getPaymentHistory(USER_ID, "user", 0, 101))
+        assertThatThrownBy(() -> controller.getPaymentHistory(USER_ID, "user", null, 0, 101))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void acceptsAdminRoleFromPluralRolesHeaderForPaymentLookup() {
+        PayOSPaymentService service = mock(PayOSPaymentService.class);
+        PaymentController controller = new PaymentController(service);
+        when(service.getPayment(42L, USER_ID, true)).thenReturn(Optional.empty());
+
+        var response = controller.getPayment(42L, USER_ID, null, "user,ROLE_ADMIN");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        verify(service).getPayment(42L, USER_ID, true);
     }
 }

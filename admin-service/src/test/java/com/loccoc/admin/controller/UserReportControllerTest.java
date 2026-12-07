@@ -86,4 +86,48 @@ class UserReportControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.statusCode").value(401));
     }
+
+    @Test
+    void rejectsMalformedGatewayIdentityWithUnauthorized() throws Exception {
+        mockMvc.perform(post("/reports")
+                        .header("x-user-id", "1-1-1-1-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "targetType": "POST",
+                                  "targetId": "post-123",
+                                  "reason": "Abuse"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.statusCode").value(401));
+    }
+
+    @Test
+    void ignoresReporterIdInRequestBodyAndUsesGatewayIdentity() throws Exception {
+        SystemReportResponse response = SystemReportResponse.builder()
+                .id(8L)
+                .reporterId(USER_ID)
+                .targetType("POST")
+                .targetId("post-123")
+                .status("PENDING")
+                .build();
+        when(reportService.createReport(eq(USER_ID), any())).thenReturn(response);
+
+        mockMvc.perform(post("/reports")
+                        .header("x-user-id", USER_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "reporterId": "22222222-2222-4222-8222-222222222222",
+                                  "targetType": "POST",
+                                  "targetId": "post-123",
+                                  "reason": "Abuse"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.reporterId").value(USER_ID));
+
+        verify(reportService).createReport(eq(USER_ID), any());
+    }
 }

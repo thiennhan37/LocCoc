@@ -10,6 +10,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import vn.payos.PayOS;
+import vn.payos.exception.WebhookException;
+import vn.payos.model.webhooks.ConfirmWebhookResponse;
 import vn.payos.model.webhooks.WebhookData;
 import vn.payos.service.blocking.webhooks.WebhooksService;
 
@@ -41,6 +43,7 @@ class PayOSWebhookControllerTest {
         var response = controller.confirmWebhookUrl(
                 Map.of("webhookUrl", "https://example.test/webhook"),
                 "22222222-2222-4222-8222-222222222222",
+                "user",
                 "user"
         );
 
@@ -49,11 +52,32 @@ class PayOSWebhookControllerTest {
     }
 
     @Test
+    void allowsAdminRoleFromPluralRolesHeaderToConfirmWebhookUrl() {
+        PayOS payOS = mock(PayOS.class);
+        WebhooksService webhooks = mock(WebhooksService.class);
+        when(payOS.webhooks()).thenReturn(webhooks);
+        when(webhooks.confirm("https://example.test/webhook"))
+                .thenReturn(new ConfirmWebhookResponse());
+        PayOSWebhookController controller =
+                new PayOSWebhookController(payOS, mock(SubscriptionService.class), new ObjectMapper());
+
+        var response = controller.confirmWebhookUrl(
+                Map.of("webhookUrl", "https://example.test/webhook"),
+                "22222222-2222-4222-8222-222222222222",
+                null,
+                "user,ROLE_ADMIN"
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(webhooks).confirm("https://example.test/webhook");
+    }
+
+    @Test
     void returnsBadRequestWhenPayOSSignatureVerificationFails() throws Exception {
         PayOS payOS = mock(PayOS.class);
         WebhooksService webhooks = mock(WebhooksService.class);
         when(payOS.webhooks()).thenReturn(webhooks);
-        when(webhooks.verify(any())).thenThrow(new IllegalArgumentException("invalid signature"));
+        when(webhooks.verify(any())).thenThrow(new WebhookException("invalid signature"));
         SubscriptionService subscriptionService = mock(SubscriptionService.class);
         MockMvc mockMvc = createMockMvc(payOS, subscriptionService);
 
@@ -63,6 +87,20 @@ class PayOSWebhookControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(subscriptionService);
+    }
+
+    @Test
+    void propagatesUnexpectedVerificationFailureAsInternalServerError() throws Exception {
+        PayOS payOS = mock(PayOS.class);
+        WebhooksService webhooks = mock(WebhooksService.class);
+        when(payOS.webhooks()).thenReturn(webhooks);
+        when(webhooks.verify(any())).thenThrow(new IllegalStateException("verification service unavailable"));
+        MockMvc mockMvc = createMockMvc(payOS, mock(SubscriptionService.class));
+
+        mockMvc.perform(post("/payments/webhook/payos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_PAYLOAD))
+                .andExpect(status().isInternalServerError());
     }
 
     @Test

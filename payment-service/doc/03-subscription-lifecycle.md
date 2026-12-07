@@ -30,7 +30,7 @@ Không được âm thầm gán Tier mới lên bản ghi cũ và cộng duratio
 
 Lưu một `subscription_cycles` row cho mỗi payment thành công, unique theo `orderCode`; gia hạn cùng Tier có `cycleStart = current.endDate`, còn thay Tier mới bắt đầu tại thời điểm xác nhận.
 
-Payment, Admin override và expiry tuần tự hóa thay đổi theo UUID user qua row trong `subscription_user_locks`, sau đó khóa các subscription ACTIVE trong cùng transaction.
+Payment webhook, Payment expiry và Payment-side xử lý Admin override tuần tự hóa thay đổi theo UUID user qua row trong `subscription_user_locks`, sau đó khóa các subscription ACTIVE trong cùng transaction. Admin Service có database riêng; không giả định lock này tuần tự hóa trực tiếp các request override đồng thời trong `admin_db`.
 
 ### Cancel/Failed
 
@@ -48,11 +48,13 @@ Trả danh sách catalog active có thể mua; chỉ dữ liệu công khai. Ngu
 
 ### `GET /subscriptions/me`
 
-Trả subscription ACTIVE mới nhất còn hạn hoặc `data: null`; không được chỉ select row ACTIVE rồi để row hết hạn tồn tại như active. Expiry job là cơ chế chính; read path có thể phòng vệ bằng trạng thái/expiry check nhưng không thay cho scheduled processing.
+Mục tiêu API là trả subscription hiện hành còn hạn hoặc `data: null`; không được cấp quyền từ row đã hết hạn. Expiry job là cơ chế chính để transition `ACTIVE -> EXPIRED`; read path có thể phòng vệ bằng expiry check nhưng không thay cho scheduled processing.
+
+Hiện tại read path lấy row `ACTIVE` mới nhất theo `createdAt`; nếu row đó đã hết hạn, trả `data: null` và refresh cache nhưng không transition row sang `EXPIRED` tại GET, cũng không tìm lùi subscription ACTIVE cũ hơn. Cần xác nhận invariant chỉ một ACTIVE per user và chọn rõ hành vi khi dữ liệu legacy vi phạm invariant.
 
 ### `GET /subscriptions/history`
 
-Trả các bản ghi của caller, mới nhất trước, có pagination/limit để tránh tải không giới hạn; có thể gồm ACTIVE, EXPIRED, CANCELLED, REPLACED.
+Yêu cầu: trả các bản ghi của caller, mới nhất trước, có pagination/limit để tránh tải không giới hạn; có thể gồm ACTIVE, EXPIRED, CANCELLED, REPLACED. Hiện implementation trả toàn bộ danh sách entity theo user; pagination và response DTO là việc cần hoàn thiện.
 
 ### `GET /payments/{orderCode}` và `GET /payments/history`
 
@@ -71,6 +73,8 @@ Xem [01-checkout-and-payos.md](./01-checkout-and-payos.md). Luôn scope theo UUI
 - Kafka hiện được publish sau commit bằng `ObjectMapper`; nếu broker lỗi, lỗi được ghi log nhưng chưa có outbox/retry bền vững. Production cần transactional outbox hoặc cơ chế retry/đối soát tương đương.
 - Giới hạn batch size; metrics cho scan, transitioned rows, retry/error, lag và thời gian chạy. Không log PII/secret.
 - Nhiều service instance phải phối hợp bằng row locking, skip-locked/batch claim hoặc distributed scheduler lock có fencing; correctness không dựa chỉ vào lịch chạy một instance.
+
+Hiện implementation chạy fixed-delay mặc định 60 giây, lấy batch tối đa 100, khóa user rồi khóa/recheck từng subscription trong transaction; cache refresh và event publish được đăng ký sau commit. Đã có row-level coordination, nhưng cần integration test đa worker để xác minh hành vi lock và batch khi production DB chạy đồng thời.
 
 ### Event expiration
 
@@ -124,7 +128,7 @@ Payload luôn serialize bằng ObjectMapper. Consumer validate version/type/data
 - `SUBSCRIPTION_EXPIRED`: phát sau transaction expiry commit.
 - Data chứa UUID userId, internal subscriptionId, tier ID/code/name, status, start/end/expiresAt, autoRenew và orderCode/reference nếu consumer cần đối soát. Không gửi card/bank secrets.
 
-Payment Service hiện publish `TIER_UPGRADED` sau payment commit và `SUBSCRIPTION_EXPIRED` sau expiry commit. Cả hai event dùng envelope chuẩn và được serialize bằng `ObjectMapper`.
+Payment Service hiện publish `TIER_UPGRADED` sau payment commit và `SUBSCRIPTION_EXPIRED` sau expiry commit. Cả hai event dùng envelope chuẩn và được serialize bằng `ObjectMapper`. Gửi sau commit tránh phát event cho transaction rollback nhưng không bảo đảm delivery khi Kafka lỗi; cần outbox/retry bền vững.
 
 ### Admin -> Payment: `TIER_OVERRIDDEN`
 
@@ -141,7 +145,7 @@ Admin producer dùng cùng topic/event schema; Payment consumer thực hiện up
 
 `TIER_CREATED`, `TIER_UPDATED`, `TIER_DEACTIVATED` là snapshot Tier; consumer validate ID/code/name/price/duration/JSON và idempotently upsert theo Tier ID. Giao dịch/consumer phải xử lý duplicate event, code collision và event ordering.
 
-Payment-side consumers hiện upsert `TIER_OVERRIDDEN` theo `adminSubscriptionId`, khóa user trước khi thay thế subscription ACTIVE và refresh Redis sau commit. Consumer `tier.events` refresh cache các user đang dùng Tier sau khi catalog update commit.
+Payment-side consumers hiện upsert `TIER_OVERRIDDEN` theo `adminSubscriptionId`, khóa user trước khi thay thế subscription ACTIVE và refresh Redis sau commit. Consumer `tier.events` refresh cache các user đang dùng Tier sau khi catalog update commit. Consumers hiện chưa persist inbox/dedup theo `eventId` hoặc aggregate version; cần policy idempotency và out-of-order protection trước production.
 
 ## 7. Consistency, outbox và đối soát
 

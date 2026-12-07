@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.payos.PayOS;
+import vn.payos.exception.WebhookException;
 import vn.payos.model.webhooks.Webhook;
 import vn.payos.model.webhooks.WebhookData;
 
@@ -46,11 +47,14 @@ public class PayOSWebhookController {
             log.warn("Rejected malformed PayOS webhook payload");
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Invalid webhook payload"));
         }
+        if (webhook.getData() == null || webhook.getSignature() == null || webhook.getSignature().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Invalid webhook payload"));
+        }
 
         final WebhookData verifiedData;
         try {
             verifiedData = payOS.webhooks().verify(webhook);
-        } catch (Exception e) {
+        } catch (WebhookException e) {
             log.warn("Rejected PayOS webhook because signature verification failed");
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Invalid webhook signature"));
         }
@@ -90,9 +94,10 @@ public class PayOSWebhookController {
     public ResponseEntity<Map<String, Object>> confirmWebhookUrl(
             @RequestBody Map<String, String> body,
             @RequestHeader("x-user-id") String adminId,
-            @RequestHeader(value = "x-user-role", required = false) String userRole) {
+            @RequestHeader(value = "x-user-role", required = false) String userRole,
+            @RequestHeader(value = "x-user-roles", required = false) String userRoles) {
         PaymentSecurity.requireCanonicalUserId(adminId);
-        if (!PaymentSecurity.hasAdminRole(userRole)) {
+        if (!PaymentSecurity.hasAdminRole(userRole, userRoles)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("success", false, "error", "Admin role is required"));
         }

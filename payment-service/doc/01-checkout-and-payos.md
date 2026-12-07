@@ -42,15 +42,14 @@ Không giữ một transaction DB dài mở trong suốt lời gọi HTTP PayOS.
 
 ## 3. Order code không trùng khi có đồng thời
 
-Hiện trạng mã dùng `System.currentTimeMillis() / 1000L`, khiến mọi request trong cùng giây chia sẻ cùng giá trị. Cơ chế thay thế phải:
+Implementation hiện dùng bảng `payment_order_code_sequence` với khóa `AUTO_INCREMENT` của MySQL làm reservation bền vững. Lúc khởi động, generator seed sequence từ `MAX(payment_transactions.order_code)` hiện có; mỗi order mới insert-and-flush một reservation trong transaction riêng để nhận ID tăng dần. `payment_transactions.order_code` có unique constraint làm lớp bảo vệ cuối. Cách cấp ID không chia timestamp theo giây và tránh collision do request cùng mili-giây/giây hoặc nhiều instance dùng chung database.
 
-- Phân biệt request đồng thời trên cùng instance và nhiều instance.
-- Bền vững sau restart.
-- Tôn trọng giới hạn kiểu/range của PayOS; validate trước khi gửi provider.
-- Có unique constraint ở `payment_transactions.order_code`.
-- Không dựa chỉ vào `synchronized`, JVM `AtomicLong`, random không kiểm soát hoặc truy vấn `exists` rồi insert.
+Yêu cầu khi vận hành/mở rộng:
 
-Lựa chọn implementation ưu tiên: DB-backed counter/sequence được cấp phát atomically, có thể kết hợp timestamp/partition để tối ưu. Nếu dùng table counter, lấy sequence trong transaction có row lock và cập nhật nguyên tử. Generator phải có unit/integration test cho request song song, collision retry và nhiều instance semantics.
+- Giữ sequence table và unique constraint trong migration/init schema cho mọi môi trường; không reset sequence khi deploy/restart.
+- Đảm bảo seed dữ liệu hiện có chỉ chạy khi cần và mọi order cũ có giá trị dương. Nếu database/schema được nhập dữ liệu ngoài hoặc sequence bị reset, phải đối soát/seed lại trước khi mở checkout.
+- Kiểm tra orderCode nằm trong giới hạn PayOS và không tràn kiểu `Long`; xử lý collision hoặc lỗi DB bằng lỗi rõ ràng, không fallback sang timestamp/random không bảo đảm.
+- Bổ sung integration test đa thread/instance trên MySQL-compatible DB. Unit test với repository mock chỉ xác minh việc dùng ID reservation, không chứng minh semantics thực của AUTO_INCREMENT/DDL.
 
 ## 4. Quy tắc amount và mô tả
 
