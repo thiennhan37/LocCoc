@@ -9,7 +9,14 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "payment_transactions")
+@Table(
+        name = "payment_transactions",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_payment_user_idempotency",
+                columnNames = {"user_id", "idempotency_key"}
+        ),
+        indexes = @Index(name = "idx_payment_user_created_at", columnList = "user_id, created_at")
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -24,8 +31,11 @@ public class PaymentTransaction {
     @Column(nullable = false, unique = true)
     private Long orderCode;
 
-    @Column(nullable = false, length = 36)
+    @Column(name = "user_id", nullable = false, length = 36)
     private String userId;
+
+    @Column(name = "idempotency_key", length = 100)
+    private String idempotencyKey;
 
     @Column(nullable = false)
     private Long tierId;
@@ -39,6 +49,12 @@ public class PaymentTransaction {
 
     @Column(length = 100)
     private String paymentReference;
+
+    @Column(name = "checkout_url", length = 1000)
+    private String checkoutUrl;
+
+    @Column(name = "qr_code", columnDefinition = "TEXT")
+    private String qrCode;
 
     @Column(nullable = false, length = 30)
     private String status; // PENDING, SUCCESS, FAILED, CANCELLED

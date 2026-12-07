@@ -47,16 +47,30 @@ CREATE TABLE IF NOT EXISTS `payment_transactions` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `order_code` BIGINT NOT NULL UNIQUE,
     `user_id` VARCHAR(36) NOT NULL,
+    `idempotency_key` VARCHAR(100) NULL,
     `tier_id` BIGINT NOT NULL,
     `amount` DECIMAL(12, 2) NOT NULL,
     `provider` VARCHAR(30) NOT NULL DEFAULT 'PAYOS',
     `payment_reference` VARCHAR(100) NULL,
+    `checkout_url` VARCHAR(1000) NULL,
+    `qr_code` TEXT NULL,
     `status` VARCHAR(30) NOT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX `idx_order_code` (`order_code`),
-    INDEX `idx_user_id` (`user_id`)
+    UNIQUE KEY `uk_payment_user_idempotency` (`user_id`, `idempotency_key`),
+    INDEX `idx_user_id` (`user_id`),
+    INDEX `idx_payment_user_created_at` (`user_id`, `created_at`)
 );
+
+CREATE TABLE IF NOT EXISTS `payment_order_code_sequence` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT IGNORE INTO `payment_order_code_sequence` (`id`)
+SELECT seed.max_order_code
+FROM (SELECT COALESCE(MAX(`order_code`), 0) AS max_order_code FROM `payment_transactions`) seed
+WHERE seed.max_order_code > 0;
 
 -- Use admin_db for admin catalog, subscription records, audit logs and reports
 USE `admin_db`;

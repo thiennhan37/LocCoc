@@ -7,9 +7,9 @@ info:
     processing verified webhooks and confirming webhook URLs perform real mutations
     and may call PayOS using the server's configured merchant credentials.
     Gateway requests require an active account Bearer token except POST
-    /payments/webhook/payos.     Direct Java service access has no authentication/role enforcement or
-    x-service-token check; keep direct access inside the deployment's trusted
-    network. Checkout and subscription endpoints require x-user-id as a UUID;
+    /payments/webhook/payos. Direct service access is trusted-network-only.
+    The webhook confirmation endpoint also requires a Gateway-injected Admin role.
+    Checkout and subscription endpoints require x-user-id as a UUID;
     Gateway discards any client-supplied value and injects the authenticated
     account ID. The header has no numeric fallback.
     Payment uses payment_db; admin-service tier/subscription writes are in admin_db
@@ -64,16 +64,17 @@ paths:
       summary: Create a real PayOS checkout link and pending transaction
       description: |
         Calls PayOS and writes a payment transaction; executing from Bruno is a real
-        mutation. Requires an existing active tier in payment_db. Amount comes from
-        tier.price, converted to long (fractional part truncated); response amount is
-        cast to int. Description is LOCCOC plus tier code, truncated to 25 characters.
+        mutation. Requires an existing active paid tier in payment_db. Amount comes
+        from tier.price and must be an exact integer VND value; no fractional amount
+        is truncated. Description is LOCCOC plus tier code, truncated to 25 characters.
         Redirect URLs come from PAYOS_RETURN_URL/PAYOS_CANCEL_URL server configuration,
-        not this request. There is no client idempotency key or retry guarantee:
-        orderCode is current epoch seconds, so concurrent/repeated requests in one
-        second may collide with the database unique key. Repeating later can create
-        another order. Do not automatically retry this request.
+        not this request. Requires an Idempotency-Key scoped to x-user-id. Repeating the same key
+        with the same tier returns the existing checkout response; using that key
+        for another tier returns 409. Order codes are allocated from a persistent
+        database-backed sequence and are unique across service instances.
       parameters:
         - {$ref: '#/components/parameters/UserHeader'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -95,7 +96,68 @@ paths:
                     properties:
                       data: {$ref: '#/components/schemas/Checkout'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '502': {$ref: '#/components/responses/UpstreamError'}
         '500': {$ref: '#/components/responses/ServerError'}
+        default: {$ref: '#/components/responses/GatewayError'}
+  /payments/history:
+    get:
+      tags: [Checkout]
+      operationId: paymentHistory
+      summary: Get paginated payment history for the current user or Admin
+      description: |
+        User role sees only transactions matching the injected x-user-id. Admin
+        role sees all transactions. Results are sorted newest first and limited
+        to at most 100 records per page.
+      parameters:
+        - {$ref: '#/components/parameters/UserHeader'}
+        - {$ref: '#/components/parameters/UserRoleHeader'}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: A page of payment transactions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Envelope'}
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/PaymentHistoryPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/GatewayError'}
+  /payments/{orderCode}:
+    get:
+      tags: [Checkout]
+      operationId: paymentGetByOrderCode
+      summary: Get a payment owned by the current user or any payment as Admin
+      parameters:
+        - {$ref: '#/components/parameters/UserHeader'}
+        - {$ref: '#/components/parameters/UserRoleHeader'}
+        - name: orderCode
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      responses:
+        '200':
+          description: Payment transaction found
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Envelope'}
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/PaymentTransaction'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
         default: {$ref: '#/components/responses/GatewayError'}
   /subscriptions/me:
     get:
@@ -121,6 +183,29 @@ paths:
                     properties:
                       data: {$ref: '#/components/schemas/NullableSubscription'}
         '500': {$ref: '#/components/responses/ServerError'}
+        default: {$ref: '#/components/responses/GatewayError'}
+  /subscriptions/tiers:
+    get:
+      tags: [Subscriptions]
+      operationId: subscriptionAvailableTiers
+      summary: List active paid tiers available to the current user
+      parameters:
+        - {$ref: '#/components/parameters/UserHeader'}
+      responses:
+        '200':
+          description: Active tiers with positive prices
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Envelope'}
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: {$ref: '#/components/schemas/Tier'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         default: {$ref: '#/components/responses/GatewayError'}
   /subscriptions/history:
     get:
@@ -211,11 +296,14 @@ paths:
       tags: [Webhooks]
       operationId: paymentConfirmWebhookUrl
       summary: Register or confirm a real webhook URL with PayOS
+      security:
+        - bearerGateway: []
       description: |
         Calls payOS.webhooks().confirm using configured merchant credentials; may
         change the merchant webhook configuration and trigger provider verification.
-        Run only for an intended merchant configuration. Requires gateway Bearer;
-        direct Java access has no auth check. Only nonblank webhookUrl is checked
+        Run only for an intended merchant configuration. Requires gateway Bearer and
+        an injected ADMIN role; direct Java access must be private-network-only.
+        Only nonblank webhookUrl is checked
         here, with further URL/provider rules delegated to SDK and PayOS. No
         application idempotency guarantee is implemented.
       requestBody:
@@ -227,6 +315,9 @@ paths:
               required: [webhookUrl]
               properties:
                 webhookUrl: {type: string, minLength: 1, description: Nonblank public callback URL for the intended merchant}
+      parameters:
+        - {$ref: '#/components/parameters/UserHeader'}
+        - {$ref: '#/components/parameters/UserRoleHeader'}
       responses:
         '200':
           description: Webhook confirmed successfully
@@ -249,6 +340,8 @@ paths:
                 properties:
                   success: {type: boolean, enum: [false]}
                   error: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '500': {$ref: '#/components/responses/ServerError'}
         default: {$ref: '#/components/responses/GatewayError'}
 components:
@@ -265,6 +358,18 @@ components:
       required: true
       description: Canonical UUID injected by the trusted Gateway; direct calls must provide a UUID.
       schema: {type: string, format: uuid}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Unique retry key scoped to the authenticated user; reused keys must have the same tierId.
+      schema: {type: string, minLength: 1, maxLength: 100}
+    UserRoleHeader:
+      name: x-user-role
+      in: header
+      required: false
+      description: Trusted Gateway-injected role. Only ADMIN/ROLE_ADMIN/SUPER_ADMIN grants cross-user payment access.
+      schema: {type: string}
   responses:
     Health:
       description: Payment service process is running
@@ -287,6 +392,31 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/JavaError'}
+    UpstreamError:
+      description: PayOS provider is unavailable or failed to create the checkout link; payment status is persisted as FAILED
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/JavaError'}
+    Conflict:
+      description: Idempotency key reused for a different tier or an unresolved/failed checkout already exists
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/JavaError'}
+    Unauthorized:
+      description: Authenticated user identity is missing
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/JavaError'}
+    Forbidden:
+      description: Admin role is required
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/JavaError'}
+    NotFound:
+      description: Payment does not exist or is not visible to the caller
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/JavaError'}
     GatewayError:
       description: Gateway-only errors can include 401 authentication, 403 unavailable account, 404 missing account, 429 rate limit, 502 upstream unavailable and 503 authority unavailable; auth/account checks do not apply to public webhook POST
       content:
@@ -306,7 +436,7 @@ components:
       required: [success, statusCode, message, timestamp, data]
       properties:
         success: {type: boolean, enum: [false]}
-        statusCode: {type: integer, enum: [400, 500]}
+        statusCode: {type: integer, enum: [400, 401, 403, 404, 409, 500, 502, 503]}
         message: {type: string}
         timestamp: {type: string, format: date-time}
         data: {type: object, nullable: true, additionalProperties: {type: string}}
@@ -324,11 +454,34 @@ components:
     Checkout:
       type: object
       properties:
-        orderCode: {type: integer, format: int64, description: Epoch seconds; unique database key}
+        orderCode: {type: integer, format: int64, description: Persistent database-backed unique order code}
         checkoutUrl: {type: string, description: Provider checkout URL}
         qrCode: {type: string, description: Provider QR payload; not an image}
-        amount: {type: integer, format: int32, description: Tier price truncated to integer and cast to int}
+        amount: {type: integer, format: int64, description: Exact VND amount; fractional tier prices are rejected}
         description: {type: string, maxLength: 25}
+    PaymentTransaction:
+      type: object
+      required: [orderCode, userId, tierId, amount, provider, status]
+      properties:
+        orderCode: {type: integer, format: int64}
+        userId: {type: string, format: uuid}
+        tierId: {type: integer, format: int64}
+        amount: {type: number, format: decimal}
+        provider: {type: string}
+        paymentReference: {type: string, nullable: true}
+        status: {type: string, enum: [PENDING, SUCCESS, FAILED, CANCELLED]}
+        createdAt: {type: string, format: date-time, nullable: true}
+        updatedAt: {type: string, format: date-time, nullable: true}
+    PaymentHistoryPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items: {$ref: '#/components/schemas/PaymentTransaction'}
+        totalElements: {type: integer, format: int64}
+        totalPages: {type: integer}
+        size: {type: integer}
+        number: {type: integer}
     Tier:
       type: object
       properties:

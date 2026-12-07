@@ -2,13 +2,16 @@ package com.loccoc.payment.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.loccoc.payment.security.PaymentSecurity;
 import com.loccoc.payment.service.SubscriptionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.payos.PayOS;
@@ -62,7 +65,15 @@ public class PayOSWebhookController {
     }
 
     @PostMapping("/confirm")
-    public ResponseEntity<Map<String, Object>> confirmWebhookUrl(@RequestBody Map<String, String> body) {
+    public ResponseEntity<Map<String, Object>> confirmWebhookUrl(
+            @RequestBody Map<String, String> body,
+            @RequestHeader("x-user-id") String adminId,
+            @RequestHeader(value = "x-user-role", required = false) String userRole) {
+        PaymentSecurity.requireCanonicalUserId(adminId);
+        if (!PaymentSecurity.hasAdminRole(userRole)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "error", "Admin role is required"));
+        }
         String webhookUrl = body.get("webhookUrl");
         if (webhookUrl == null || webhookUrl.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", "webhookUrl is required"));

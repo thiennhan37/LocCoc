@@ -95,18 +95,23 @@ Use safe, structured logs with correlation/request ID, order code, event ID/type
 - Do not convert a failed DB/Kafka operation into an HTTP 200 “success” response.
 - Avoid returning raw exception messages for unexpected server errors.
 
-## 8. Implementation readiness gaps
+## 8. Implementation status and remaining gaps
 
-At review time, the code already has UUID string identities, a `tier.events` consumer, an Admin subscription override consumer, JSON cache values with a 3600-second TTL and an ObjectMapper-built subscription event envelope. The following work remains:
+The checkout/security/history work now implements:
 
-1. Replace epoch-second order-code generation with a multi-instance-safe unique generator.
-2. Make FAILED checkout state durable after PayOS creation failure.
-3. Reject FREE/nonpositive-price checkout and validate exact VND amount.
-4. Lock webhook transaction rows, verify amount, map failed/cancelled events, return correct HTTP statuses and allow DB retry.
-5. Protect webhook confirmation as an Admin operation.
-6. Add tier listing, payment status/history endpoints with user ownership checks.
-7. Add scheduled expiry processing with idempotent events and cache invalidation.
-8. Add migrations, isolated unit/controller tests and update OpenAPI to match final behavior.
+- Canonical UUID validation and Gateway-injected Admin role checks for webhook confirmation and cross-user payment reads.
+- Positive-price paid Tier validation and exact integer-VND amount conversion.
+- Persistent DB-backed order-code allocation seeded above historical order codes, plus a unique transaction constraint.
+- User-scoped idempotency keys; a matching retry reuses the saved checkout response and a key collision with different input is `409`.
+- Separate committed transactions for PENDING creation and FAILED/link persistence, so a PayOS create failure does not roll back FAILED.
+- `GET /subscriptions/tiers`, `GET /payments/{orderCode}` and paginated `GET /payments/history`.
+
+The following work remains outside this implementation scope:
+
+1. Lock webhook transaction rows, verify webhook amount, map failed/cancelled provider events, and return retry-aware 400/500 responses.
+2. Add scheduled expiry processing with idempotent events and cache invalidation.
+3. Add schema migrations for existing installations and integration coverage for concurrent database order-code allocation.
+4. Complete isolated tests for all error paths and keep OpenAPI/schema migrations synchronized.
 
 ## 9. Acceptance criteria
 

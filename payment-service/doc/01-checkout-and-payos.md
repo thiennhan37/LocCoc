@@ -4,6 +4,8 @@
 
 Tạo checkout link VietQR/PayOS từ Tier đang bán trong `payment_db`, lưu giao dịch pending có thể đối soát, chống request lặp và không tạo giao dịch cho gói miễn phí. Đây là API có side effect thật; không tự động gọi lại PayOS khi chưa có chính sách idempotency.
 
+Implementation hiện tại sử dụng `Idempotency-Key` theo user UUID, cấp `orderCode` từ bảng sequence bền vững, lưu PENDING trước khi gọi PayOS và commit FAILED riêng nếu provider call thất bại. Amount phải là số nguyên VND chính xác; Tier FREE/giá không dương bị từ chối.
+
 ## 2. Endpoint contract
 
 ### `POST /payments/create-checkout`

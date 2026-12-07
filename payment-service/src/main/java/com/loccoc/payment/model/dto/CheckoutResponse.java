@@ -13,6 +13,19 @@ public class CheckoutResponse {
     private Long orderCode;
     private String checkoutUrl;
     private String qrCode;
-    private Integer amount;
+    private Long amount;
     private String description;
+
+    public static CheckoutResponse fromTransaction(
+            com.loccoc.payment.model.entity.PaymentTransaction transaction,
+            String description
+    ) {
+        return CheckoutResponse.builder()
+                .orderCode(transaction.getOrderCode())
+                .checkoutUrl(transaction.getCheckoutUrl())
+                .qrCode(transaction.getQrCode())
+                .amount(transaction.getAmount().longValueExact())
+                .description(description)
+                .build();
+    }
 }
