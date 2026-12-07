@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loccoc.payment.model.entity.Tier;
 import com.loccoc.payment.model.entity.UserSubscription;
+import com.loccoc.payment.repository.SubscriptionUserLockRepository;
 import com.loccoc.payment.repository.TierRepository;
 import com.loccoc.payment.repository.UserSubscriptionRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -24,6 +26,8 @@ public class AdminSubscriptionEventConsumer {
     private final ObjectMapper objectMapper;
     private final TierRepository tierRepository;
     private final UserSubscriptionRepository subscriptionRepository;
+    private final SubscriptionUserLockRepository userLockRepository;
+    private final SubscriptionService subscriptionService;
 
     @KafkaListener(
             topics = "subscription.events",
@@ -52,6 +56,7 @@ public class AdminSubscriptionEventConsumer {
         Tier tier = tierRepository.findById(data.tierId())
                 .orElseThrow(() -> new IllegalStateException("Tier not found: " + data.tierId()));
 
+        userLockRepository.lockUser(data.userId());
         if (data.replacedSubscriptionId() != null) {
             subscriptionRepository.findByAdminSubscriptionId(data.replacedSubscriptionId())
                     .ifPresent(previous -> {
@@ -63,12 +68,19 @@ public class AdminSubscriptionEventConsumer {
         UserSubscription target = subscriptionRepository.findByAdminSubscriptionId(data.subscriptionId())
                 .orElse(null);
         if (target == null) {
-            List<UserSubscription> activeSubscriptions =
-                    subscriptionRepository.findByUserIdAndStatus(data.userId(), "ACTIVE");
-            activeSubscriptions.forEach(active -> active.setStatus("REPLACED"));
-            subscriptionRepository.saveAll(activeSubscriptions);
             target = new UserSubscription();
             target.setAdminSubscriptionId(data.subscriptionId());
+        }
+        List<UserSubscription> activeSubscriptions =
+                subscriptionRepository.findByUserIdAndStatusForUpdate(data.userId(), "ACTIVE");
+        UserSubscription finalTarget = target;
+        List<UserSubscription> replaced = activeSubscriptions.stream()
+                .filter(active -> !Objects.equals(active.getId(), finalTarget.getId())
+                        && !Objects.equals(active.getAdminSubscriptionId(), data.subscriptionId()))
+                .peek(active -> active.setStatus("REPLACED"))
+                .toList();
+        if (!replaced.isEmpty()) {
+            subscriptionRepository.saveAll(replaced);
         }
 
         target.setUserId(data.userId());
@@ -79,6 +91,7 @@ public class AdminSubscriptionEventConsumer {
         target.setAutoRenew(data.autoRenew());
         target.setUpdatedByAdminId(data.updatedByAdminId());
         subscriptionRepository.save(target);
+        subscriptionService.refreshUserTierCacheAfterCommit(data.userId());
         log.info("Synchronized admin subscription {} for user {}", data.subscriptionId(), data.userId());
     }
 

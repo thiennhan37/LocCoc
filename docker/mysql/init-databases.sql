@@ -40,7 +40,12 @@ CREATE TABLE IF NOT EXISTS `user_subscriptions` (
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT `fk_sub_tier` FOREIGN KEY (`tier_id`) REFERENCES `tiers`(`id`),
-    INDEX `idx_user_status` (`user_id`, `status`)
+    INDEX `idx_user_status` (`user_id`, `status`),
+    INDEX `idx_subscription_status_end_date` (`status`, `end_date`)
+);
+
+CREATE TABLE IF NOT EXISTS `subscription_user_locks` (
+    `user_id` VARCHAR(36) NOT NULL PRIMARY KEY
 );
 
 CREATE TABLE IF NOT EXISTS `payment_transactions` (
@@ -71,6 +76,21 @@ INSERT IGNORE INTO `payment_order_code_sequence` (`id`)
 SELECT seed.max_order_code
 FROM (SELECT COALESCE(MAX(`order_code`), 0) AS max_order_code FROM `payment_transactions`) seed
 WHERE seed.max_order_code > 0;
+
+CREATE TABLE IF NOT EXISTS `subscription_cycles` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `subscription_id` BIGINT NOT NULL,
+    `order_code` BIGINT NOT NULL UNIQUE,
+    `tier_id` BIGINT NOT NULL,
+    `amount` DECIMAL(12, 2) NOT NULL,
+    `cycle_start` TIMESTAMP NOT NULL,
+    `cycle_end` TIMESTAMP NOT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `fk_cycle_subscription` FOREIGN KEY (`subscription_id`) REFERENCES `user_subscriptions`(`id`),
+    CONSTRAINT `fk_cycle_order` FOREIGN KEY (`order_code`) REFERENCES `payment_transactions`(`order_code`),
+    CONSTRAINT `fk_cycle_tier` FOREIGN KEY (`tier_id`) REFERENCES `tiers`(`id`),
+    INDEX `idx_cycle_subscription_start` (`subscription_id`, `cycle_start`)
+);
 
 -- Use admin_db for admin catalog, subscription records, audit logs and reports
 USE `admin_db`;

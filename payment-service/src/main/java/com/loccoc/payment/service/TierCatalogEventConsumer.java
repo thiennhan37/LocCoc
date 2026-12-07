@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loccoc.payment.model.entity.Tier;
 import com.loccoc.payment.repository.TierRepository;
+import com.loccoc.payment.repository.UserSubscriptionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -37,6 +39,8 @@ public class TierCatalogEventConsumer {
 
     private final ObjectMapper objectMapper;
     private final TierRepository tierRepository;
+    private final UserSubscriptionRepository subscriptionRepository;
+    private final SubscriptionService subscriptionService;
     private final JdbcTemplate jdbcTemplate;
 
     @KafkaListener(
@@ -61,6 +65,7 @@ public class TierCatalogEventConsumer {
         validateJson(snapshot.featuresJson(), "featuresJson");
 
         if (tierRepository.existsById(snapshot.id())) {
+            List<String> affectedUserIds = subscriptionRepository.findDistinctActiveUserIdsByTierId(snapshot.id());
             jdbcTemplate.update(
                     UPDATE_SQL,
                     snapshot.code(),
@@ -73,6 +78,7 @@ public class TierCatalogEventConsumer {
                     snapshot.isActive(),
                     snapshot.id()
             );
+            affectedUserIds.forEach(subscriptionService::refreshUserTierCacheAfterCommit);
             log.info("Synchronized tier {} from admin-service", snapshot.code());
             return;
         }
@@ -93,6 +99,8 @@ public class TierCatalogEventConsumer {
                 snapshot.featuresJson(),
                 snapshot.isActive()
         );
+        List<String> affectedUserIds = subscriptionRepository.findDistinctActiveUserIdsByTierId(snapshot.id());
+        affectedUserIds.forEach(subscriptionService::refreshUserTierCacheAfterCommit);
         log.info("Created synchronized tier {} from admin-service", snapshot.code());
     }
 

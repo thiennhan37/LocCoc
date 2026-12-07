@@ -8,7 +8,10 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "user_subscriptions")
+@Table(
+        name = "user_subscriptions",
+        indexes = @Index(name = "idx_subscription_status_end_date", columnList = "status, end_date")
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -31,7 +34,7 @@ public class UserSubscription {
     private Tier tier;
 
     @Column(nullable = false, length = 30)
-    private String status; // ACTIVE, EXPIRED, CANCELLED
+    private String status; // ACTIVE, EXPIRED, CANCELLED, REPLACED
 
     @Column(nullable = false)
     private LocalDateTime startDate;

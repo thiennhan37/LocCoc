@@ -3,6 +3,7 @@ package com.loccoc.payment.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loccoc.payment.model.entity.Tier;
 import com.loccoc.payment.model.entity.UserSubscription;
+import com.loccoc.payment.repository.SubscriptionUserLockRepository;
 import com.loccoc.payment.repository.TierRepository;
 import com.loccoc.payment.repository.UserSubscriptionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,12 +35,18 @@ class AdminSubscriptionEventConsumerTest {
     private TierRepository tierRepository;
     @Mock
     private UserSubscriptionRepository subscriptionRepository;
+    @Mock
+    private SubscriptionUserLockRepository userLockRepository;
+    @Mock
+    private SubscriptionService subscriptionService;
 
     private AdminSubscriptionEventConsumer consumer;
 
     @BeforeEach
     void setUp() {
-        consumer = new AdminSubscriptionEventConsumer(new ObjectMapper(), tierRepository, subscriptionRepository);
+        consumer = new AdminSubscriptionEventConsumer(
+                new ObjectMapper(), tierRepository, subscriptionRepository, userLockRepository, subscriptionService
+        );
     }
 
     @Test
@@ -49,7 +56,7 @@ class AdminSubscriptionEventConsumerTest {
         when(tierRepository.findById(4L)).thenReturn(Optional.of(tier));
         when(subscriptionRepository.findByAdminSubscriptionId(17L)).thenReturn(Optional.empty());
         when(subscriptionRepository.findByAdminSubscriptionId(12L)).thenReturn(Optional.of(previous));
-        when(subscriptionRepository.findByUserIdAndStatus(USER_ID, "ACTIVE")).thenReturn(List.of());
+        when(subscriptionRepository.findByUserIdAndStatusForUpdate(USER_ID, "ACTIVE")).thenReturn(List.of());
 
         consumer.consume(event(payloadData()));
 
@@ -62,12 +69,14 @@ class AdminSubscriptionEventConsumerTest {
         assertThat(saved.getTier()).isSameAs(tier);
         assertThat(saved.getStatus()).isEqualTo("ACTIVE");
         assertThat(saved.getUpdatedByAdminId()).isEqualTo(ADMIN_ID);
+        verify(userLockRepository).lockUser(USER_ID);
+        verify(subscriptionService).refreshUserTierCacheAfterCommit(USER_ID);
     }
 
     @Test
     void ignoresOtherSubscriptionEventTypes() throws Exception {
         consumer.consume("{\"eventType\":\"TIER_UPGRADED\"}");
-        verifyNoInteractions(tierRepository, subscriptionRepository);
+        verifyNoInteractions(tierRepository, subscriptionRepository, userLockRepository, subscriptionService);
     }
 
     @Test
@@ -77,7 +86,7 @@ class AdminSubscriptionEventConsumerTest {
         assertThatThrownBy(() -> consumer.consume(event(data)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("UUID");
-        verifyNoInteractions(tierRepository, subscriptionRepository);
+        verifyNoInteractions(tierRepository, subscriptionRepository, userLockRepository, subscriptionService);
     }
 
     private Map<String, Object> payloadData() {

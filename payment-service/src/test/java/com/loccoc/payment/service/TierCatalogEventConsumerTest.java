@@ -1,6 +1,7 @@
 package com.loccoc.payment.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.loccoc.payment.repository.UserSubscriptionRepository;
 import com.loccoc.payment.repository.TierRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -27,16 +29,24 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class TierCatalogEventConsumerTest {
 
+    private static final String USER_ID = "11111111-1111-4111-8111-111111111111";
+
     @Mock
     private TierRepository tierRepository;
     @Mock
     private JdbcTemplate jdbcTemplate;
+    @Mock
+    private UserSubscriptionRepository subscriptionRepository;
+    @Mock
+    private SubscriptionService subscriptionService;
 
     private TierCatalogEventConsumer consumer;
 
     @BeforeEach
     void setUp() {
-        consumer = new TierCatalogEventConsumer(new ObjectMapper(), tierRepository, jdbcTemplate);
+        consumer = new TierCatalogEventConsumer(
+                new ObjectMapper(), tierRepository, subscriptionRepository, subscriptionService, jdbcTemplate
+        );
     }
 
     @Test
@@ -57,6 +67,7 @@ class TierCatalogEventConsumerTest {
     @Test
     void updatesTierSnapshotAndAppliesDeactivation() throws Exception {
         when(tierRepository.existsById(42L)).thenReturn(true);
+        when(subscriptionRepository.findDistinctActiveUserIdsByTierId(42L)).thenReturn(List.of(USER_ID));
         when(jdbcTemplate.update(anyString(), any(Object[].class))).thenReturn(1);
 
         consumer.consume(event("TIER_DEACTIVATED", tierData(42L, false)));
@@ -65,13 +76,14 @@ class TierCatalogEventConsumerTest {
         verify(jdbcTemplate).update(contains("UPDATE tiers"), arguments.capture());
         assertThat(arguments.getValue()[7]).isEqualTo(false);
         assertThat(arguments.getValue()[8]).isEqualTo(42L);
+        verify(subscriptionService).refreshUserTierCacheAfterCommit(USER_ID);
     }
 
     @Test
     void rejectsUnsupportedEventWithoutWriting() throws Exception {
         assertThatThrownBy(() -> consumer.consume(event("USER_UPDATED", tierData(42L, true))))
                 .isInstanceOf(IllegalArgumentException.class);
-        verifyNoInteractions(tierRepository, jdbcTemplate);
+        verifyNoInteractions(tierRepository, subscriptionRepository, subscriptionService, jdbcTemplate);
     }
 
     private String event(String eventType, Map<String, Object> data) throws Exception {
