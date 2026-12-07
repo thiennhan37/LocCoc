@@ -89,6 +89,25 @@ class PayOSWebhookControllerTest {
     }
 
     @Test
+    void returnsBadRequestWhenVerifiedAmountDoesNotMatchTheRecordedOrder() throws Exception {
+        PayOS payOS = mock(PayOS.class);
+        WebhooksService webhooks = mock(WebhooksService.class);
+        when(payOS.webhooks()).thenReturn(webhooks);
+        WebhookData verifiedData = verifiedData("00", "success");
+        verifiedData.setAmount(1998L);
+        when(webhooks.verify(any())).thenReturn(verifiedData);
+        SubscriptionService subscriptionService = mock(SubscriptionService.class);
+        doThrow(new IllegalArgumentException("Payment amount does not match the recorded order"))
+                .when(subscriptionService).processPaymentWebhook(123L, 1998L, "bank-ref", "SUCCESS");
+        MockMvc mockMvc = createMockMvc(payOS, subscriptionService);
+
+        mockMvc.perform(post("/payments/webhook/payos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_PAYLOAD))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void mapsVerifiedPaymentFailureAndCancellationToTerminalStatuses() throws Exception {
         PayOS payOS = mock(PayOS.class);
         WebhooksService webhooks = mock(WebhooksService.class);

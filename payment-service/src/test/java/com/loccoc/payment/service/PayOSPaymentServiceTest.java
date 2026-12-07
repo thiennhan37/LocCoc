@@ -8,6 +8,8 @@ import com.loccoc.payment.repository.TierRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -52,12 +54,13 @@ class PayOSPaymentServiceTest {
         ReflectionTestUtils.setField(service, "cancelUrl", "https://example.test/cancel");
     }
 
-    @Test
-    void rejectsFreeTierBeforeAllocatingOrderOrCallingPayOS() {
+    @ParameterizedTest
+    @CsvSource({"0.00", "-0.01"})
+    void rejectsNonpositiveTierBeforeAllocatingOrderOrCallingPayOS(String price) {
         Tier freeTier = Tier.builder()
                 .id(1L)
                 .code("FREE")
-                .price(BigDecimal.ZERO)
+                .price(new BigDecimal(price))
                 .isActive(true)
                 .build();
         when(tierRepository.findById(1L)).thenReturn(Optional.of(freeTier));
