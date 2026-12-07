@@ -214,8 +214,8 @@ paths:
       operationId: adminListReports
       summary: Filter reports and paginate by createdAt descending
       parameters:
-        - {name: status, in: query, description: Exact database filter; blank values ignored, schema: {type: string}}
-        - {name: targetType, in: query, description: Exact database filter; blank values ignored, schema: {type: string}}
+        - {name: status, in: query, description: Case-insensitive value normalized to uppercase; blank values ignored, schema: {type: string}}
+        - {name: targetType, in: query, description: Case-insensitive value normalized to uppercase; blank values ignored, schema: {type: string}}
         - {$ref: '#/components/parameters/Page'}
         - {$ref: '#/components/parameters/Size'}
       responses:
@@ -234,29 +234,6 @@ paths:
                           - type: object
                             properties:
                               content: {type: array, items: {$ref: '#/components/schemas/Report'}}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '500': {$ref: '#/components/responses/ServerError'}
-        default: {$ref: '#/components/responses/GatewayError'}
-    post:
-      tags: [Reports]
-      operationId: adminCreateReport
-      summary: Submit a report with PENDING status
-      description: Reporter ID is supplied in the body, with no ownership check in the Java service. targetType is uppercased; suggested values are not enum-validated.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reporterId, targetType, targetId, reason]
-              properties:
-                reporterId: {type: string, format: uuid}
-                targetType: {type: string, minLength: 1, description: Nonblank; convention USER / POST / COMMENT / CHAT}
-                targetId: {type: string, description: UUID for USER targets; identifier string for other target types}
-                reason: {type: string, minLength: 1, description: Must contain a non-whitespace character}
-                description: {type: string, nullable: true}
-      responses:
-        '201': {$ref: '#/components/responses/Report'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '500': {$ref: '#/components/responses/ServerError'}
         default: {$ref: '#/components/responses/GatewayError'}
@@ -280,9 +257,9 @@ paths:
       operationId: adminResolveReport
       summary: Set moderation outcome, audit and publish a moderation event
       description: |
-        Status and actionTaken are uppercased; neither is enum-validated. No check
-        prevents resolving the same report again. Kafka publish is best-effort;
-        this handler does not itself ban users or delete posts.
+        Status and actionTaken are validated and normalized to uppercase. Only
+        PENDING reports can be resolved; repeated resolution returns 409. Kafka
+        publish is best-effort; this handler does not itself ban users or delete posts.
       requestBody:
         required: true
         content:
@@ -291,12 +268,13 @@ paths:
               type: object
               required: [status, actionTaken]
               properties:
-                status: {type: string, minLength: 1, description: Nonblank; convention RESOLVED / REJECTED}
-                actionTaken: {type: string, minLength: 1, description: Nonblank; convention BAN_USER / DELETE_POST / DISMISS / WARNING}
-                adminNote: {type: string, nullable: true}
+                status: {type: string, enum: [RESOLVED, REJECTED]}
+                actionTaken: {type: string, enum: [BAN_USER, DELETE_POST, DISMISS, WARNING]}
+                adminNote: {type: string, maxLength: 500, nullable: true}
       responses:
         '200': {$ref: '#/components/responses/Report'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '500': {$ref: '#/components/responses/ServerError'}
         default: {$ref: '#/components/responses/GatewayError'}
   /admin/reports/overview:
@@ -304,7 +282,11 @@ paths:
       tags: [Analytics]
       operationId: adminDashboardOverview
       summary: Aggregate tiers, subscriptions, reports and audit counts
-      description: Active means status ACTIVE without checking endDate. Estimated revenue is the sum of current active subscription tier prices, without normalizing billing periods or reading payment transactions.
+      description: |
+        Counts active subscriptions only when endDate is in the future. Estimated
+        monthly revenue sums price * 30 / durationDays for current subscriptions
+        whose tier is active, has a positive price and valid duration, and is not
+        the complimentary FREE tier. Revenue is rounded to two decimal places.
       responses:
         '200':
           description: Dashboard aggregates
@@ -323,7 +305,7 @@ paths:
       tags: [Analytics]
       operationId: adminTierDistribution
       summary: Count ACTIVE subscriptions for every tier
-      description: Includes inactive tiers. Percentage uses all ACTIVE subscriptions as denominator and rounds to two decimals; expiration dates are not checked.
+      description: Includes inactive tiers. Counts only ACTIVE subscriptions whose endDate is in the future. Percentage uses all such subscriptions as denominator and rounds to two decimals.
       responses:
         '200':
           description: Tier distribution
@@ -368,6 +350,60 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '500': {$ref: '#/components/responses/ServerError'}
         default: {$ref: '#/components/responses/GatewayError'}
+  /admin/audit-logs/admin/{adminId}:
+    parameters:
+      - name: adminId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [Audit]
+      operationId: adminListAdminAuditLogs
+      summary: Paginate audit logs for an admin by createdAt descending
+      parameters:
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/Size'}
+      responses:
+        '200': {$ref: '#/components/responses/AuditPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '500': {$ref: '#/components/responses/ServerError'}
+        default: {$ref: '#/components/responses/GatewayError'}
+  /reports:
+    post:
+      tags: [Reports]
+      operationId: userCreateReport
+      summary: Submit a report as the authenticated user
+      description: |
+        Gateway validates the Bearer token and supplies x-user-id. The reporter
+        identity is taken from this trusted header and is never accepted in the
+        request body. This route is intentionally outside /admin/** and requires
+        authentication but no Admin role.
+      security:
+        - bearerGateway: []
+      parameters:
+        - name: x-user-id
+          in: header
+          required: true
+          description: Trusted UUID injected by the Gateway; clients must not set it directly.
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetType, targetId, reason]
+              additionalProperties: false
+              properties:
+                targetType: {type: string, enum: [USER, POST, COMMENT, CHAT]}
+                targetId: {type: string, maxLength: 64, description: UUID for USER targets; identifier string for other target types}
+                reason: {type: string, minLength: 1, maxLength: 255, pattern: '.*\S.*'}
+                description: {type: string, nullable: true}
+      responses:
+        '201': {$ref: '#/components/responses/Report'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/ServerError'}
 components:
   securitySchemes:
     bearerGateway:
@@ -442,7 +478,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/JavaError'}
     Conflict:
-      description: A tier with the same code already exists
+      description: Conflicting state, such as a duplicate tier code or an already resolved report
       content:
         application/json:
           schema: {$ref: '#/components/schemas/JavaError'}
@@ -466,6 +502,16 @@ components:
               - type: object
                 properties:
                   statusCode: {type: integer, enum: [401, 403]}
+    Unauthorized:
+      description: Authenticated user identity is missing or is not a valid UUID
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/JavaError'}
+              - type: object
+                properties:
+                  statusCode: {type: integer, enum: [401]}
     ServerError:
       description: Unhandled service exception or database error
       content:
@@ -591,7 +637,7 @@ components:
         id: {type: integer, format: int64}
         reporterId: {type: string, format: uuid}
         targetType: {type: string}
-        targetId: {type: integer, format: int64}
+        targetId: {type: string, maxLength: 64, description: UUID for USER targets; opaque string ID for other targets}
         reason: {type: string}
         description: {type: string, nullable: true}
         status: {type: string}

@@ -98,13 +98,14 @@ class TierAdminServiceTest {
     }
 
     @Test
-    void rejectsDuplicateCodeBeforePersisting() {
+    void rejectsDuplicateTierCodeWithoutRegardToCaseBeforePersisting() {
         CreateTierRequest request = new CreateTierRequest();
-        request.setCode(" pro ");
+        request.setCode(" pRo ");
         when(tierRepository.existsByCodeIgnoreCase("PRO")).thenReturn(true);
 
         assertThatThrownBy(() -> service.createTier(ADMIN, request))
                 .isInstanceOf(ConflictException.class);
+        verify(tierRepository).existsByCodeIgnoreCase("PRO");
         verify(tierRepository, never()).save(any());
         verifyNoInteractions(auditLogService, eventPublisher, redisTemplate);
     }

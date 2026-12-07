@@ -15,8 +15,6 @@
 - Route tạo report user không được đặt dưới `/admin/**`, vì interceptor của prefix này chỉ dành cho Admin.
 - Thành công trả HTTP `201` với envelope `ApiResponse` (body `statusCode` vẫn `200` theo convention hiện tại); validation trả `400`, thiếu/sai xác thực `401`.
 
-> **OpenAPI drift cần xử lý ở bước triển khai:** `openapi.yaml` hiện còn mô tả `POST /admin/reports` và body có `reporterId`. Khi triển khai, chuyển contract đó sang `POST /reports`, bỏ `reporterId` khỏi body và lấy identity từ principal; giữ các endpoint quản trị ở `/admin/reports`.
-
 ### API quản trị (`/admin/reports`)
 
 | Method | Path | Mô tả |
@@ -43,3 +41,4 @@
 
 - Đảm bảo mọi giá trị `detailsJson` ghi xuống MySQL đều là JSON hợp lệ sinh từ `ObjectMapper`.
 - ID user/admin trong `reporterId`, `targetId` khi target là USER, `resolvedByAdminId` và `audit_logs` luôn là UUID dạng `String`; `targetId` của POST/COMMENT/CHAT là ID chuỗi của đối tượng tương ứng.
+- Khi ghi IP xử lý report vào audit log, ưu tiên `x-real-ip`, sau đó địa chỉ đầu tiên của `x-forwarded-for`, rồi mới fallback về địa chỉ remote của request.

@@ -53,8 +53,8 @@ public class SystemReportService {
     }
 
     @Transactional
-    public SystemReportResponse createReport(CreateReportRequest request) {
-        String normalizedReporterId = UuidUtils.requireUuid(request.getReporterId(), "reporterId");
+    public SystemReportResponse createReport(String reporterId, CreateReportRequest request) {
+        String normalizedReporterId = UuidUtils.requireUuid(reporterId, "reporterId");
         String normalizedTargetType = request.getTargetType().trim().toUpperCase(Locale.ROOT);
         String normalizedTargetId = "USER".equals(normalizedTargetType)
                 ? UuidUtils.requireUuid(request.getTargetId(), "targetId")
@@ -72,7 +72,11 @@ public class SystemReportService {
     }
 
     @Transactional
-    public SystemReportResponse resolveReport(AdminPrincipal principal, Long reportId, ResolveReportRequest request) {
+    public SystemReportResponse resolveReport(
+            AdminPrincipal principal,
+            Long reportId,
+            ResolveReportRequest request,
+            String clientIp) {
         SystemReport report = findReportOrThrow(reportId);
         if (!"PENDING".equalsIgnoreCase(report.getStatus())) {
             throw new ConflictException("Report " + reportId + " is already " + report.getStatus());
@@ -93,8 +97,8 @@ public class SystemReportService {
         auditDetails.put("actionTaken", saved.getActionTaken());
         auditDetails.put("adminNote", saved.getAdminNote());
 
-        String targetUserIdForAudit = "USER".equals(saved.getTargetType()) ? saved.getTargetId() : null;
-        auditLogService.logAction(principal.adminId(), "RESOLVE_REPORT", targetUserIdForAudit, auditDetails, principal.clientIp());
+        String targetUserIdForAudit = "USER".equalsIgnoreCase(saved.getTargetType()) ? saved.getTargetId() : null;
+        auditLogService.logAction(principal.adminId(), "RESOLVE_REPORT", targetUserIdForAudit, auditDetails, clientIp);
 
         Map<String, Object> eventData = new LinkedHashMap<>();
         eventData.put("reportId", saved.getId());

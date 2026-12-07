@@ -4,8 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loccoc.admin.exception.UnauthorizedException;
 import com.loccoc.admin.model.dto.OverrideTierRequest;
 import com.loccoc.admin.model.dto.UserAdminQuery;
+import com.loccoc.admin.model.entity.AuditLog;
 import com.loccoc.admin.model.entity.Tier;
 import com.loccoc.admin.model.entity.UserSubscription;
+import com.loccoc.admin.repository.AuditLogRepository;
 import com.loccoc.admin.repository.TierRepository;
 import com.loccoc.admin.repository.UserSubscriptionRepository;
 import com.loccoc.admin.security.AdminPrincipal;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.data.domain.Page;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -43,6 +46,8 @@ class UserAdminServiceTest {
     @Mock
     private UserSubscriptionRepository subscriptionRepository;
     @Mock
+    private AuditLogRepository auditLogRepository;
+    @Mock
     private TierRepository tierRepository;
     @Mock
     private AuditLogService auditLogService;
@@ -54,6 +59,8 @@ class UserAdminServiceTest {
     private AdminEventPublisher eventPublisher;
     @Mock
     private UserDirectoryClient userDirectoryClient;
+    @Mock
+    private KafkaTemplate<String, String> kafkaTemplate;
 
     private UserAdminService service;
 
@@ -134,7 +141,7 @@ class UserAdminServiceTest {
         OverrideTierRequest request = new OverrideTierRequest();
         request.setTierId(4L);
         request.setDurationDays(10);
-        request.setReason("manual \"review\"\napproved");
+        request.setReason("manual \"review\" at C:\\temp\\file\napproved");
         service.overrideUserTier(new AdminPrincipal(ADMIN_ID, "admin", "127.0.0.1"), USER_ID, request);
 
         ArgumentCaptor<String> cacheValue = ArgumentCaptor.forClass(String.class);
@@ -143,5 +150,60 @@ class UserAdminServiceTest {
         verify(eventPublisher).publish(eq("subscription.events"), eq("user-" + USER_ID),
                 eq("TIER_OVERRIDDEN"), any(Map.class));
         verify(auditLogService).logAction(eq(ADMIN_ID), eq("OVERRIDE_USER_TIER"), eq(USER_ID), any(Map.class), eq("127.0.0.1"));
+    }
+
+    @Test
+    void serializesOverrideAuditDetailsSafelyAndWritesJsonCacheWithOneHourTtl() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper();
+        AdminEventPublisher realEventPublisher = new AdminEventPublisher(kafkaTemplate, objectMapper);
+        AuditLogService realAuditLogService = new AuditLogService(auditLogRepository, realEventPublisher);
+        UserAdminService isolatedService = new UserAdminService(
+                subscriptionRepository,
+                tierRepository,
+                realAuditLogService,
+                redisTemplate,
+                realEventPublisher,
+                userDirectoryClient
+        );
+        Tier tier = Tier.builder()
+                .id(4L)
+                .code("PRO")
+                .name("Professional")
+                .isActive(true)
+                .build();
+        when(tierRepository.findById(4L)).thenReturn(Optional.of(tier));
+        when(subscriptionRepository.save(any(UserSubscription.class))).thenAnswer(invocation -> {
+            UserSubscription saved = invocation.getArgument(0);
+            saved.setId(18L);
+            return saved;
+        });
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        String reason = "manual \"review\" at C:\\temp\\file\napproved";
+        OverrideTierRequest request = new OverrideTierRequest();
+        request.setTierId(4L);
+        request.setDurationDays(30);
+        request.setReason(reason);
+
+        isolatedService.overrideUserTier(
+                new AdminPrincipal(ADMIN_ID, "admin", "127.0.0.1"),
+                USER_ID,
+                request
+        );
+
+        ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(auditCaptor.capture());
+        Map<?, ?> details = objectMapper.readValue(auditCaptor.getValue().getDetailsJson(), Map.class);
+        assertThat(details.get("reason")).isEqualTo(reason);
+
+        ArgumentCaptor<String> cacheValue = ArgumentCaptor.forClass(String.class);
+        verify(valueOperations).set(
+                eq("user:" + USER_ID + ":tier"),
+                cacheValue.capture(),
+                eq(Duration.ofSeconds(3600))
+        );
+        assertThat(objectMapper.readTree(cacheValue.getValue()).path("tierCode").asText()).isEqualTo("PRO");
+        assertThat(objectMapper.readTree(cacheValue.getValue()).path("expiresAt").isNumber()).isTrue();
+        verify(kafkaTemplate).send(eq("subscription.events"), eq("user-" + USER_ID), anyString());
     }
 }

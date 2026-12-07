@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.math.BigDecimal;
 
 @Repository
 public interface UserSubscriptionRepository extends JpaRepository<UserSubscription, Long> {
@@ -26,6 +27,19 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
     Page<UserSubscription> findByStatusAndTierCode(String status, String tierCode, Pageable pageable);
 
     long countByStatusAndEndDateAfter(String status, LocalDateTime now);
+
+    @Query("""
+            SELECT COALESCE(SUM(t.price * 30 / t.durationDays), 0)
+            FROM UserSubscription s
+            JOIN s.tier t
+            WHERE s.status = 'ACTIVE'
+              AND s.endDate > :now
+              AND t.isActive = true
+              AND t.price > 0
+              AND t.durationDays > 0
+              AND UPPER(t.code) <> 'FREE'
+            """)
+    BigDecimal sumMonthlyRevenueFromCurrentPaidSubscriptions(@Param("now") LocalDateTime now);
 
     @Query("""
             SELECT s.tier.code, s.tier.name, s.tier.price, COUNT(s)

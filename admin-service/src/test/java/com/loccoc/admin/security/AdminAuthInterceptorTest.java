@@ -1,8 +1,10 @@
 package com.loccoc.admin.security;
 
 import com.loccoc.admin.exception.ForbiddenException;
+import com.loccoc.admin.exception.GlobalExceptionHandler;
 import com.loccoc.admin.exception.UnauthorizedException;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -34,7 +36,10 @@ class AdminAuthInterceptorTest {
 
         assertThatThrownBy(() -> interceptor.preHandle(
                 missingId, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(UnauthorizedException.class);
+                .isInstanceOf(UnauthorizedException.class)
+                .satisfies(exception -> assertThat(new GlobalExceptionHandler()
+                        .handleUnauthorized((UnauthorizedException) exception)
+                        .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
 
         MockHttpServletRequest malformedId = requestWithIdentity();
         malformedId.addHeader("x-user-id", "1-1-1-1-1");
@@ -52,7 +57,10 @@ class AdminAuthInterceptorTest {
 
         assertThatThrownBy(() -> interceptor.preHandle(
                 request, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(ForbiddenException.class);
+                .isInstanceOf(ForbiddenException.class)
+                .satisfies(exception -> assertThat(new GlobalExceptionHandler()
+                        .handleForbidden((ForbiddenException) exception)
+                        .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }
 
     @Test

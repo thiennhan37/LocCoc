@@ -14,10 +14,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class CreateReportRequest {
 
-    @NotBlank(message = "Reporter ID is required")
-    @Size(max = 36, message = "Reporter ID must not exceed 36 characters")
-    private String reporterId;
-
     @NotBlank(message = "Target type is required (USER, POST, COMMENT, CHAT)")
     @Pattern(regexp = "^(?i)(USER|POST|COMMENT|CHAT)$", message = "Target type must be USER, POST, COMMENT, or CHAT")
     private String targetType;

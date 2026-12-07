@@ -13,6 +13,7 @@
   - Tổng số subscription, số subscription `ACTIVE` (và còn hạn `endDate > now`).
   - Tổng số báo cáo `PENDING`, tổng audit log.
   - Phân bổ số người dùng và doanh thu ước tính theo từng gói.
+- `estimatedMonthlyRevenue` chỉ tính subscription `ACTIVE` còn hạn thuộc tier đang active, giá dương và chu kỳ hợp lệ; bỏ gói complimentary `FREE`. Chuẩn hóa từng gói theo chu kỳ 30 ngày (`price * 30 / durationDays`) rồi làm tròn tổng đến 2 chữ số thập phân.
 
 ## 2. Health Check
 - Thêm `HealthController` cho `GET /` và `GET /health` (nằm ngoài `/admin/**`, không yêu cầu Admin header) trả về trạng thái service, tên `admin-service` và timestamp hiện tại.
