@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "23671109-2ce5-4552-8fa5-d69a95990a32",
     "name": "LocCoc IAM & Microservices Platform",
-    "description": "Bộ sưu tập Postman toàn diện cho dự án LocCoc. Mọi request đều được định tuyến qua API Gateway (hoặc gatewayUrl) và được phân chia theo từng Service nghiệp vụ.",
+    "description": "Bộ sưu tập Postman cho LocCoc IAM & Microservices. Các request Admin Service và Payment Service gọi trực tiếp từng service để kiểm thử header tin cậy; các service khác tiếp tục dùng API Gateway.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "51140638",
     "_collection_link": "https://go.postman.co/collection/51140638-23671109-2ce5-4552-8fa5-d69a95990a32?source=collection_link"
@@ -80,7 +80,7 @@
     },
     {
       "key": "tierId",
-      "value": "1",
+      "value": "2",
       "type": "string"
     },
     {
@@ -105,6 +105,36 @@
     },
     {
       "key": "feedCursor",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminBaseUrl",
+      "value": "http://localhost:8086",
+      "type": "string"
+    },
+    {
+      "key": "paymentBaseUrl",
+      "value": "http://localhost:8085",
+      "type": "string"
+    },
+    {
+      "key": "gatewayBaseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "adminUserId",
+      "value": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "type": "string"
+    },
+    {
+      "key": "normalUserId",
+      "value": "11111111-1111-4111-8111-111111111111",
+      "type": "string"
+    },
+    {
+      "key": "orderCode",
       "value": "",
       "type": "string"
     }
@@ -1442,11 +1472,22 @@
               "name": "Get All Tiers",
               "request": {
                 "method": "GET",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/tiers",
+                  "raw": "{{adminBaseUrl}}/admin/tiers",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
@@ -1461,11 +1502,22 @@
               "name": "Get Tier By ID",
               "request": {
                 "method": "GET",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/tiers/{{tierId}}",
+                  "raw": "{{adminBaseUrl}}/admin/tiers/{{tierId}}",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
@@ -1488,8 +1540,13 @@
                   },
                   {
                     "key": "x-user-id",
-                    "value": "1",
-                    "description": "Admin ID mô phỏng từ Gateway"
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
                   }
                 ],
                 "body": {
@@ -1502,9 +1559,9 @@
                   }
                 },
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/tiers",
+                  "raw": "{{adminBaseUrl}}/admin/tiers",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
@@ -1526,7 +1583,13 @@
                   },
                   {
                     "key": "x-user-id",
-                    "value": "1"
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
                   }
                 ],
                 "body": {
@@ -1539,9 +1602,9 @@
                   }
                 },
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/tiers/{{tierId}}",
+                  "raw": "{{adminBaseUrl}}/admin/tiers/{{tierId}}",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
@@ -1550,6 +1613,36 @@
                   ]
                 },
                 "description": "Cập nhật thông tin gói thành viên theo ID."
+              },
+              "response": []
+            },
+            {
+              "name": "Deactivate Tier",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{adminBaseUrl}}/admin/tiers/{{tierId}}",
+                  "host": [
+                    "{{adminBaseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "tiers",
+                    "{{tierId}}"
+                  ]
+                }
               },
               "response": []
             }
@@ -1563,16 +1656,27 @@
               "name": "Get User Subscriptions",
               "request": {
                 "method": "GET",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/users/{{targetUserId}}/subscriptions",
+                  "raw": "{{adminBaseUrl}}/admin/users/{{normalUserId}}/subscriptions",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
                     "users",
-                    "{{targetUserId}}",
+                    "{{normalUserId}}",
                     "subscriptions"
                   ]
                 },
@@ -1591,7 +1695,13 @@
                   },
                   {
                     "key": "x-user-id",
-                    "value": "1"
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
                   }
                 ],
                 "body": {
@@ -1604,18 +1714,57 @@
                   }
                 },
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/users/{{targetUserId}}/override-tier",
+                  "raw": "{{adminBaseUrl}}/admin/users/{{normalUserId}}/override-tier",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
                     "users",
-                    "{{targetUserId}}",
+                    "{{normalUserId}}",
                     "override-tier"
                   ]
                 },
                 "description": "Admin gán hoặc gia hạn gói trực tiếp cho người dùng mà không cần thanh toán."
+              },
+              "response": []
+            },
+            {
+              "name": "List Users",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{adminBaseUrl}}/admin/users?page=0&size=20",
+                  "host": [
+                    "{{adminBaseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "20"
+                    }
+                  ]
+                }
               },
               "response": []
             }
@@ -1629,11 +1778,22 @@
               "name": "Get All Audit Logs",
               "request": {
                 "method": "GET",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/audit-logs?page=0&size=20",
+                  "raw": "{{adminBaseUrl}}/admin/audit-logs?page=0&size=20",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
@@ -1658,17 +1818,28 @@
               "name": "Get Audit Logs By Target User",
               "request": {
                 "method": "GET",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/audit-logs/user/{{targetUserId}}?page=0&size=20",
+                  "raw": "{{adminBaseUrl}}/admin/audit-logs/user/{{normalUserId}}?page=0&size=20",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
                     "audit-logs",
                     "user",
-                    "{{targetUserId}}"
+                    "{{normalUserId}}"
                   ],
                   "query": [
                     {
@@ -1684,6 +1855,47 @@
                 "description": "Lọc các hành động quản trị tác động lên một người dùng cụ thể."
               },
               "response": []
+            },
+            {
+              "name": "Get Audit Logs By Admin",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{adminBaseUrl}}/admin/audit-logs/admin/{{adminUserId}}?page=0&size=20",
+                  "host": [
+                    "{{adminBaseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "audit-logs",
+                    "admin",
+                    "{{adminUserId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "20"
+                    }
+                  ]
+                }
+              },
+              "response": []
             }
           ]
         },
@@ -1695,11 +1907,22 @@
               "name": "Dashboard Overview",
               "request": {
                 "method": "GET",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/reports/overview",
+                  "raw": "{{adminBaseUrl}}/admin/reports/overview",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
@@ -1715,11 +1938,22 @@
               "name": "Tiers Distribution",
               "request": {
                 "method": "GET",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/reports/tiers-distribution",
+                  "raw": "{{adminBaseUrl}}/admin/reports/tiers-distribution",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
@@ -1735,11 +1969,22 @@
               "name": "Get System Reports",
               "request": {
                 "method": "GET",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/reports?status=PENDING&page=0&size=20",
+                  "raw": "{{adminBaseUrl}}/admin/reports?status=PENDING&page=0&size=20",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
@@ -1768,11 +2013,22 @@
               "name": "Get Report By ID",
               "request": {
                 "method": "GET",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
+                  }
+                ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/reports/{{reportId}}",
+                  "raw": "{{adminBaseUrl}}/admin/reports/{{reportId}}",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
@@ -1785,18 +2041,24 @@
               "response": []
             },
             {
-              "name": "Submit Report",
+              "name": "Submit Report (User)",
               "request": {
                 "method": "POST",
                 "header": [
                   {
                     "key": "Content-Type",
-                    "value": "application/json"
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-id",
+                    "value": "{{normalUserId}}",
+                    "type": "text"
                   }
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"reporterId\": 1,\n  \"targetType\": \"USER\",\n  \"targetId\": 2,\n  \"reason\": \"SPAM\",\n  \"description\": \"Người dùng này gửi tin nhắn quảng cáo và spam kết bạn liên tục.\"\n}",
+                  "raw": "{\n  \"targetType\": \"USER\",\n  \"targetId\": \"{{adminUserId}}\",\n  \"reason\": \"Spam or harmful content\",\n  \"description\": \"A user is repeatedly sending unsolicited messages.\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1804,12 +2066,11 @@
                   }
                 },
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/reports",
+                  "raw": "{{adminBaseUrl}}/reports",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
-                    "admin",
                     "reports"
                   ]
                 },
@@ -1828,7 +2089,13 @@
                   },
                   {
                     "key": "x-user-id",
-                    "value": "1"
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
                   }
                 ],
                 "body": {
@@ -1841,9 +2108,9 @@
                   }
                 },
                 "url": {
-                  "raw": "{{gatewayUrl}}/admin/reports/{{reportId}}/resolve",
+                  "raw": "{{adminBaseUrl}}/admin/reports/{{reportId}}/resolve",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{adminBaseUrl}}"
                   ],
                   "path": [
                     "admin",
@@ -1861,7 +2128,7 @@
       ]
     },
     {
-      "name": "Payment & Subscription Service",
+      "name": "Payment Service",
       "description": "Xử lý cổng thanh toán PayOS VietQR, tạo Checkout link, Webhook và tra cứu đăng ký.",
       "item": [
         {
@@ -1875,17 +2142,23 @@
                 "header": [
                   {
                     "key": "Content-Type",
-                    "value": "application/json"
+                    "value": "application/json",
+                    "type": "text"
                   },
                   {
                     "key": "x-user-id",
-                    "value": "1",
-                    "description": "User ID thanh toán"
+                    "value": "{{normalUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
                   }
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"tierId\": 1\n}",
+                  "raw": "{\n  \"tierId\": {{tierId}}\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1893,9 +2166,9 @@
                   }
                 },
                 "url": {
-                  "raw": "{{gatewayUrl}}/payments/create-checkout",
+                  "raw": "{{paymentBaseUrl}}/payments/create-checkout",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{paymentBaseUrl}}"
                   ],
                   "path": [
                     "payments",
@@ -1904,7 +2177,25 @@
                 },
                 "description": "Tạo đơn hàng thanh toán qua PayOS. Trả về checkoutUrl, qrCode và orderCode."
               },
-              "response": []
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "var checkoutResponse = pm.response.json();",
+                      "var orderCode = checkoutResponse && checkoutResponse.data && checkoutResponse.data.orderCode;",
+                      "pm.test('Checkout response includes orderCode', function () {",
+                      "    pm.expect(orderCode).to.exist;",
+                      "});",
+                      "if (orderCode !== undefined && orderCode !== null) {",
+                      "    pm.collectionVariables.set('orderCode', String(orderCode));",
+                      "}"
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "PayOS Webhook Health Check",
@@ -1912,9 +2203,9 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/payments/webhook/payos",
+                  "raw": "{{paymentBaseUrl}}/payments/webhook/payos",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{paymentBaseUrl}}"
                   ],
                   "path": [
                     "payments",
@@ -1933,7 +2224,8 @@
                 "header": [
                   {
                     "key": "Content-Type",
-                    "value": "application/json"
+                    "value": "application/json",
+                    "type": "text"
                   }
                 ],
                 "body": {
@@ -1946,9 +2238,9 @@
                   }
                 },
                 "url": {
-                  "raw": "{{gatewayUrl}}/payments/webhook/payos",
+                  "raw": "{{paymentBaseUrl}}/payments/webhook/payos",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{paymentBaseUrl}}"
                   ],
                   "path": [
                     "payments",
@@ -1967,7 +2259,18 @@
                 "header": [
                   {
                     "key": "Content-Type",
-                    "value": "application/json"
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-id",
+                    "value": "{{adminUserId}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-user-roles",
+                    "value": "ADMIN",
+                    "type": "text"
                   }
                 ],
                 "body": {
@@ -1980,9 +2283,9 @@
                   }
                 },
                 "url": {
-                  "raw": "{{gatewayUrl}}/payments/webhook/confirm",
+                  "raw": "{{paymentBaseUrl}}/payments/webhook/confirm",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{paymentBaseUrl}}"
                   ],
                   "path": [
                     "payments",
@@ -2007,13 +2310,14 @@
                 "header": [
                   {
                     "key": "x-user-id",
-                    "value": "1"
+                    "value": "{{normalUserId}}",
+                    "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/subscriptions/me",
+                  "raw": "{{paymentBaseUrl}}/subscriptions/me",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{paymentBaseUrl}}"
                   ],
                   "path": [
                     "subscriptions",
@@ -2031,13 +2335,14 @@
                 "header": [
                   {
                     "key": "x-user-id",
-                    "value": "1"
+                    "value": "{{normalUserId}}",
+                    "type": "text"
                   }
                 ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/subscriptions/history",
+                  "raw": "{{paymentBaseUrl}}/subscriptions/history",
                   "host": [
-                    "{{gatewayUrl}}"
+                    "{{paymentBaseUrl}}"
                   ],
                   "path": [
                     "subscriptions",
@@ -2045,6 +2350,93 @@
                   ]
                 },
                 "description": "Xem toàn bộ lịch sử các gói đăng ký trước đây của người dùng."
+              },
+              "response": []
+            },
+            {
+              "name": "Get Available Tiers",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{normalUserId}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{paymentBaseUrl}}/subscriptions/tiers",
+                  "host": [
+                    "{{paymentBaseUrl}}"
+                  ],
+                  "path": [
+                    "subscriptions",
+                    "tiers"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Payment Queries",
+          "item": [
+            {
+              "name": "Get Payment By Order Code",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{normalUserId}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{paymentBaseUrl}}/payments/{{orderCode}}",
+                  "host": [
+                    "{{paymentBaseUrl}}"
+                  ],
+                  "path": [
+                    "payments",
+                    "{{orderCode}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Payment History",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-user-id",
+                    "value": "{{normalUserId}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{paymentBaseUrl}}/payments/history?page=0&size=10",
+                  "host": [
+                    "{{paymentBaseUrl}}"
+                  ],
+                  "path": [
+                    "payments",
+                    "history"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    }
+                  ]
+                }
               },
               "response": []
             }
