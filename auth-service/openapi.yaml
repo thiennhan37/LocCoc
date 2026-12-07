@@ -456,7 +456,11 @@ paths:
                     - active
                     - suspended
               additionalProperties: false
-      description: Chỉ admin; không tự đổi trạng thái của mình; không chuyển pending_verification qua API này.
+      description: |
+        Dành cho admin được Auth cấp quyền (bao gồm luồng ban/unban từ dashboard qua Gateway).
+        Không thể tự đổi trạng thái, khóa tài khoản admin khác, hoặc chuyển pending_verification.
+        Mỗi thay đổi trạng thái thực sự được ghi audit trong Auth DB; yêu cầu lặp lại cùng trạng thái
+        là idempotent và không tạo audit record mới.
       responses:
         '200':
           description: Thành công
@@ -464,6 +468,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AccountSnapshot'
+        '400':
+          description: Trạng thái không hợp lệ hoặc account đang pending_verification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Caller không phải admin, tự khóa, hoặc target là admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         default:
           $ref: '#/components/responses/Error'
   /internal/access:

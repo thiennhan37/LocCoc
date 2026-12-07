@@ -8,6 +8,7 @@ import { CreateIdentities1710000001200 } from './migrations/1710000001200-Create
 import { AccountEvents1793145600000 } from './migrations/1793145600000-AccountEvents.js';
 import { LoginHistory1793577600000 } from './migrations/1793577600000-LoginHistory.js';
 import { EmailOtpOutbox1794960000000 } from './migrations/1794960000000-EmailOtpOutbox.js';
+import { AdminAccountReadModel1795050000000 } from './migrations/1795050000000-AdminAccountReadModel.js';
 
 function asBoolean(
   value: boolean | string | undefined,
@@ -25,6 +26,7 @@ export const AUTH_MIGRATIONS = [
   AccountEvents1793145600000,
   LoginHistory1793577600000,
   EmailOtpOutbox1794960000000,
+  AdminAccountReadModel1795050000000,
 ];
 
 export function createAuthDatabaseOptions(

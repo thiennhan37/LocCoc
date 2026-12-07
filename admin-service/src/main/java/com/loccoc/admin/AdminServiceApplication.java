@@ -2,12 +2,14 @@ package com.loccoc.admin;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.util.List;
 
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class AdminServiceApplication {
     public static void main(String[] args) {
         loadDotEnv();
@@ -29,12 +31,15 @@ public class AdminServiceApplication {
                             if (value.startsWith("\"") && value.endsWith("\"") && value.length() >= 2) {
                                 value = value.substring(1, value.length() - 1);
                             }
-                            System.setProperty(key, value);
+                            if (System.getenv(key) == null && System.getProperty(key) == null) {
+                                System.setProperty(key, value);
+                            }
                         }
                     }
-                    System.out.println(">>> Successfully loaded .env from: " + file.getCanonicalPath());
                     break;
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                    // Continue without failing startup if optional .env cannot be read.
+                }
             }
         }
     }

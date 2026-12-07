@@ -3,7 +3,6 @@ package com.loccoc.admin.service;
 import com.loccoc.admin.model.dto.DashboardOverviewResponse;
 import com.loccoc.admin.model.dto.TierDistributionResponse;
 import com.loccoc.admin.model.entity.Tier;
-import com.loccoc.admin.model.entity.UserSubscription;
 import com.loccoc.admin.repository.AuditLogRepository;
 import com.loccoc.admin.repository.SystemReportRepository;
 import com.loccoc.admin.repository.TierRepository;
@@ -12,11 +11,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -28,32 +28,33 @@ public class ReportAnalyticsService {
     private final AuditLogRepository auditLogRepository;
 
     public DashboardOverviewResponse getDashboardOverview() {
-        List<Tier> allTiers = tierRepository.findAll();
-        long activeTiers = allTiers.stream().filter(t -> Boolean.TRUE.equals(t.getIsActive())).count();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
-        List<UserSubscription> allSubs = subscriptionRepository.findAll();
-        long activeSubs = allSubs.stream().filter(s -> "ACTIVE".equalsIgnoreCase(s.getStatus())).count();
-
+        long totalTiers = tierRepository.count();
+        long activeTiers = tierRepository.countByIsActiveTrue();
+        long totalSubs = subscriptionRepository.count();
+        long activeSubs = subscriptionRepository.countByStatusAndEndDateAfter("ACTIVE", now);
         long pendingReports = reportRepository.countByStatus("PENDING");
         long totalLogs = auditLogRepository.count();
 
         Map<String, Long> subsByTier = new HashMap<>();
         BigDecimal estimatedRevenue = BigDecimal.ZERO;
 
-        for (UserSubscription sub : allSubs) {
-            if ("ACTIVE".equalsIgnoreCase(sub.getStatus()) && sub.getTier() != null) {
-                String code = sub.getTier().getCode();
-                subsByTier.put(code, subsByTier.getOrDefault(code, 0L) + 1);
-                if (sub.getTier().getPrice() != null) {
-                    estimatedRevenue = estimatedRevenue.add(sub.getTier().getPrice());
-                }
+        List<Object[]> grouped = subscriptionRepository.countActiveSubscriptionsGroupedByTier(now);
+        for (Object[] row : grouped) {
+            String code = (String) row[0];
+            BigDecimal price = (BigDecimal) row[2];
+            long count = ((Number) row[3]).longValue();
+            subsByTier.put(code, count);
+            if (price != null && count > 0) {
+                estimatedRevenue = estimatedRevenue.add(price.multiply(BigDecimal.valueOf(count)));
             }
         }
 
         return DashboardOverviewResponse.builder()
-                .totalTiers(allTiers.size())
+                .totalTiers(totalTiers)
                 .activeTiers(activeTiers)
-                .totalSubscriptions(allSubs.size())
+                .totalSubscriptions(totalSubs)
                 .activeSubscriptions(activeSubs)
                 .pendingReports(pendingReports)
                 .totalAuditLogs(totalLogs)
@@ -63,19 +64,21 @@ public class ReportAnalyticsService {
     }
 
     public List<TierDistributionResponse> getTierDistribution() {
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         List<Tier> tiers = tierRepository.findAll();
-        List<UserSubscription> activeSubs = subscriptionRepository.findAll().stream()
-                .filter(s -> "ACTIVE".equalsIgnoreCase(s.getStatus()))
-                .collect(Collectors.toList());
 
-        long totalActive = activeSubs.size();
+        Map<String, Long> countsByCode = new HashMap<>();
+        long totalActive = 0L;
+        for (Object[] row : subscriptionRepository.countActiveSubscriptionsGroupedByTier(now)) {
+            String code = (String) row[0];
+            long count = ((Number) row[3]).longValue();
+            countsByCode.put(code, count);
+            totalActive += count;
+        }
+
         List<TierDistributionResponse> result = new ArrayList<>();
-
         for (Tier tier : tiers) {
-            long count = activeSubs.stream()
-                    .filter(s -> s.getTier() != null && s.getTier().getId().equals(tier.getId()))
-                    .count();
-
+            long count = countsByCode.getOrDefault(tier.getCode(), 0L);
             double percentage = totalActive > 0 ? ((double) count / totalActive) * 100.0 : 0.0;
 
             result.add(TierDistributionResponse.builder()

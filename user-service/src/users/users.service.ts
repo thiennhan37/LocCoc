@@ -150,7 +150,7 @@ export class UsersService {
 
   async listUsers(
     query: ListUsersQueryDto,
-    _requester: AuthenticatedUser,
+    requester: AuthenticatedUser,
   ): Promise<{ data: User[]; total: number; page: number; limit: number }> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
@@ -158,6 +158,10 @@ export class UsersService {
       page,
       limit,
       query.search,
+      query.role,
+      query.status,
+      query.tierCode?.trim().toUpperCase(),
+      requester.roles.includes('admin'),
     );
     return { data, total, page, limit };
   }

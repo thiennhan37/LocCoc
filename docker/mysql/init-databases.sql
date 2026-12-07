@@ -29,13 +29,14 @@ CREATE TABLE IF NOT EXISTS `tiers` (
 
 CREATE TABLE IF NOT EXISTS `user_subscriptions` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `user_id` BIGINT NOT NULL,
+    `user_id` VARCHAR(36) NOT NULL,
+    `admin_subscription_id` BIGINT NULL UNIQUE,
     `tier_id` BIGINT NOT NULL,
     `status` VARCHAR(30) NOT NULL,
     `start_date` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `end_date` TIMESTAMP NOT NULL,
     `auto_renew` BOOLEAN NOT NULL DEFAULT FALSE,
-    `updated_by_admin_id` BIGINT NULL,
+    `updated_by_admin_id` VARCHAR(36) NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT `fk_sub_tier` FOREIGN KEY (`tier_id`) REFERENCES `tiers`(`id`),
@@ -45,7 +46,7 @@ CREATE TABLE IF NOT EXISTS `user_subscriptions` (
 CREATE TABLE IF NOT EXISTS `payment_transactions` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `order_code` BIGINT NOT NULL UNIQUE,
-    `user_id` BIGINT NOT NULL,
+    `user_id` VARCHAR(36) NOT NULL,
     `tier_id` BIGINT NOT NULL,
     `amount` DECIMAL(12, 2) NOT NULL,
     `provider` VARCHAR(30) NOT NULL DEFAULT 'PAYOS',
@@ -57,14 +58,43 @@ CREATE TABLE IF NOT EXISTS `payment_transactions` (
     INDEX `idx_user_id` (`user_id`)
 );
 
--- Use admin_db for audit logging & replicated view
+-- Use admin_db for admin catalog, subscription records, audit logs and reports
 USE `admin_db`;
+
+CREATE TABLE IF NOT EXISTS `tiers` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `code` VARCHAR(50) NOT NULL UNIQUE,
+    `name` VARCHAR(100) NOT NULL,
+    `description` TEXT,
+    `price` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    `duration_days` INT NOT NULL DEFAULT 30,
+    `limits_json` JSON NULL,
+    `features_json` JSON NULL,
+    `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS `user_subscriptions` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `user_id` VARCHAR(36) NOT NULL,
+    `tier_id` BIGINT NOT NULL,
+    `status` VARCHAR(30) NOT NULL,
+    `start_date` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `end_date` TIMESTAMP NOT NULL,
+    `auto_renew` BOOLEAN NOT NULL DEFAULT FALSE,
+    `updated_by_admin_id` VARCHAR(36) NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT `fk_admin_sub_tier` FOREIGN KEY (`tier_id`) REFERENCES `tiers`(`id`),
+    INDEX `idx_admin_user_status` (`user_id`, `status`)
+);
 
 CREATE TABLE IF NOT EXISTS `audit_logs` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `admin_id` BIGINT NOT NULL,
+    `admin_id` VARCHAR(36) NOT NULL,
     `action` VARCHAR(50) NOT NULL,
-    `target_user_id` BIGINT NULL,
+    `target_user_id` VARCHAR(36) NULL,
     `details_json` JSON NULL,
     `ip_address` VARCHAR(45) NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -73,14 +103,14 @@ CREATE TABLE IF NOT EXISTS `audit_logs` (
 
 CREATE TABLE IF NOT EXISTS `system_reports` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `reporter_id` BIGINT NOT NULL,
+    `reporter_id` VARCHAR(36) NOT NULL,
     `target_type` VARCHAR(50) NOT NULL,
-    `target_id` BIGINT NOT NULL,
+    `target_id` VARCHAR(64) NOT NULL,
     `reason` VARCHAR(255) NOT NULL,
     `description` TEXT NULL,
     `status` VARCHAR(30) NOT NULL DEFAULT 'PENDING',
     `action_taken` VARCHAR(50) NULL,
-    `resolved_by_admin_id` BIGINT NULL,
+    `resolved_by_admin_id` VARCHAR(36) NULL,
     `admin_note` VARCHAR(500) NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

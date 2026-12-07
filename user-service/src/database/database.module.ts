@@ -1,4 +1,5 @@
 import { ProfileMedia1794528000000 } from './migrations/1794528000000-ProfileMedia.js';
+import { AdminUserProjection1795050000000 } from './migrations/1795050000000-AdminUserProjection.js';
 import { DiscoveryRefreshLeases1794441600000 } from './migrations/1794441600000-DiscoveryRefreshLeases.js';
 import { SocialOutbox1793318400000 } from './migrations/1793318400000-SocialOutbox.js';
 import { Module } from '@nestjs/common';
@@ -25,6 +26,7 @@ export const USER_MIGRATIONS = [
   SmartDiscovery1794355200000,
   DiscoveryRefreshLeases1794441600000,
   ProfileMedia1794528000000,
+  AdminUserProjection1795050000000,
 ];
 
 export function createUserDatabaseOptions(

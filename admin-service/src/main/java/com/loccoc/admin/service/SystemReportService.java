@@ -1,18 +1,23 @@
 package com.loccoc.admin.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.loccoc.admin.exception.ConflictException;
+import com.loccoc.admin.exception.ResourceNotFoundException;
 import com.loccoc.admin.model.dto.CreateReportRequest;
 import com.loccoc.admin.model.dto.ResolveReportRequest;
+import com.loccoc.admin.model.dto.SystemReportResponse;
 import com.loccoc.admin.model.entity.SystemReport;
 import com.loccoc.admin.repository.SystemReportRepository;
+import com.loccoc.admin.security.AdminPrincipal;
+import com.loccoc.admin.util.UuidUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -20,74 +25,96 @@ import java.util.Map;
 @Slf4j
 public class SystemReportService {
 
+    private static final String MODERATION_EVENTS_TOPIC = "admin.moderation.events";
+
     private final SystemReportRepository reportRepository;
     private final AuditLogService auditLogService;
-    private final KafkaTemplate<String, String> kafkaTemplate;
-    private final ObjectMapper objectMapper;
+    private final AdminEventPublisher eventPublisher;
 
-    public Page<SystemReport> getReports(String status, String targetType, Pageable pageable) {
-        if (status != null && !status.isBlank() && targetType != null && !targetType.isBlank()) {
-            return reportRepository.findByStatusAndTargetType(status, targetType, pageable);
-        } else if (status != null && !status.isBlank()) {
-            return reportRepository.findByStatus(status, pageable);
-        } else if (targetType != null && !targetType.isBlank()) {
-            return reportRepository.findByTargetType(targetType, pageable);
+    public Page<SystemReportResponse> getReports(String status, String targetType, Pageable pageable) {
+        String normalizedStatus = status != null && !status.isBlank() ? status.trim().toUpperCase(Locale.ROOT) : null;
+        String normalizedType = targetType != null && !targetType.isBlank() ? targetType.trim().toUpperCase(Locale.ROOT) : null;
+
+        Page<SystemReport> page;
+        if (normalizedStatus != null && normalizedType != null) {
+            page = reportRepository.findByStatusAndTargetType(normalizedStatus, normalizedType, pageable);
+        } else if (normalizedStatus != null) {
+            page = reportRepository.findByStatus(normalizedStatus, pageable);
+        } else if (normalizedType != null) {
+            page = reportRepository.findByTargetType(normalizedType, pageable);
+        } else {
+            page = reportRepository.findAll(pageable);
         }
-        return reportRepository.findAll(pageable);
+        return page.map(SystemReportResponse::fromEntity);
     }
 
-    public SystemReport getReportById(Long id) {
-        return reportRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Report not found with id: " + id));
+    public SystemReportResponse getReportById(Long id) {
+        return SystemReportResponse.fromEntity(findReportOrThrow(id));
     }
 
     @Transactional
-    public SystemReport createReport(CreateReportRequest request) {
+    public SystemReportResponse createReport(CreateReportRequest request) {
+        String normalizedReporterId = UuidUtils.requireUuid(request.getReporterId(), "reporterId");
+        String normalizedTargetType = request.getTargetType().trim().toUpperCase(Locale.ROOT);
+        String normalizedTargetId = "USER".equals(normalizedTargetType)
+                ? UuidUtils.requireUuid(request.getTargetId(), "targetId")
+                : request.getTargetId().trim();
+
         SystemReport report = SystemReport.builder()
-                .reporterId(request.getReporterId())
-                .targetType(request.getTargetType().toUpperCase())
-                .targetId(request.getTargetId())
-                .reason(request.getReason())
+                .reporterId(normalizedReporterId)
+                .targetType(normalizedTargetType)
+                .targetId(normalizedTargetId)
+                .reason(request.getReason().trim())
                 .description(request.getDescription())
                 .status("PENDING")
                 .build();
-        return reportRepository.save(report);
+        return SystemReportResponse.fromEntity(reportRepository.save(report));
     }
 
     @Transactional
-    public SystemReport resolveReport(Long adminId, Long reportId, ResolveReportRequest request, String ipAddress) {
-        SystemReport report = getReportById(reportId);
+    public SystemReportResponse resolveReport(AdminPrincipal principal, Long reportId, ResolveReportRequest request) {
+        SystemReport report = findReportOrThrow(reportId);
+        if (!"PENDING".equalsIgnoreCase(report.getStatus())) {
+            throw new ConflictException("Report " + reportId + " is already " + report.getStatus());
+        }
 
-        report.setStatus(request.getStatus().toUpperCase());
-        report.setActionTaken(request.getActionTaken().toUpperCase());
+        report.setStatus(request.getStatus().trim().toUpperCase(Locale.ROOT));
+        report.setActionTaken(request.getActionTaken().trim().toUpperCase(Locale.ROOT));
         report.setAdminNote(request.getAdminNote());
-        report.setResolvedByAdminId(adminId);
+        report.setResolvedByAdminId(principal.adminId());
 
         SystemReport saved = reportRepository.save(report);
 
-        // 1. Log to AuditLog
-        String details = String.format("{\"reportId\":%d,\"targetType\":\"%s\",\"targetId\":%d,\"actionTaken\":\"%s\",\"adminNote\":\"%s\"}",
-                saved.getId(), saved.getTargetType(), saved.getTargetId(), saved.getActionTaken(), saved.getAdminNote());
-        auditLogService.logAction(adminId, "RESOLVE_REPORT", saved.getTargetId(), details, ipAddress);
+        Map<String, Object> auditDetails = new LinkedHashMap<>();
+        auditDetails.put("reportId", saved.getId());
+        auditDetails.put("targetType", saved.getTargetType());
+        auditDetails.put("targetId", saved.getTargetId());
+        auditDetails.put("status", saved.getStatus());
+        auditDetails.put("actionTaken", saved.getActionTaken());
+        auditDetails.put("adminNote", saved.getAdminNote());
 
-        // 2. Publish Event to Kafka for downstream services (Post Service, User Service, Notification Service)
-        try {
-            Map<String, Object> event = Map.of(
-                    "eventType", "ADMIN_MODERATION_ACTION",
-                    "reportId", saved.getId(),
-                    "targetType", saved.getTargetType(),
-                    "targetId", saved.getTargetId(),
-                    "actionTaken", saved.getActionTaken(),
-                    "adminId", adminId,
-                    "timestamp", System.currentTimeMillis()
-            );
-            String payload = objectMapper.writeValueAsString(event);
-            kafkaTemplate.send("admin.moderation.events", saved.getTargetType() + "-" + saved.getTargetId(), payload);
-            log.info("Published moderation event: {}", payload);
-        } catch (Exception e) {
-            log.warn("Failed to publish moderation Kafka event: {}", e.getMessage());
-        }
+        String targetUserIdForAudit = "USER".equals(saved.getTargetType()) ? saved.getTargetId() : null;
+        auditLogService.logAction(principal.adminId(), "RESOLVE_REPORT", targetUserIdForAudit, auditDetails, principal.clientIp());
 
-        return saved;
+        Map<String, Object> eventData = new LinkedHashMap<>();
+        eventData.put("reportId", saved.getId());
+        eventData.put("targetType", saved.getTargetType());
+        eventData.put("targetId", saved.getTargetId());
+        eventData.put("status", saved.getStatus());
+        eventData.put("actionTaken", saved.getActionTaken());
+        eventData.put("adminId", principal.adminId());
+        eventPublisher.publish(
+                MODERATION_EVENTS_TOPIC,
+                saved.getTargetType() + "-" + saved.getTargetId(),
+                "ADMIN_MODERATION_ACTION",
+                eventData
+        );
+
+        return SystemReportResponse.fromEntity(saved);
+    }
+
+    private SystemReport findReportOrThrow(Long id) {
+        return reportRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Report not found with id: " + id));
     }
 }

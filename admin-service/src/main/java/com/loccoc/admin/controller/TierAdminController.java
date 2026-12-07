@@ -2,10 +2,10 @@ package com.loccoc.admin.controller;
 
 import com.loccoc.admin.model.dto.ApiResponse;
 import com.loccoc.admin.model.dto.CreateTierRequest;
+import com.loccoc.admin.model.dto.TierResponse;
 import com.loccoc.admin.model.dto.UpdateTierRequest;
-import com.loccoc.admin.model.entity.Tier;
+import com.loccoc.admin.security.AdminPrincipal;
 import com.loccoc.admin.service.TierAdminService;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,32 +22,39 @@ public class TierAdminController {
     private final TierAdminService tierAdminService;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Tier>>> getAllTiers() {
-        return ResponseEntity.ok(ApiResponse.ok(tierAdminService.getAllTiers()));
+    public ResponseEntity<ApiResponse<List<TierResponse>>> getAllTiers(
+            @RequestParam(required = false) Boolean activeOnly) {
+        return ResponseEntity.ok(ApiResponse.ok(tierAdminService.getAllTiers(activeOnly)));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Tier>> getTierById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<TierResponse>> getTierById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(tierAdminService.getTierById(id)));
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<Tier>> createTier(
-            @RequestHeader(value = "x-user-id", required = false, defaultValue = "1") Long adminId,
-            @Valid @RequestBody CreateTierRequest request,
-            HttpServletRequest httpRequest) {
-        Tier created = tierAdminService.createTier(adminId, request, httpRequest.getRemoteAddr());
+    public ResponseEntity<ApiResponse<TierResponse>> createTier(
+            AdminPrincipal principal,
+            @Valid @RequestBody CreateTierRequest request) {
+        TierResponse created = tierAdminService.createTier(principal, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok(created, "Tier created successfully"));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<Tier>> updateTier(
-            @RequestHeader(value = "x-user-id", required = false, defaultValue = "1") Long adminId,
+    public ResponseEntity<ApiResponse<TierResponse>> updateTier(
+            AdminPrincipal principal,
             @PathVariable Long id,
-            @RequestBody UpdateTierRequest request,
-            HttpServletRequest httpRequest) {
-        Tier updated = tierAdminService.updateTier(adminId, id, request, httpRequest.getRemoteAddr());
+            @Valid @RequestBody UpdateTierRequest request) {
+        TierResponse updated = tierAdminService.updateTier(principal, id, request);
         return ResponseEntity.ok(ApiResponse.ok(updated, "Tier updated successfully"));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<TierResponse>> deactivateTier(
+            AdminPrincipal principal,
+            @PathVariable Long id) {
+        TierResponse deactivated = tierAdminService.deactivateTier(principal, id);
+        return ResponseEntity.ok(ApiResponse.ok(deactivated, "Tier deactivated successfully"));
     }
 }

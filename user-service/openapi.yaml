@@ -42,6 +42,24 @@ paths:
           required: false
           schema:
             type: string
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [user, moderator, admin]
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [active, suspended, pending_verification, deleted]
+        - name: tierCode
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]{2,50}$'
       responses:
         '200':
           description: Thành công
@@ -671,6 +689,9 @@ components:
           nullable: true
         accountStatus:
           type: string
+        role:
+          type: string
+          enum: [user, moderator, admin]
         accountVersion:
           type: string
           pattern: ^[0-9]+$
@@ -693,6 +714,16 @@ components:
           type: string
           format: date-time
         deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+        currentTierCode:
+          type: string
+          nullable: true
+        currentTierName:
+          type: string
+          nullable: true
+        currentTierExpiresAt:
           type: string
           format: date-time
           nullable: true

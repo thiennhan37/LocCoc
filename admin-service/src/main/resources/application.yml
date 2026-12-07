@@ -25,3 +25,10 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+admin:
+  security:
+    internal-gateway-secret: ${ADMIN_INTERNAL_GATEWAY_SECRET:}

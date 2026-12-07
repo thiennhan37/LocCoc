@@ -4,20 +4,16 @@ info:
   version: 0.1.0
   description: |
     API implemented by the Spring controllers; import this file into Bruno.
-    Gateway requests require an active account Bearer token. The gateway currently
-    performs no ADMIN-role check for these routes. Direct service requests have no
-    authentication or role enforcement in this code; optional numeric x-user-id
-    headers identify the audit actor and default to 1. The empty security alternative
-    below describes direct service access only, never anonymous gateway access.
-    The gateway discards supplied x-user-id and injects the authenticated account ID.
-    Current IAM UUID IDs do not fit Java Long headers/path variables: actor mutations
-    through the gateway can fail conversion. Use numeric legacy IDs for direct tests.
-    No x-service-token is checked by this Java service. Direct access must remain
-    within the deployment's trusted network.
+    Every /admin/** request is protected. Use Bearer authentication through the
+    gateway, which validates the client token and injects trusted identity headers;
+    direct service requests must provide x-user-id and either x-user-role or
+    x-user-roles containing an allowed admin role. Role matching is case-insensitive.
+    If ADMIN_INTERNAL_GATEWAY_SECRET is configured, x-internal-gateway-secret is
+    also required by the service.
     Responses use ApiResponse; HTTP 201 creation responses still have body statusCode
-    200. Missing tiers/reports are HTTP 400, not 404. Generic exceptions (including
-    some malformed input/conversion failures) use HTTP 500. LocalDateTime entity
-    timestamps are strings without a timezone; envelope timestamps are UTC instants.
+    200. Missing resources return 404, validation and conversion errors return 400.
+    LocalDateTime entity timestamps are strings without a timezone; envelope
+    timestamps are UTC instants.
 servers:
   - url: http://localhost:8080
     description: Gateway (GATEWAY_PORT override); Bearer required
@@ -25,19 +21,61 @@ servers:
     description: Direct service (ADMIN_PORT override); trusted network only
 security:
   - bearerGateway: []
-  - {}
+  - userIdHeader: []
+    adminRoleHeader: []
+  - userIdHeader: []
+    adminRolesHeader: []
 tags:
   - name: Tiers
   - name: Subscriptions
+  - name: Users
   - name: Reports
   - name: Analytics
   - name: Audit
 paths:
+  /admin/users:
+    get:
+      tags: [Users]
+      operationId: adminListUsers
+      summary: List user profiles with subscription and account projections
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+        - {name: search, in: query, schema: {type: string, maxLength: 255}}
+        - {name: role, in: query, schema: {type: string, enum: [USER, MODERATOR, ADMIN]}}
+        - {name: status, in: query, schema: {type: string, enum: [ACTIVE, BANNED, PENDING_VERIFICATION, INACTIVE]}}
+        - {name: tierCode, in: query, schema: {type: string, pattern: '^[A-Z0-9_-]{2,50}$'}}
+      responses:
+        '200':
+          description: Spring Data page of user profile and projected account/subscription data
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Envelope'}
+                  - type: object
+                    properties:
+                      data:
+                        allOf:
+                          - {$ref: '#/components/schemas/Page'}
+                          - type: object
+                            properties:
+                              content: {type: array, items: {$ref: '#/components/schemas/AdminUser'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/JavaAuthError'}
+        '403': {$ref: '#/components/responses/JavaAuthError'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+        default: {$ref: '#/components/responses/GatewayError'}
   /admin/tiers:
     get:
       tags: [Tiers]
       operationId: adminListTiers
       summary: List all tiers, including inactive tiers
+      parameters:
+        - name: activeOnly
+          in: query
+          description: When provided, only tiers with the matching active status are returned.
+          schema: {type: boolean}
       responses:
         '200':
           description: All tiers; no pagination
@@ -49,15 +87,14 @@ paths:
                   - type: object
                     properties:
                       data: {type: array, items: {$ref: '#/components/schemas/Tier'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '500': {$ref: '#/components/responses/ServerError'}
         default: {$ref: '#/components/responses/GatewayError'}
     post:
       tags: [Tiers]
       operationId: adminCreateTier
       summary: Create an active tier and audit the action
-      description: Code is uppercased before saving. Existing code causes HTTP 400; database uniqueness failures may cause HTTP 500.
-      parameters:
-        - {$ref: '#/components/parameters/ActorId'}
+      description: Code is trimmed and uppercased before saving. Existing code causes HTTP 409.
       requestBody:
         required: true
         content:
@@ -66,6 +103,7 @@ paths:
       responses:
         '201': {$ref: '#/components/responses/Tier'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '500': {$ref: '#/components/responses/ServerError'}
         default: {$ref: '#/components/responses/GatewayError'}
   /admin/tiers/{id}:
@@ -78,6 +116,7 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Tier'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '500': {$ref: '#/components/responses/ServerError'}
         default: {$ref: '#/components/responses/GatewayError'}
     put:
@@ -86,11 +125,9 @@ paths:
       summary: Update non-null tier fields and audit the action
       description: |
         Partial update despite PUT. Null/omitted fields retain existing values;
-        fields cannot be cleared with null. No Bean Validation is applied to this DTO;
-        creation minimums do not apply. Code cannot be changed. JSON fields are
-        JSON-encoded strings; database JSON constraints can reject invalid contents.
-      parameters:
-        - {$ref: '#/components/parameters/ActorId'}
+        fields cannot be cleared with null. Supplied name, price and durationDays
+        are validated; code cannot be changed. Nonblank limitsJson and featuresJson
+        values must contain valid JSON text.
       requestBody:
         required: true
         content:
@@ -99,6 +136,18 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Tier'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/ServerError'}
+        default: {$ref: '#/components/responses/GatewayError'}
+    delete:
+      tags: [Tiers]
+      operationId: adminDeactivateTier
+      summary: Soft-delete a tier by marking it inactive
+      description: Repeated deletion of an already inactive tier leaves it unchanged.
+      responses:
+        '200': {$ref: '#/components/responses/Tier'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '500': {$ref: '#/components/responses/ServerError'}
         default: {$ref: '#/components/responses/GatewayError'}
   /admin/users/{userId}/subscriptions:
@@ -107,7 +156,7 @@ paths:
     get:
       tags: [Subscriptions]
       operationId: adminListUserSubscriptions
-      summary: List a numeric user's subscriptions
+      summary: List a user's subscriptions by UUID
       responses:
         '200':
           description: Subscription history; empty array if none, no documented ordering
@@ -134,8 +183,6 @@ paths:
         now otherwise. New rows are ACTIVE with autoRenew=false. Does not check tier
         isActive. Writes audit log and attempts Redis/Kafka updates. Operates on
         admin_db; this API does not directly update payment-service's database.
-      parameters:
-        - {$ref: '#/components/parameters/ActorId'}
       requestBody:
         required: true
         content:
@@ -203,9 +250,9 @@ paths:
               type: object
               required: [reporterId, targetType, targetId, reason]
               properties:
-                reporterId: {type: integer, format: int64}
+                reporterId: {type: string, format: uuid}
                 targetType: {type: string, minLength: 1, description: Nonblank; convention USER / POST / COMMENT / CHAT}
-                targetId: {type: integer, format: int64}
+                targetId: {type: string, description: UUID for USER targets; identifier string for other target types}
                 reason: {type: string, minLength: 1, description: Must contain a non-whitespace character}
                 description: {type: string, nullable: true}
       responses:
@@ -236,8 +283,6 @@ paths:
         Status and actionTaken are uppercased; neither is enum-validated. No check
         prevents resolving the same report again. Kafka publish is best-effort;
         this handler does not itself ban users or delete posts.
-      parameters:
-        - {$ref: '#/components/parameters/ActorId'}
       requestBody:
         required: true
         content:
@@ -310,7 +355,7 @@ paths:
       - name: targetUserId
         in: path
         required: true
-        schema: {type: integer, format: int64}
+        schema: {type: string, format: uuid}
     get:
       tags: [Audit]
       operationId: adminListTargetUserAuditLogs
@@ -329,15 +374,25 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Required at gateway; Java service does not verify Bearer tokens directly
+      description: Required by the gateway server; the service validates injected identity headers.
+    userIdHeader:
+      type: apiKey
+      in: header
+      name: x-user-id
+      description: Required canonical UUID injected by the trusted gateway.
+    adminRoleHeader:
+      type: apiKey
+      in: header
+      name: x-user-role
+      description: Must be admin, ROLE_ADMIN, or super_admin (case-insensitive).
+    adminRolesHeader:
+      type: apiKey
+      in: header
+      name: x-user-roles
+      description: Comma-separated roles; at least one must be admin, ROLE_ADMIN, or super_admin.
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: integer, format: int64}}
-    UserId: {name: userId, in: path, required: true, schema: {type: integer, format: int64}}
-    ActorId:
-      name: x-user-id
-      in: header
-      description: Direct-service numeric audit actor; defaults to 1. Gateway overwrites this header from its account token.
-      schema: {type: integer, format: int64, default: 1}
+    UserId: {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
     Page: {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
     Size: {name: size, in: query, description: Must be positive; no application maximum, schema: {type: integer, minimum: 1, default: 20}}
   responses:
@@ -377,12 +432,42 @@ components:
                         properties:
                           content: {type: array, items: {$ref: '#/components/schemas/AuditLog'}}
     BadRequest:
-      description: Bean Validation (data is field-to-message map) or IllegalArgumentException (data null), including missing entity or invalid pagination
+      description: Bean Validation (data is field-to-message map), invalid input or parameter conversion error
       content:
         application/json:
           schema: {$ref: '#/components/schemas/JavaError'}
+    NotFound:
+      description: Requested tier does not exist
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/JavaError'}
+    Conflict:
+      description: A tier with the same code already exists
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/JavaError'}
+    ServiceUnavailable:
+      description: User Service is unavailable or returned an invalid response
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/JavaError'}
+              - type: object
+                properties:
+                  statusCode: {type: integer, enum: [503]}
+    JavaAuthError:
+      description: User Service rejected the forwarded authentication or role
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/JavaError'}
+              - type: object
+                properties:
+                  statusCode: {type: integer, enum: [401, 403]}
     ServerError:
-      description: Unhandled service exception, database error or input conversion failure
+      description: Unhandled service exception or database error
       content:
         application/json:
           schema: {$ref: '#/components/schemas/JavaError'}
@@ -405,7 +490,7 @@ components:
       required: [success, statusCode, message, timestamp, data]
       properties:
         success: {type: boolean, enum: [false]}
-        statusCode: {type: integer, enum: [400, 500]}
+        statusCode: {type: integer, enum: [400, 401, 403, 404, 409, 500, 503]}
         message: {type: string}
         timestamp: {type: string, format: date-time}
         data: {type: object, nullable: true, additionalProperties: {type: string}}
@@ -424,8 +509,16 @@ components:
       type: object
       required: [code, name, price, durationDays]
       properties:
-        code: {type: string, minLength: 1, description: Must contain a non-whitespace character; uppercased on creation}
-        name: {type: string, minLength: 1, description: Must contain a non-whitespace character}
+        code:
+          type: string
+          pattern: '^\s*[A-Za-z0-9_-]{2,50}\s*$'
+          description: Surrounding whitespace is trimmed; the resulting code must contain 2-50 letters, digits, '-' or '_'. It is uppercased on creation.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '.*\S.*'
+          description: Must contain a non-whitespace character.
         description: {type: string, nullable: true}
         price: {type: number, minimum: 0}
         durationDays: {type: integer, format: int32, minimum: 1}
@@ -434,10 +527,15 @@ components:
     UpdateTier:
       type: object
       properties:
-        name: {type: string, nullable: true}
+        name:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 100
+          pattern: '.*\S.*'
         description: {type: string, nullable: true}
-        price: {type: number, nullable: true}
-        durationDays: {type: integer, format: int32, nullable: true}
+        price: {type: number, minimum: 0, nullable: true}
+        durationDays: {type: integer, format: int32, minimum: 1, nullable: true}
         limitsJson: {type: string, nullable: true}
         featuresJson: {type: string, nullable: true}
         isActive: {type: boolean, nullable: true}
@@ -455,31 +553,50 @@ components:
         isActive: {type: boolean}
         createdAt: {type: string, example: '2026-11-13T08:00:00'}
         updatedAt: {type: string, example: '2026-11-13T08:00:00'}
+    AdminUser:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string, format: email}
+        fullName: {type: string, nullable: true}
+        username: {type: string, nullable: true}
+        phoneNumber: {type: string, nullable: true}
+        role: {type: string, enum: [USER, MODERATOR, ADMIN], nullable: true}
+        status: {type: string, enum: [ACTIVE, BANNED, PENDING_VERIFICATION, INACTIVE]}
+        currentTierCode: {type: string, nullable: true}
+        currentTierName: {type: string, nullable: true}
+        friendsCount: {type: integer, format: int64, nullable: true}
+        momentsCount: {type: integer, format: int64, nullable: true}
+        widgetsCount: {type: integer, format: int64, nullable: true}
+        totalSpent: {type: number, nullable: true}
+        createdAt: {type: string, format: date-time}
+        lastActiveAt: {type: string, format: date-time, nullable: true}
+        avatarUrl: {type: string, nullable: true}
     Subscription:
       type: object
       properties:
         id: {type: integer, format: int64}
-        userId: {type: integer, format: int64}
+        userId: {type: string, format: uuid}
         tier: {$ref: '#/components/schemas/Tier'}
         status: {type: string, description: Stored status string; normally ACTIVE / EXPIRED / CANCELLED}
         startDate: {type: string, example: '2026-11-13T08:00:00'}
         endDate: {type: string, example: '2026-12-13T08:00:00'}
         autoRenew: {type: boolean, nullable: true}
-        updatedByAdminId: {type: integer, format: int64, nullable: true}
+        updatedByAdminId: {type: string, format: uuid, nullable: true}
         createdAt: {type: string}
         updatedAt: {type: string}
     Report:
       type: object
       properties:
         id: {type: integer, format: int64}
-        reporterId: {type: integer, format: int64}
+        reporterId: {type: string, format: uuid}
         targetType: {type: string}
         targetId: {type: integer, format: int64}
         reason: {type: string}
         description: {type: string, nullable: true}
         status: {type: string}
         actionTaken: {type: string, nullable: true}
-        resolvedByAdminId: {type: integer, format: int64, nullable: true}
+        resolvedByAdminId: {type: string, format: uuid, nullable: true}
         adminNote: {type: string, nullable: true}
         createdAt: {type: string}
         updatedAt: {type: string}
@@ -487,9 +604,9 @@ components:
       type: object
       properties:
         id: {type: integer, format: int64}
-        adminId: {type: integer, format: int64}
+        adminId: {type: string, format: uuid}
         action: {type: string}
-        targetUserId: {type: integer, format: int64, nullable: true}
+        targetUserId: {type: string, format: uuid, nullable: true}
         detailsJson: {type: string, nullable: true, description: JSON encoded as a string}
         ipAddress: {type: string, nullable: true}
         createdAt: {type: string}

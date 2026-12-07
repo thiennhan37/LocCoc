@@ -23,14 +23,14 @@ public class SystemReport {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "reporter_id", nullable = false)
-    private Long reporterId;
+    @Column(name = "reporter_id", nullable = false, length = 36)
+    private String reporterId;
 
     @Column(name = "target_type", nullable = false, length = 50)
-    private String targetType; // USER, POST, COMMENT, CHAT
+    private String targetType;
 
-    @Column(name = "target_id", nullable = false)
-    private Long targetId;
+    @Column(name = "target_id", nullable = false, length = 64)
+    private String targetId;
 
     @Column(name = "reason", nullable = false, length = 255)
     private String reason;
@@ -40,13 +40,13 @@ public class SystemReport {
 
     @Column(name = "status", nullable = false, length = 30)
     @Builder.Default
-    private String status = "PENDING"; // PENDING, RESOLVED, REJECTED
+    private String status = "PENDING";
 
     @Column(name = "action_taken", length = 50)
-    private String actionTaken; // BAN_USER, DELETE_POST, DISMISS, WARNING
+    private String actionTaken;
 
-    @Column(name = "resolved_by_admin_id")
-    private Long resolvedByAdminId;
+    @Column(name = "resolved_by_admin_id", length = 36)
+    private String resolvedByAdminId;
 
     @Column(name = "admin_note", length = 500)
     private String adminNote;

@@ -1,5 +1,6 @@
 import {
   ForbiddenException,
+  BadRequestException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -99,16 +100,45 @@ export class AccountAccessService {
     id: string,
     status: 'active' | 'suspended',
     authorization: string,
+    clientIp?: string,
   ): Promise<AccountSnapshot> {
     const { user } = await this.access(authorization);
     if (user.role !== 'admin' || id === user.userId)
       throw new ForbiddenException('Not permitted');
-    const rows: { id: string }[] = await this.db.query(
-      `WITH changed AS (UPDATE accounts SET status=$2, updated_at=now()
-      WHERE id=$1 AND deleted_at IS NULL AND status <> 'pending_verification' RETURNING id) SELECT * FROM changed`,
-      [id, status],
-    );
-    if (!rows[0]) throw new NotFoundException('User not found');
-    return this.snapshot(id);
+    return this.db.transaction(async (manager) => {
+      const targets: { id: string; role: string; status: string }[] =
+        await manager.query(
+          `SELECT id, role::text AS role, status::text AS status FROM accounts
+           WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`,
+          [id],
+        );
+      const target = targets[0];
+      if (!target) throw new NotFoundException('User not found');
+      if (target.role === 'admin')
+        throw new ForbiddenException('Administrator accounts cannot be suspended');
+      if (target.status === 'pending_verification')
+        throw new BadRequestException('Pending accounts cannot be suspended or activated');
+      if (target.status === status) {
+        const snapshots: { snapshot: AccountSnapshot }[] = await manager.query(
+          'SELECT account_snapshot(accounts) AS snapshot FROM accounts WHERE id=$1',
+          [id],
+        );
+        return snapshots[0]!.snapshot;
+      }
+
+      const changed: { snapshot: AccountSnapshot }[] = await manager.query(
+        `UPDATE accounts SET status=$2, updated_at=now() WHERE id=$1
+         RETURNING account_snapshot(accounts) AS snapshot`,
+        [id, status],
+      );
+      const action = status === 'suspended' ? 'BAN_USER' : 'UNBAN_USER';
+      await manager.query(
+        `INSERT INTO account_status_audit
+          (admin_id,target_user_id,action,previous_status,new_status,ip_address)
+         VALUES($1,$2,$3,$4,$5,$6)`,
+        [user.userId, id, action, target.status, status, clientIp ?? null],
+      );
+      return changed[0]!.snapshot;
+    });
   }
 }

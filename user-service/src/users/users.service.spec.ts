@@ -42,6 +42,7 @@ describe('UsersService', () => {
   const sampleUser: User = {
     username: 'test_user',
     accountStatus: 'active',
+    role: 'user',
     accountVersion: '1',
     id: regularUser.userId,
     email: 'user@example.com',
@@ -53,6 +54,9 @@ describe('UsersService', () => {
     createdAt: new Date(),
     updatedAt: new Date(),
     deletedAt: null,
+    currentTierCode: null,
+    currentTierName: null,
+    currentTierExpiresAt: null,
   };
 
   beforeEach(() => {
@@ -247,7 +251,7 @@ describe('UsersService', () => {
         page: 1,
         limit: 10,
       });
-      expect(repo.findAll).toHaveBeenCalledWith(1, 10, 'test');
+      expect(repo.findAll).toHaveBeenCalledWith(1, 10, 'test', undefined, undefined, undefined, false);
     });
 
     it('uses default page and limit when not specified', async () => {
@@ -256,7 +260,30 @@ describe('UsersService', () => {
       const result = await service.listUsers({}, adminUser);
       expect(result.page).toBe(1);
       expect(result.limit).toBe(20);
-      expect(repo.findAll).toHaveBeenCalledWith(1, 20, undefined);
+      expect(repo.findAll).toHaveBeenCalledWith(1, 20, undefined, undefined, undefined, undefined, true);
+    });
+
+    it('passes role, status, and tier filters through to the repository', async () => {
+      repo.findAll?.mockResolvedValue([[sampleUser], 1]);
+
+      await service.listUsers(
+        {
+          role: 'user',
+          status: 'suspended',
+          tierCode: ' pro ',
+        },
+        adminUser,
+      );
+
+      expect(repo.findAll).toHaveBeenCalledWith(
+        1,
+        20,
+        undefined,
+        'user',
+        'suspended',
+        'PRO',
+        true,
+      );
     });
   });
 });

@@ -12,6 +12,7 @@ export interface AccountSnapshot {
   id: string;
   email: string;
   phone: string | null;
+  role?: 'user' | 'moderator' | 'admin';
   status: 'pending_verification' | 'active' | 'suspended' | 'deleted';
   version: number;
 }

@@ -26,6 +26,9 @@ export class User {
   })
   accountStatus!: string;
 
+  @Column({ type: 'varchar', length: 32, default: 'user' })
+  role!: string;
+
   @Column({ name: 'account_version', type: 'bigint', default: 0 })
   accountVersion!: string;
 
@@ -64,4 +67,8 @@ export class User {
 
   @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
   deletedAt!: Date | null;
+
+  currentTierCode: string | null = null;
+  currentTierName: string | null = null;
+  currentTierExpiresAt: Date | null = null;
 }

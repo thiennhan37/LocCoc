@@ -41,6 +41,7 @@ export class AccountEventsConsumer implements OnModuleInit, OnModuleDestroy {
       !['active', 'suspended', 'pending_verification', 'deleted'].includes(
         a.status,
       ) ||
+      (a.role !== undefined && !['user', 'moderator', 'admin'].includes(a.role)) ||
       typeof a.email !== 'string' ||
       a.email.length > 320 ||
       (a.phone !== null && typeof a.phone !== 'string')
