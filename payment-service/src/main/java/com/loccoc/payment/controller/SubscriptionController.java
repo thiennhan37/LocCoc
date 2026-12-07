@@ -18,7 +18,7 @@ public class SubscriptionController {
 
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<UserSubscription>> getMySubscription(
-            @RequestHeader(value = "x-user-id", required = false, defaultValue = "1") Long userId) {
+            @RequestHeader(value = "x-user-id") String userId) {
         return subscriptionService.getActiveSubscription(userId)
                 .map(sub -> ResponseEntity.ok(ApiResponse.ok(sub)))
                 .orElseGet(() -> ResponseEntity.ok(ApiResponse.ok(null, "No active subscription found")));
@@ -26,7 +26,7 @@ public class SubscriptionController {
 
     @GetMapping("/history")
     public ResponseEntity<ApiResponse<List<UserSubscription>>> getMyHistory(
-            @RequestHeader(value = "x-user-id", required = false, defaultValue = "1") Long userId) {
+            @RequestHeader(value = "x-user-id") String userId) {
         return ResponseEntity.ok(ApiResponse.ok(subscriptionService.getUserSubscriptions(userId)));
     }
 }

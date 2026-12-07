@@ -20,8 +20,11 @@ public class UserSubscription {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private Long userId;
+    @Column(nullable = false, length = 36)
+    private String userId;
+
+    @Column(name = "admin_subscription_id", unique = true)
+    private Long adminSubscriptionId;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "tier_id", nullable = false)
@@ -39,7 +42,8 @@ public class UserSubscription {
     @Builder.Default
     private Boolean autoRenew = false;
 
-    private Long updatedByAdminId;
+    @Column(length = 36)
+    private String updatedByAdminId;
 
     @CreationTimestamp
     @Column(updatable = false)

@@ -9,6 +9,8 @@ import java.util.Optional;
 
 @Repository
 public interface UserSubscriptionRepository extends JpaRepository<UserSubscription, Long> {
-    List<UserSubscription> findByUserId(Long userId);
-    Optional<UserSubscription> findFirstByUserIdAndStatusOrderByCreatedAtDesc(Long userId, String status);
+    List<UserSubscription> findByUserId(String userId);
+    List<UserSubscription> findByUserIdAndStatus(String userId, String status);
+    Optional<UserSubscription> findFirstByUserIdAndStatusOrderByCreatedAtDesc(String userId, String status);
+    Optional<UserSubscription> findByAdminSubscriptionId(Long adminSubscriptionId);
 }

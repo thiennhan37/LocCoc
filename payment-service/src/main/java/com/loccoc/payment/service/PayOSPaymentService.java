@@ -17,6 +17,7 @@ import vn.payos.model.v2.paymentRequests.PaymentLinkItem;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -34,7 +35,12 @@ public class PayOSPaymentService {
     private String cancelUrl;
 
     @Transactional
-    public CheckoutResponse createCheckout(Long userId, Long tierId) {
+    public CheckoutResponse createCheckout(String userId, Long tierId) {
+        try {
+            userId = UUID.fromString(userId).toString();
+        } catch (IllegalArgumentException | NullPointerException ex) {
+            throw new IllegalArgumentException("x-user-id must be a UUID", ex);
+        }
         Tier tier = tierRepository.findById(tierId)
                 .orElseThrow(() -> new IllegalArgumentException("Tier not found with ID: " + tierId));
 

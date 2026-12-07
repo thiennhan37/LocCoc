@@ -18,7 +18,7 @@ public class PaymentController {
 
     @PostMapping("/create-checkout")
     public ResponseEntity<ApiResponse<CheckoutResponse>> createCheckout(
-            @RequestHeader(value = "x-user-id", required = false, defaultValue = "1") Long userId,
+            @RequestHeader(value = "x-user-id") String userId,
             @Valid @RequestBody CreateCheckoutRequest request) {
         CheckoutResponse response = paymentService.createCheckout(userId, request.getTierId());
         return ResponseEntity.ok(ApiResponse.ok(response, "Checkout link created successfully"));

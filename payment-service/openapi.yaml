@@ -7,13 +7,11 @@ info:
     processing verified webhooks and confirming webhook URLs perform real mutations
     and may call PayOS using the server's configured merchant credentials.
     Gateway requests require an active account Bearer token except POST
-    /payments/webhook/payos. Direct Java service access has no authentication/role
-    enforcement or x-service-token check; numeric x-user-id is trusted and defaults
-    to 1. The empty security alternative describes direct service access only.
-    Keep direct access inside the deployment's trusted network. Gateway discards
-    client x-user-id and injects its account ID; current IAM UUID IDs do not fit
-    Java Long, so checkout/subscription requests through gateway can fail conversion.
-    For direct tests use explicit numeric legacy user IDs.
+    /payments/webhook/payos.     Direct Java service access has no authentication/role enforcement or
+    x-service-token check; keep direct access inside the deployment's trusted
+    network. Checkout and subscription endpoints require x-user-id as a UUID;
+    Gateway discards any client-supplied value and injects the authenticated
+    account ID. The header has no numeric fallback.
     Payment uses payment_db; admin-service tier/subscription writes are in admin_db
     and are not automatically reflected here by these HTTP handlers. Checkout
     requires an active tier present in payment_db. This spec does not add payment
@@ -106,7 +104,7 @@ paths:
       summary: Get latest ACTIVE subscription or null
       description: |
         Selects latest createdAt ACTIVE row. If endDate is before now, this GET
-        marks it EXPIRED, attempts to reset Redis tier to FREE, and returns null;
+        marks it EXPIRED, clears the user's Redis tier cache, and returns null;
         it does not fall back to an older ACTIVE row. A null result still returns
         HTTP 200, success=true, message='No active subscription found'.
       parameters:
@@ -128,7 +126,7 @@ paths:
     get:
       tags: [Subscriptions]
       operationId: paymentSubscriptionHistory
-      summary: List all subscriptions for current numeric user
+      summary: List all subscriptions for current UUID user
       description: No pagination, ordering guarantee or expiration update in this handler. Includes rows in every stored status.
       parameters:
         - {$ref: '#/components/parameters/UserHeader'}
@@ -264,8 +262,9 @@ components:
     UserHeader:
       name: x-user-id
       in: header
-      description: Direct-service numeric user identity; defaults to 1. Gateway discards supplied value and inserts its account ID.
-      schema: {type: integer, format: int64, default: 1}
+      required: true
+      description: Canonical UUID injected by the trusted Gateway; direct calls must provide a UUID.
+      schema: {type: string, format: uuid}
   responses:
     Health:
       description: Payment service process is running
@@ -348,13 +347,14 @@ components:
       type: object
       properties:
         id: {type: integer, format: int64}
-        userId: {type: integer, format: int64}
+        userId: {type: string, format: uuid}
         tier: {$ref: '#/components/schemas/Tier'}
         status: {type: string, description: Stored status; convention ACTIVE / EXPIRED / CANCELLED}
         startDate: {type: string, example: '2026-11-13T08:00:00'}
         endDate: {type: string, example: '2026-12-13T08:00:00'}
         autoRenew: {type: boolean, nullable: true}
-        updatedByAdminId: {type: integer, format: int64, nullable: true}
+        updatedByAdminId: {type: string, format: uuid, nullable: true}
+        adminSubscriptionId: {type: integer, format: int64, nullable: true}
         createdAt: {type: string}
         updatedAt: {type: string}
     NullableSubscription:
@@ -363,13 +363,14 @@ components:
       description: Same serialized entity fields as Subscription, or null if no active subscription
       properties:
         id: {type: integer, format: int64}
-        userId: {type: integer, format: int64}
+        userId: {type: string, format: uuid}
         tier: {$ref: '#/components/schemas/Tier'}
         status: {type: string}
         startDate: {type: string}
         endDate: {type: string}
         autoRenew: {type: boolean, nullable: true}
-        updatedByAdminId: {type: integer, format: int64, nullable: true}
+        updatedByAdminId: {type: string, format: uuid, nullable: true}
+        adminSubscriptionId: {type: integer, format: int64, nullable: true}
         createdAt: {type: string}
         updatedAt: {type: string}
     PayOSWebhook:

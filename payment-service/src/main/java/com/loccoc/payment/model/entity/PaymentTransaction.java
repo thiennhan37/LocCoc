@@ -24,8 +24,8 @@ public class PaymentTransaction {
     @Column(nullable = false, unique = true)
     private Long orderCode;
 
-    @Column(nullable = false)
-    private Long userId;
+    @Column(nullable = false, length = 36)
+    private String userId;
 
     @Column(nullable = false)
     private Long tierId;
