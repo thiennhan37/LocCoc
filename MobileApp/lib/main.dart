@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'features/auth/presentation/widgets/session_boundary.dart';
 import 'package:flutter/material.dart';
 import 'features/notifications/data/push_notifications.dart';
 import 'core/theme/app_theme.dart';
 import 'core/navigation/app_route_observer.dart';
+import 'features/billing/data/billing_api_client.dart';
+import 'features/billing/data/payment_link_session.dart';
+import 'features/billing/presentation/payment_result_screen.dart';
 import 'features/auth/presentation/screens/auth_screen.dart';
 import 'features/auth/data/services/google_sign_in_service.dart';
 import 'features/auth/domain/models/auth_session.dart';
@@ -15,65 +20,136 @@ import 'features/users/presentation/username_profile_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PushNotifications.initialize();
-  runApp(const LocCocApp());
+  final paymentLinks = PaymentLinkSession();
+  await paymentLinks.start();
+  runApp(LocCocApp(paymentLinkSession: paymentLinks));
 }
 
 class LocCocApp extends StatefulWidget {
   final ProfileLinkSession? linkSession;
-  const LocCocApp({super.key, this.linkSession});
+  final PaymentLinkSession? paymentLinkSession;
+  const LocCocApp({super.key, this.linkSession, this.paymentLinkSession});
   @override
   State<LocCocApp> createState() => _LocCocAppState();
 }
 
 class _LocCocAppState extends State<LocCocApp> {
   late final links = widget.linkSession ?? ProfileLinkSession();
+  late final paymentLinks = widget.paymentLinkSession ?? PaymentLinkSession();
+  final navigatorKey = GlobalKey<NavigatorState>();
+  String? lastNavigatedPaymentUri;
+
+  @override
+  void initState() {
+    super.initState();
+    paymentLinks.addListener(_onPaymentLink);
+    links.addListener(_onPaymentLink);
+    if (widget.paymentLinkSession == null) unawaited(paymentLinks.start());
+  }
+
+  void _onPaymentLink() {
+    final redirect = paymentLinks.latestRedirect;
+    final account = links.api;
+    if (redirect == null ||
+        account == null ||
+        !account.isCurrent ||
+        _paymentRedirectKey(redirect) == lastNavigatedPaymentUri) {
+      return;
+    }
+    final redirectKey = _paymentRedirectKey(redirect);
+    lastNavigatedPaymentUri = redirectKey;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !account.isCurrent) return;
+      navigatorKey.currentState?.pushNamed(
+        '/payment/result',
+        arguments: redirect,
+      );
+    });
+  }
+
+  String _paymentRedirectKey(PaymentRedirect redirect) =>
+      Uri(
+        path: '/result',
+        queryParameters: redirect.uri.queryParameters,
+      ).toString();
+
   @override
   void dispose() {
     if (widget.linkSession == null) links.dispose();
+    links.removeListener(_onPaymentLink);
+    paymentLinks.removeListener(_onPaymentLink);
+    if (widget.paymentLinkSession == null) paymentLinks.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ProfileLinkScope(
-      session: links,
-      child: MaterialApp(
-        navigatorObservers: [appRouteObserver],
-        title: 'LocCoc',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        onGenerateRoute: (settings) {
-          final name = settings.name ?? '/';
-          final username = profileUsernameFromLink(name);
-          return MaterialPageRoute(
-            settings: settings,
-            builder: (_) {
-              if (name == '/') {
-                return AnimatedBuilder(
-                  animation: links,
-                  builder: (_, _) {
-                    final api = links.api;
-                    return api == null
-                        ? const AuthScreen()
-                        : HomeScreen(
-                            session: api.session,
-                            googleAuthService: links.auth,
-                            profile: links.profile,
-                            userApi: api,
-                          );
-                  },
+    final hasInitialPaymentRedirect = paymentLinks.latestRedirect != null;
+    return PaymentLinkScope(
+      session: paymentLinks,
+      child: ProfileLinkScope(
+        session: links,
+        child: MaterialApp(
+          navigatorKey: navigatorKey,
+          navigatorObservers: [appRouteObserver],
+          title: 'LocCoc',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          initialRoute: hasInitialPaymentRedirect ? '/' : null,
+          onGenerateRoute: (settings) {
+            final name = settings.name ?? '/';
+            final paymentRedirect = settings.arguments is PaymentRedirect
+                ? settings.arguments as PaymentRedirect
+                : PaymentLinkSession.parseRouteName(name);
+            if (paymentRedirect != null) {
+              final account = links.api;
+              if (account == null || !account.isCurrent) {
+                return MaterialPageRoute(
+                  settings: settings,
+                  builder: (_) => const AuthScreen(),
                 );
               }
-              if (username != null) {
-                return _ProfileLinkEntry(username: username, links: links);
-              }
-              return Scaffold(
-                appBar: AppBar(title: const Text('Liên kết không hợp lệ')),
-                body: const Center(child: Text('Không tìm thấy trang.')),
+              lastNavigatedPaymentUri = _paymentRedirectKey(paymentRedirect);
+              return MaterialPageRoute(
+                settings: settings,
+                builder: (_) => PaymentResultScreen(
+                  account: account,
+                  billing: BillingApiClient.forUserApi(account),
+                  orderCode: paymentRedirect.orderCode,
+                ),
               );
-            },
-          );
-        },
+            }
+            final username = profileUsernameFromLink(name);
+            return MaterialPageRoute(
+              settings: settings,
+              builder: (_) {
+                if (name == '/') {
+                  return AnimatedBuilder(
+                    animation: links,
+                    builder: (_, _) {
+                      final api = links.api;
+                      return api == null
+                          ? const AuthScreen()
+                          : HomeScreen(
+                              session: api.session,
+                              googleAuthService: links.auth,
+                              profile: links.profile,
+                              userApi: api,
+                            );
+                    },
+                  );
+                }
+                if (username != null) {
+                  return _ProfileLinkEntry(username: username, links: links);
+                }
+                return Scaffold(
+                  appBar: AppBar(title: const Text('Liên kết không hợp lệ')),
+                  body: const Center(child: Text('Không tìm thấy trang.')),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

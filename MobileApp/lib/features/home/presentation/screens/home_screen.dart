@@ -38,6 +38,9 @@ import '../../../users/data/user_api_client.dart';
 import '../../../users/presentation/friends_screen.dart';
 import '../../../users/presentation/edit_profile_screen.dart';
 import '../../../settings/presentation/settings_privacy_screen.dart';
+import '../../../billing/data/billing_api_client.dart';
+import '../../../billing/presentation/subscription_entry_tile.dart';
+import '../../../billing/presentation/subscription_plans_screen.dart';
 import '../../../moments/data/moment_api.dart';
 import '../../../moments/presentation/moments_screen.dart';
 
@@ -656,6 +659,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     );
     await _refreshSocialSummary();
+  }
+
+  Future<void> _openSubscriptionPlans() async {
+    if (_isLoggingOut || _isDeletingAccount) return;
+    if (!_realSession) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Hãy đăng nhập tài khoản thật để xem các gói dịch vụ.'),
+        ),
+      );
+      return;
+    }
+    final account = _effectiveUserApi;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => SubscriptionPlansScreen(
+          account: account,
+          billing: BillingApiClient.forUserApi(account),
+        ),
+      ),
+    );
   }
 
   void _stopSessionWork() {
@@ -2221,6 +2245,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (_realSession) ...[
+                  SubscriptionEntryTile(
+                    account: _effectiveUserApi,
+                    onTap: _openSubscriptionPlans,
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 InkWell(
                   key: const Key('profile_settings'),
                   onTap: _openSettings,

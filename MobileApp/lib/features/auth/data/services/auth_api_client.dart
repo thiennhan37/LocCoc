@@ -292,6 +292,40 @@ class AuthApiClient {
     return _sendServiceRequest(request, requestTimeout);
   }
 
+  Future<Map<String, dynamic>> billingRequest(
+    String method,
+    String area,
+    String path,
+    String accessToken, {
+    Map<String, dynamic>? body,
+    String? idempotencyKey,
+  }) async {
+    if (![ApiConstants.paymentsArea, ApiConstants.subscriptionsArea]
+        .contains(area)) {
+      throw ArgumentError('Invalid billing API area');
+    }
+    if (idempotencyKey != null &&
+        (area != ApiConstants.paymentsArea ||
+            path != ApiConstants.createCheckoutPath ||
+            idempotencyKey.trim().isEmpty ||
+            idempotencyKey.length > 100)) {
+      throw ArgumentError('Invalid checkout idempotency key');
+    }
+    final suffix = path.isEmpty || path.startsWith('?') ? path : '/$path';
+    final request = http.Request(
+      method,
+      Uri.parse('$_baseUrl/$area$suffix'),
+    );
+    request.headers.addAll({
+      'Authorization': 'Bearer $accessToken',
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
+    });
+    if (body != null) request.body = jsonEncode(body);
+    return _sendServiceRequest(request, requestTimeout);
+  }
+
   Future<Map<String, dynamic>> uploadMedia(
     String kind,
     List<int> bytes,

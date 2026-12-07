@@ -68,7 +68,9 @@ paths:
         from tier.price and must be an exact integer VND value; no fractional amount
         is truncated. Description is LOCCOC plus tier code, truncated to 25 characters.
         Redirect URLs come from PAYOS_RETURN_URL/PAYOS_CANCEL_URL server configuration,
-        not this request. Requires an Idempotency-Key scoped to x-user-id. Repeating the same key
+        not this request. Mobile defaults use loccoc://payment/result with a success or cancel
+        status hint; the redirect is not authoritative payment confirmation. Requires an
+        Idempotency-Key scoped to x-user-id. Repeating the same key
         with the same tier returns the existing checkout response; using that key
         for another tier returns 409. Order codes are allocated from a persistent
         database-backed sequence and are unique across service instances.

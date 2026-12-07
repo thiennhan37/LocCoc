@@ -119,6 +119,43 @@ class UserApiClient {
     }
   }
 
+  Future<Map<String, dynamic>> billingRequest(
+    String method,
+    String area,
+    String path, {
+    Map<String, dynamic>? body,
+    String? idempotencyKey,
+  }) async {
+    _checkCurrent();
+    final token = session.accessToken;
+    try {
+      final result = await auth.billingRequest(
+        method,
+        area,
+        path,
+        token,
+        body: body,
+        idempotencyKey: idempotencyKey,
+      );
+      _checkCurrent();
+      return result;
+    } on AuthApiException catch (error) {
+      _checkCurrent();
+      if (error.statusCode != 401) rethrow;
+      await _refreshAfterUnauthorized(token);
+      final result = await auth.billingRequest(
+        method,
+        area,
+        path,
+        session.accessToken,
+        body: body,
+        idempotencyKey: idempotencyKey,
+      );
+      _checkCurrent();
+      return result;
+    }
+  }
+
   Future<Map<String, dynamic>> _retryWithRefresh(
     String method,
     String area,
@@ -126,6 +163,21 @@ class UserApiClient {
     String token,
     Map<String, dynamic>? body,
   ) async {
+    _checkCurrent();
+    await _refreshAfterUnauthorized(token);
+    final result = await auth.serviceRequest(
+      method,
+      area,
+      path,
+      session.accessToken,
+      body: body,
+    );
+    _checkCurrent();
+    _recordMutation(method, area, path);
+    return result;
+  }
+
+  Future<void> _refreshAfterUnauthorized(String token) async {
     _checkCurrent();
     if (session.accessToken == token) {
       final pending = _refreshing ??=
@@ -147,16 +199,6 @@ class UserApiClient {
         if (identical(_refreshing, pending)) _refreshing = null;
       }
     }
-    final result = await auth.serviceRequest(
-      method,
-      area,
-      path,
-      session.accessToken,
-      body: body,
-    );
-    _checkCurrent();
-    _recordMutation(method, area, path);
-    return result;
   }
 
   void _recordMutation(String method, String area, String path) {

@@ -54,6 +54,13 @@ class ApiConstants {
   static const logoutPath = '/auth/logout';
   static const logoutAllPath = '/auth/logout-all';
   static const changePasswordPath = '/auth/change-password';
+  static const paymentsArea = 'payments';
+  static const subscriptionsArea = 'subscriptions';
+  static const createCheckoutPath = 'create-checkout';
+  static const subscriptionTiersPath = 'tiers';
+  static const currentSubscriptionPath = 'me';
+  static const paymentHistoryPath = 'history';
+  static String paymentByOrderCodePath(int orderCode) => '$orderCode';
   static const postsPath = '/posts';
   static const photoPostsPath = '/posts/photos';
   static const feedPath = '/posts/feed';

@@ -35,5 +35,5 @@ payos:
   client-id: ${PAYOS_CLIENT_ID:dummy-client-id}
   api-key: ${PAYOS_API_KEY:dummy-api-key}
   checksum-key: ${PAYOS_CHECKSUM_KEY:dummy-checksum-key}
-  return-url: ${PAYOS_RETURN_URL:http://localhost:8080/payments/success}
-  cancel-url: ${PAYOS_CANCEL_URL:http://localhost:8080/payments/cancel}
+  return-url: ${PAYOS_RETURN_URL:loccoc://payment/result?status=success}
+  cancel-url: ${PAYOS_CANCEL_URL:loccoc://payment/result?status=cancel}
