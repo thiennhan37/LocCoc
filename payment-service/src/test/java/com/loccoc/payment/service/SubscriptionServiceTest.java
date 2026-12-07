@@ -26,7 +26,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @ExtendWith(MockitoExtension.class)
 class SubscriptionServiceTest {
@@ -52,7 +55,7 @@ class SubscriptionServiceTest {
                 .orderCode(123L)
                 .userId(USER_ID)
                 .tierId(4L)
-                .amount(new BigDecimal("19.99"))
+                .amount(new BigDecimal("1999.00"))
                 .status("PENDING")
                 .build();
         Tier tier = Tier.builder()
@@ -62,7 +65,7 @@ class SubscriptionServiceTest {
                 .durationDays(30)
                 .isActive(true)
                 .build();
-        when(paymentRepository.findByOrderCode(123L)).thenReturn(Optional.of(transaction));
+        when(paymentRepository.findByOrderCodeForUpdate(123L)).thenReturn(Optional.of(transaction));
         when(tierRepository.findById(4L)).thenReturn(Optional.of(tier));
         when(subscriptionRepository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(USER_ID, "ACTIVE"))
                 .thenReturn(Optional.empty());
@@ -78,7 +81,7 @@ class SubscriptionServiceTest {
                 kafkaTemplate,
                 new ObjectMapper()
         );
-        service.processSuccessfulPayment(123L, "bank-ref");
+        service.processPaymentWebhook(123L, 1999L, "bank-ref", "SUCCESS");
 
         ArgumentCaptor<String> eventPayload = ArgumentCaptor.forClass(String.class);
         verify(kafkaTemplate).send(eq("subscription.events"), eq("user-" + USER_ID), eventPayload.capture());
@@ -91,5 +94,77 @@ class SubscriptionServiceTest {
         ArgumentCaptor<String> cacheValue = ArgumentCaptor.forClass(String.class);
         verify(valueOperations).set(eq("user:" + USER_ID + ":tier"), cacheValue.capture(), eq(Duration.ofSeconds(3600)));
         assertThat(new ObjectMapper().readTree(cacheValue.getValue()).path("tierCode").asText()).isEqualTo("PRO");
+    }
+
+    @Test
+    void duplicateSuccessfulWebhookDoesNotRenewSubscriptionTwice() {
+        PaymentTransaction transaction = PaymentTransaction.builder()
+                .orderCode(123L)
+                .userId(USER_ID)
+                .tierId(4L)
+                .amount(new BigDecimal("1999.00"))
+                .status("PENDING")
+                .build();
+        Tier tier = Tier.builder().id(4L).code("PRO").name("Professional").durationDays(30).build();
+        when(paymentRepository.findByOrderCodeForUpdate(123L)).thenReturn(Optional.of(transaction));
+        when(tierRepository.findById(4L)).thenReturn(Optional.of(tier));
+        when(subscriptionRepository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(USER_ID, "ACTIVE"))
+                .thenReturn(Optional.empty());
+        when(subscriptionRepository.save(any(UserSubscription.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        SubscriptionService service = new SubscriptionService(
+                subscriptionRepository, tierRepository, paymentRepository, redisTemplate, kafkaTemplate, new ObjectMapper()
+        );
+        service.processPaymentWebhook(123L, 1999L, "bank-ref", "SUCCESS");
+        service.processPaymentWebhook(123L, 1999L, "bank-ref", "SUCCESS");
+
+        verify(subscriptionRepository, times(1)).save(any(UserSubscription.class));
+        verify(kafkaTemplate, times(1)).send(eq("subscription.events"), eq("user-" + USER_ID), anyString());
+    }
+
+    @Test
+    void rejectsWebhookAmountMismatchBeforeUpdatingPaymentOrSubscription() {
+        PaymentTransaction transaction = PaymentTransaction.builder()
+                .orderCode(123L)
+                .userId(USER_ID)
+                .tierId(4L)
+                .amount(new BigDecimal("1999.00"))
+                .status("PENDING")
+                .build();
+        when(paymentRepository.findByOrderCodeForUpdate(123L)).thenReturn(Optional.of(transaction));
+        SubscriptionService service = new SubscriptionService(
+                subscriptionRepository, tierRepository, paymentRepository, redisTemplate, kafkaTemplate, new ObjectMapper()
+        );
+
+        assertThatThrownBy(() -> service.processPaymentWebhook(123L, 1998L, "bank-ref", "SUCCESS"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Payment amount does not match the recorded order");
+
+        assertThat(transaction.getStatus()).isEqualTo("PENDING");
+        verify(paymentRepository, org.mockito.Mockito.never()).save(any(PaymentTransaction.class));
+        verifyNoInteractions(subscriptionRepository, tierRepository, redisTemplate, kafkaTemplate);
+    }
+
+    @Test
+    void persistsFailedAndCancelledStatusesWithoutGrantingSubscription() {
+        PaymentTransaction failed = PaymentTransaction.builder()
+                .orderCode(123L).userId(USER_ID).tierId(4L).amount(new BigDecimal("1999.00")).status("PENDING").build();
+        PaymentTransaction cancelled = PaymentTransaction.builder()
+                .orderCode(124L).userId(USER_ID).tierId(4L).amount(new BigDecimal("1999.00")).status("PENDING").build();
+        when(paymentRepository.findByOrderCodeForUpdate(123L)).thenReturn(Optional.of(failed));
+        when(paymentRepository.findByOrderCodeForUpdate(124L)).thenReturn(Optional.of(cancelled));
+        SubscriptionService service = new SubscriptionService(
+                subscriptionRepository, tierRepository, paymentRepository, redisTemplate, kafkaTemplate, new ObjectMapper()
+        );
+
+        service.processPaymentWebhook(123L, 1999L, "failed-ref", "FAILED");
+        service.processPaymentWebhook(124L, 1999L, "cancelled-ref", "CANCELLED");
+
+        assertThat(failed.getStatus()).isEqualTo("FAILED");
+        assertThat(cancelled.getStatus()).isEqualTo("CANCELLED");
+        verify(paymentRepository, times(2)).save(any(PaymentTransaction.class));
+        verifyNoInteractions(subscriptionRepository, tierRepository, redisTemplate, kafkaTemplate);
     }
 }

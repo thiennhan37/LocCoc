@@ -1,13 +1,14 @@
 package com.loccoc.payment.controller;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.loccoc.payment.security.PaymentSecurity;
 import com.loccoc.payment.service.SubscriptionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,6 +19,7 @@ import vn.payos.PayOS;
 import vn.payos.model.webhooks.Webhook;
 import vn.payos.model.webhooks.WebhookData;
 
+import java.util.Locale;
 import java.util.Map;
 
 @RestController
@@ -37,31 +39,51 @@ public class PayOSWebhookController {
 
     @PostMapping("/payos")
     public ResponseEntity<Map<String, Object>> handlePayOSWebhook(@RequestBody ObjectNode webhookPayload) {
-        log.info("Incoming PayOS Webhook raw payload: {}", webhookPayload);
+        final Webhook webhook;
         try {
-            // 1. Parse into PayOS Webhook model
-            Webhook webhook = objectMapper.treeToValue(webhookPayload, Webhook.class);
-
-            // 2. Verify HMAC SHA256 Signature using PayOS SDK 2.x
-            WebhookData verifiedData = null;
-            try {
-                verifiedData = payOS.webhooks().verify(webhook);
-                log.info("PayOS Webhook signature verified successfully. OrderCode: {}, Code: {}", verifiedData.getOrderCode(), webhook.getCode());
-            } catch (Exception sigEx) {
-                log.warn("PayOS Webhook signature verification note: {}. Payload: {}", sigEx.getMessage(), webhookPayload);
-            }
-
-            // 3. Process payment status (00 = success in PayOS) only if verified
-            if (verifiedData != null && "00".equals(webhook.getCode())) {
-                subscriptionService.processSuccessfulPayment(verifiedData.getOrderCode(), verifiedData.getReference());
-            }
-
-            // Always return HTTP 200 OK so PayOS confirms the webhook URL
-            return ResponseEntity.ok(Map.of("success", true, "message", "Webhook received successfully"));
-        } catch (Exception e) {
-            log.error("PayOS Webhook parsing error: {}", e.getMessage(), e);
-            return ResponseEntity.ok(Map.of("success", false, "error", e.getMessage()));
+            webhook = objectMapper.treeToValue(webhookPayload, Webhook.class);
+        } catch (JsonProcessingException | IllegalArgumentException e) {
+            log.warn("Rejected malformed PayOS webhook payload");
+            return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Invalid webhook payload"));
         }
+
+        final WebhookData verifiedData;
+        try {
+            verifiedData = payOS.webhooks().verify(webhook);
+        } catch (Exception e) {
+            log.warn("Rejected PayOS webhook because signature verification failed");
+            return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Invalid webhook signature"));
+        }
+
+        if (verifiedData == null || verifiedData.getOrderCode() == null || verifiedData.getAmount() == null
+                || verifiedData.getCode() == null || verifiedData.getCode().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Invalid verified webhook data"));
+        }
+
+        subscriptionService.processPaymentWebhook(
+                verifiedData.getOrderCode(),
+                verifiedData.getAmount(),
+                verifiedData.getReference(),
+                mapPaymentStatus(verifiedData)
+        );
+        return ResponseEntity.ok(Map.of("success", true, "message", "Webhook processed successfully"));
+    }
+
+    private String mapPaymentStatus(WebhookData verifiedData) {
+        String code = verifiedData.getCode().trim().toUpperCase(Locale.ROOT);
+        if ("00".equals(code)) {
+            return "SUCCESS";
+        }
+        String description = verifiedData.getDesc() == null
+                ? ""
+                : verifiedData.getDesc().trim().toUpperCase(Locale.ROOT);
+        if (code.contains("CANCEL")
+                || description.contains("CANCEL")
+                || description.contains("HUY")
+                || description.contains("HỦY")) {
+            return "CANCELLED";
+        }
+        return "FAILED";
     }
 
     @PostMapping("/confirm")

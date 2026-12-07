@@ -252,21 +252,15 @@ paths:
       summary: Receive PayOS notification and potentially upgrade subscription
       security: []
       description: |
-        Public at gateway and direct service. This is a real payment mutation when
-        the PayOS SDK verifies HMAC-SHA256 and top-level code is '00'. Signature is
-        in the JSON body, not a header; use authentic provider data and server-side
-        checksum configuration. Never use merchant secrets in Bruno examples.
-        Marks the matching transaction SUCCESS and creates/extends a subscription,
-        then attempts Redis/Kafka updates. Unknown orderCode is ignored. An existing
-        SUCCESS transaction is skipped on replay, but no explicit row lock/concurrent
-        delivery guarantee is implemented. The handler does not compare webhook
-        amount with the saved transaction amount.
-        Signature failures are caught and ACKed HTTP 200 success=true without
-        applying payment. Parsing or payment processing exceptions inside the method
-        are HTTP 200 success=false. Thus HTTP 200/success=true alone does not prove
-        signature validity or payment completion. Body binding errors before method
-        entry can instead use the generic HTTP 500 envelope. Gateway can still reject
-        malformed requests or rate-limit this public endpoint.
+        Public at gateway. The service verifies the body signature with the PayOS
+        SDK before processing. It locks the payment transaction by orderCode, checks
+        the verified amount against the stored amount, and applies only one terminal
+        transition from PENDING. SUCCESS activates or extends the subscription;
+        FAILED/CANCELLED only update the payment transaction. Valid replays are ACKed
+        without applying entitlement twice. Invalid payload/signature, unknown order,
+        or amount mismatch return HTTP 400. Database and other processing failures
+        propagate as HTTP 500 so PayOS can retry. The callback body is provider data;
+        do not use merchant secrets in examples.
       requestBody:
         required: true
         content:
@@ -274,21 +268,25 @@ paths:
             schema: {$ref: '#/components/schemas/PayOSWebhook'}
       responses:
         '200':
-          description: ACK or caught processing/parsing error; inspect success and error but do not infer payment settlement from ACK
+          description: Webhook was verified and processed, or was a valid idempotent replay
           content:
             application/json:
               schema:
-                oneOf:
-                  - type: object
-                    required: [success, message]
-                    properties:
-                      success: {type: boolean, enum: [true]}
-                      message: {type: string, enum: [Webhook received successfully]}
-                  - type: object
-                    required: [success, error]
-                    properties:
-                      success: {type: boolean, enum: [false]}
-                      error: {type: string}
+                type: object
+                required: [success, message]
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  message: {type: string, enum: [Webhook processed successfully]}
+        '400':
+          description: Invalid payload/signature, unknown order, or amount mismatch
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: {type: boolean, enum: [false]}
+                  error: {type: string}
         '500': {$ref: '#/components/responses/ServerError'}
         default: {$ref: '#/components/responses/GatewayError'}
   /payments/webhook/confirm:
@@ -530,12 +528,12 @@ components:
       type: object
       description: |
         Raw JSON object mapped to vn.payos.model.webhooks.Webhook and verified by
-        PayOS SDK 2.0.1. Listed fields describe provider payload; the controller has
-        no Bean Validation required-field annotations. Additional provider fields
-        are permitted. An arbitrary object may be ACKed without applying payment.
+        PayOS SDK 2.0.1. Required verified payment fields include the signature,
+        orderCode, amount and transaction code. Additional provider fields are
+        permitted; malformed or incomplete data is rejected with HTTP 400.
       additionalProperties: true
       properties:
-        code: {type: string, description: Top-level 00 is required by handler to apply a verified payment}
+        code: {type: string, description: PayOS callback envelope code}
         desc: {type: string}
         success: {type: boolean}
         signature: {type: string, description: Authentic PayOS HMAC-SHA256 signature; no secret example supplied}
@@ -551,5 +549,5 @@ components:
             transactionDateTime: {type: string}
             currency: {type: string}
             paymentLinkId: {type: string}
-            code: {type: string}
+            code: {type: string, description: Verified payment result code; 00 indicates success, cancellation codes/descriptions map to CANCELLED, other non-success codes map to FAILED}
             desc: {type: string}

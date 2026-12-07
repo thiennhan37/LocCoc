@@ -15,6 +15,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -23,6 +24,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -62,25 +65,34 @@ public class SubscriptionService {
     }
 
     @Transactional
-    public void processSuccessfulPayment(Long orderCode, String reference) {
-        Optional<PaymentTransaction> txOpt = paymentRepo.findByOrderCode(orderCode);
-        if (txOpt.isEmpty()) {
-            log.info("Order {} not found in database (PayOS test webhook confirmation). Returning success.", orderCode);
-            return;
+    public void processPaymentWebhook(Long orderCode, Long verifiedAmount, String reference, String paymentStatus) {
+        if (paymentStatus == null || !Set.of("SUCCESS", "FAILED", "CANCELLED").contains(paymentStatus)) {
+            throw new IllegalArgumentException("Unsupported payment status");
         }
-
-        PaymentTransaction tx = txOpt.get();
+        PaymentTransaction tx = paymentRepo.findByOrderCodeForUpdate(orderCode)
+                .orElseThrow(() -> new IllegalArgumentException("Payment order not found"));
         tx.setUserId(requireUuid(tx.getUserId()));
 
-        // Idempotency check: avoid double processing
-        if ("SUCCESS".equalsIgnoreCase(tx.getStatus())) {
-            log.info("Order {} already processed as SUCCESS. Skipping.", orderCode);
+        if (verifiedAmount == null
+                || tx.getAmount() == null
+                || tx.getAmount().compareTo(BigDecimal.valueOf(verifiedAmount)) != 0) {
+            log.warn("Rejecting PayOS webhook with amount mismatch for orderCode {}", orderCode);
+            throw new IllegalArgumentException("Payment amount does not match the recorded order");
+        }
+
+        String currentStatus = tx.getStatus() == null ? "" : tx.getStatus().toUpperCase(Locale.ROOT);
+        if (!"PENDING".equals(currentStatus)) {
+            log.info("Order {} is already terminal with status {}; ignoring webhook replay or conflict", orderCode, currentStatus);
             return;
         }
 
-        tx.setStatus("SUCCESS");
+        tx.setStatus(paymentStatus);
         tx.setPaymentReference(reference);
         paymentRepo.save(tx);
+
+        if (!"SUCCESS".equals(paymentStatus)) {
+            return;
+        }
 
         Tier tier = tierRepository.findById(tx.getTierId())
                 .orElseThrow(() -> new IllegalArgumentException("Tier not found: " + tx.getTierId()));
