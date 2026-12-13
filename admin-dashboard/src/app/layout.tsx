@@ -14,8 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LocCoc Admin & IAM Subscription Platform",
-  description: "Trang Quản Trị Hệ Thống Quản Lý Nhà Trọ LocCoc & Cổng Thanh Toán PayOS VietQR",
+  title: "LocCoc Admin | Quản trị nền tảng",
+  description:
+    "Trang quản trị nền tảng chia sẻ khoảnh khắc LocCoc (Moments, Friends, Live Widgets), gói Gold/Plus và thanh toán PayOS.",
 };
 
 export default function RootLayout({
