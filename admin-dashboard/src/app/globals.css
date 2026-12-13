@@ -1,25 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  --background: #090d16;
-  --foreground: #f1f5f9;
-  --card: #0f172a;
-  --card-foreground: #f8fafc;
-  --popover: #0f172a;
-  --popover-foreground: #f8fafc;
-  --primary: #10b981;
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #111827;
+  --card: #ffffff;
+  --card-foreground: #111827;
+  --popover: #ffffff;
+  --popover-foreground: #111827;
+  --primary: #f97316;
   --primary-foreground: #ffffff;
-  --secondary: #1e293b;
-  --secondary-foreground: #f8fafc;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #38bdf8;
-  --accent-foreground: #090d16;
-  --destructive: #ef4444;
+  --secondary: #f3f4f6;
+  --secondary-foreground: #1f2937;
+  --muted: #f3f4f6;
+  --muted-foreground: #4b5563;
+  --accent: #f3f4f6;
+  --accent-foreground: #1f2937;
+  --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
-  --border: #1e293b;
-  --input: #1e293b;
-  --ring: #10b981;
+  --border: #e5e7eb;
+  --input: #d1d5db;
+  --ring: #9ca3af;
   --radius: 0.625rem;
 }
 
@@ -54,7 +55,11 @@ body {
   overflow-x: hidden;
 }
 
-/* Custom modern scrollbars */
+html {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -65,28 +70,54 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #94a3b8;
 }
 
-/* Subtle glow and frosted glass */
 .glass-panel {
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  color: var(--card-foreground);
+}
+
+.dashboard-root,
+.dashboard-sidebar,
+.dashboard-header {
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 .glass-panel-hover {
-  transition: all 0.2s ease-in-out;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .glass-panel-hover:hover {
-  background: rgba(15, 23, 42, 0.9);
-  border-color: rgba(16, 185, 129, 0.3);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+  background: #f9fafb;
+  border-color: #d1d5db;
+}
+
+.primary-action {
+  background: #f97316;
+  border-color: #f97316;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.primary-action:hover {
+  background: #ea580c;
+}
+
+.nav-selected {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+.nav-selected:hover {
+  background: #fff7ed;
+  color: #9a3412;
 }

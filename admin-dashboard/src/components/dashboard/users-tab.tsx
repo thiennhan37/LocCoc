@@ -73,20 +73,20 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
       <div className="glass-panel rounded-2xl p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         {/* Search Box */}
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600" />
           <input
             type="text"
             placeholder="Tìm theo tên, username (@username) hoặc email..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full rounded-xl border border-slate-800 bg-slate-900/80 py-2 pl-10 pr-4 text-xs text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-4 text-xs text-slate-800 placeholder-slate-500 focus:border-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-300"
           />
         </div>
 
         {/* Filter Pills */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/80 p-1">
-            <span className="px-2 font-medium text-slate-400">Gói Cước:</span>
+          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
+            <span className="px-2 font-medium text-slate-600">Gói Cước:</span>
             {["ALL", "FREE", "GOLD", "PLUS"].map((tier) => (
               <button
                 key={tier}
@@ -94,8 +94,8 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                 className={cn(
                   "rounded-lg px-2.5 py-1 font-medium transition",
                   selectedTier === tier
-                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-slate-100 text-slate-900 border border-slate-200 font-semibold"
+                    : "text-slate-600 hover:text-slate-900"
                 )}
               >
                 {tier === "ALL" ? "Tất cả" : tier}
@@ -103,8 +103,8 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/80 p-1">
-            <span className="px-2 font-medium text-slate-400">Vai trò:</span>
+          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
+            <span className="px-2 font-medium text-slate-600">Vai trò:</span>
             {["ALL", "USER", "CREATOR", "ADMIN"].map((role) => (
               <button
                 key={role}
@@ -112,8 +112,8 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                 className={cn(
                   "rounded-lg px-2.5 py-1 font-medium transition",
                   selectedRole === role
-                    ? "bg-slate-800 text-slate-200 border border-slate-700 font-semibold"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-slate-100 text-slate-900 border border-slate-200 font-semibold"
+                    : "text-slate-600 hover:text-slate-900"
                 )}
               >
                 {role === "ALL" ? "Tất cả" : role}
@@ -127,7 +127,7 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
       <div className="glass-panel rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-slate-900/60 uppercase tracking-wider text-[11px] text-slate-400 font-semibold">
+            <thead className="border-b border-slate-200 bg-slate-50 uppercase tracking-wider text-[11px] text-slate-600 font-semibold">
               <tr>
                 <th className="py-3.5 px-4">Tài Khoản LocCoc</th>
                 <th className="py-3.5 px-4">Gói Hội Viên</th>
@@ -138,7 +138,7 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                 <th className="py-3.5 px-4 text-right">Hành Động</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-slate-200">
               {filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-500">
@@ -149,7 +149,7 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                 filteredUsers.map((user) => (
                   <tr
                     key={user.id}
-                    className="hover:bg-slate-900/40 transition duration-150"
+                    className="hover:bg-slate-50 transition duration-150"
                   >
                     {/* User Info */}
                     <td className="py-3.5 px-4">
@@ -157,20 +157,20 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                         <img
                           src={user.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`}
                           alt={user.fullName}
-                          className="h-9 w-9 rounded-full bg-slate-800 border border-slate-700"
+                          className="h-9 w-9 rounded-full bg-slate-100 border border-slate-200"
                         />
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-semibold text-slate-200">{user.fullName}</span>
+                            <span className="font-semibold text-slate-800">{user.fullName}</span>
                             {user.currentTierCode === "PLUS" && (
-                              <Sparkles className="h-3.5 w-3.5 text-purple-400" />
+                              <Sparkles className="h-3.5 w-3.5 text-purple-700" />
                             )}
                             {user.currentTierCode === "GOLD" && (
-                              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                              <Sparkles className="h-3.5 w-3.5 text-slate-600" />
                             )}
                           </div>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                            <span className="font-mono text-amber-400/90">{user.username}</span>
+                          <div className="flex items-center gap-2 text-[11px] text-slate-600">
+                            <span className="font-mono text-slate-600">{user.username}</span>
                             <span>•</span>
                             <span className="text-slate-500">{user.email}</span>
                           </div>
@@ -184,10 +184,10 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                         className={cn(
                           "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase",
                           user.currentTierCode === "PLUS"
-                            ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
+                            ? "bg-purple-500/10 text-purple-700 border border-purple-500/20"
                             : user.currentTierCode === "GOLD"
-                            ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                            : "bg-slate-800 text-slate-400 border border-slate-700"
+                            ? "bg-slate-50 text-slate-600 border border-slate-200"
+                            : "bg-slate-100 text-slate-600 border border-slate-200"
                         )}
                       >
                         {user.currentTierName}
@@ -196,24 +196,24 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
 
                     {/* Friends Count */}
                     <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-1.5 font-medium text-slate-200">
-                        <Users className="h-3.5 w-3.5 text-slate-400" />
+                      <div className="flex items-center gap-1.5 font-medium text-slate-800">
+                        <Users className="h-3.5 w-3.5 text-slate-600" />
                         <span>{user.friendsCount} bạn thân</span>
                       </div>
                     </td>
 
                     {/* Moments Shared */}
                     <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-1.5 font-medium text-slate-200">
-                        <Camera className="h-3.5 w-3.5 text-rose-400" />
+                      <div className="flex items-center gap-1.5 font-medium text-slate-800">
+                        <Camera className="h-3.5 w-3.5 text-rose-700" />
                         <span>{formatNumber(user.momentsCount)} khoảnh khắc</span>
                       </div>
                     </td>
 
                     {/* Widgets Count */}
                     <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-1.5 text-slate-300">
-                        <Smartphone className="h-3.5 w-3.5 text-teal-400" />
+                      <div className="flex items-center gap-1.5 text-slate-700">
+                        <Smartphone className="h-3.5 w-3.5 text-teal-700" />
                         <span>{user.widgetsCount} widget active</span>
                       </div>
                     </td>
@@ -224,8 +224,8 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                         className={cn(
                           "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold",
                           user.status === "ACTIVE"
-                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                            : "bg-red-500/10 text-red-400 border border-red-500/20"
+                            ? "bg-emerald-500/10 text-emerald-700 border border-emerald-500/20"
+                            : "bg-red-500/10 text-red-700 border border-red-500/20"
                         )}
                       >
                         {user.status === "ACTIVE" ? (
@@ -248,8 +248,8 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                         className={cn(
                           "rounded-lg px-3 py-1.5 font-medium transition text-xs",
                           user.status === "BANNED"
-                            ? "bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20"
-                            : "bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20",
+                            ? "bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 border border-emerald-500/20"
+                            : "bg-red-500/10 text-red-700 hover:bg-red-500/20 border border-red-500/20",
                           user.role === "ADMIN" && "opacity-40 cursor-not-allowed"
                         )}
                       >

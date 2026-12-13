@@ -120,21 +120,21 @@ export function CommandMenu({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 bg-black/60 backdrop-blur-sm animate-in fade-in-0 duration-200">
-      <div className="relative w-full max-w-lg rounded-2xl border border-slate-700/80 bg-slate-900/95 shadow-2xl p-2">
-        <div className="flex items-center gap-2 border-b border-slate-800 px-3 py-2.5">
-          <Search className="h-4 w-4 text-slate-400" />
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 bg-black/30 animate-in fade-in-0 duration-200">
+      <div className="relative w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white/95 shadow-2xl p-2">
+        <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2.5">
+          <Search className="h-4 w-4 text-slate-600" />
           <input
             autoFocus
             type="text"
             placeholder="Tìm tác vụ, trang hoặc thao tác nhanh..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="flex-1 bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-slate-900 placeholder-slate-500 focus:outline-none"
           />
           <button
             onClick={onClose}
-            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+            className="rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
@@ -152,13 +152,13 @@ export function CommandMenu({
                 <button
                   key={idx}
                   onClick={item.handler}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-300 transition hover:bg-slate-800 hover:text-emerald-400"
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
                 >
                   <div className="flex items-center gap-3">
-                    <Icon className="h-4 w-4 text-slate-400" />
+                    <Icon className="h-4 w-4 text-slate-600" />
                     <span>{item.title}</span>
                   </div>
-                  <span className="text-[10px] text-slate-500 rounded bg-slate-800/80 px-1.5 py-0.5">
+                  <span className="text-[10px] text-slate-500 rounded bg-slate-50 px-1.5 py-0.5">
                     {item.category}
                   </span>
                 </button>
@@ -167,7 +167,7 @@ export function CommandMenu({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-800 px-3 py-2 text-[11px] text-slate-500">
+        <div className="flex items-center justify-between border-t border-slate-200 px-3 py-2 text-[11px] text-slate-500">
           <span>Dùng phím ↑ ↓ để duyệt</span>
           <span>Nhấn ESC để đóng</span>
         </div>

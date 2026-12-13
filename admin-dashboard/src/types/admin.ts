@@ -100,7 +100,7 @@ export interface KpiSummary {
   totalUsers: number;
   usersGrowth: number;
   activeSubscriptions: number;
-  subGrowth: number;
+  subGrowth?: number | null;
   todayMomentsShared: number;
   todayActiveWidgets: number;
   paymentSuccessRate: number;

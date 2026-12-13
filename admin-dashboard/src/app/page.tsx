@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Sidebar, TabKey } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
@@ -15,13 +15,61 @@ import { AdminApi } from "@/lib/api-client";
 import { UserStatus, SubscriptionTier } from "@/types/admin";
 import { toast } from "sonner";
 
+const SIDEBAR_COLLAPSED_STORAGE_KEY = "loccoc-admin-sidebar-collapsed";
+
 export default function AdminDashboardPage() {
   const [currentTab, setCurrentTab] = useState<TabKey>("overview");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [sidebarPreferenceLoaded, setSidebarPreferenceLoaded] = useState(false);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [useLiveApi, setUseLiveApi] = useState(false);
 
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    let savedCollapsedPreference: boolean | undefined;
+
+    try {
+      const savedPreference = window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
+      if (savedPreference === "true") {
+        savedCollapsedPreference = true;
+      } else if (savedPreference === "false") {
+        savedCollapsedPreference = false;
+      }
+    } catch (error) {
+      console.error("Could not read the sidebar preference.", error);
+      toast.error("Không thể khôi phục trạng thái thanh bên.");
+    }
+
+    let transitionFrameId: number | undefined;
+    const preferenceFrameId = window.requestAnimationFrame(() => {
+      if (savedCollapsedPreference !== undefined) {
+        setIsSidebarCollapsed(savedCollapsedPreference);
+      }
+      transitionFrameId = window.requestAnimationFrame(() => {
+        setSidebarPreferenceLoaded(true);
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(preferenceFrameId);
+      if (transitionFrameId !== undefined) {
+        window.cancelAnimationFrame(transitionFrameId);
+      }
+    };
+  }, []);
+
+  const handleToggleSidebar = () => {
+    const nextCollapsed = !isSidebarCollapsed;
+    setIsSidebarCollapsed(nextCollapsed);
+
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(nextCollapsed));
+    } catch (error) {
+      console.error("Could not save the sidebar preference.", error);
+      toast.error("Không thể lưu trạng thái thanh bên; thay đổi chỉ áp dụng đến khi tải lại.");
+    }
+  };
 
   // Queries using TanStack Query
   const { data: kpis, isLoading: kpisLoading, refetch: refetchKpis } = useQuery({
@@ -105,17 +153,18 @@ export default function AdminDashboardPage() {
   };
 
   return (
-    <div className="flex min-h-screen w-full bg-[#090d16] text-slate-100">
+    <div className="dashboard-root flex min-h-screen w-full bg-white text-slate-900">
       {/* Sidebar */}
       <Sidebar
         currentTab={currentTab}
         onTabChange={(tab) => setCurrentTab(tab)}
         isCollapsed={isSidebarCollapsed}
-        onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+        onToggleCollapse={handleToggleSidebar}
+        isTransitionDisabled={!sidebarPreferenceLoaded}
       />
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col overflow-x-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <Header
           currentTab={currentTab}
           useLiveApi={useLiveApi}
@@ -125,7 +174,7 @@ export default function AdminDashboardPage() {
           isRefreshing={kpisLoading}
         />
 
-        <main className="flex-1 p-6 md:p-8 max-w-[1600px] w-full mx-auto">
+        <main className="min-w-0 flex-1 p-6 md:p-8 max-w-[1600px] w-full mx-auto">
           {currentTab === "overview" && (
             <OverviewTab
               kpis={kpis}
