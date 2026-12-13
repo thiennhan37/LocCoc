@@ -7,17 +7,22 @@ import {
   Zap,
   RefreshCw,
   ChevronRight,
+  ChevronDown,
+  LogOut,
 } from "lucide-react";
 import { TabKey } from "./sidebar";
 import { cn } from "@/lib/utils";
+import type { AdminIdentity } from "@/lib/auth-session";
 
 interface HeaderProps {
   currentTab: TabKey;
   useLiveApi: boolean;
-  onToggleLiveApi: () => void;
+  onSelectDataMode: (useLive: boolean) => void;
   onOpenCommand: () => void;
   onRefreshData: () => void;
   isRefreshing?: boolean;
+  user: AdminIdentity;
+  onSignOut: () => void;
 }
 
 const TAB_TITLES: Record<TabKey, { title: string; subtitle: string }> = {
@@ -43,19 +48,28 @@ const TAB_TITLES: Record<TabKey, { title: string; subtitle: string }> = {
   },
   system: {
     title: "Trạng thái Hạ tầng Microservices",
-    subtitle: "Giám sát Gateway (3000), Auth (3001), User (3002), Admin (8086), Payment (8085)",
+    subtitle: "Kiểm tra hạ tầng chưa nối API thật; số liệu hiển thị là Dữ liệu demo",
   },
 };
 
 export function Header({
   currentTab,
   useLiveApi,
-  onToggleLiveApi,
+  onSelectDataMode,
   onOpenCommand,
   onRefreshData,
   isRefreshing,
+  user,
+  onSignOut,
 }: HeaderProps) {
   const currentInfo = TAB_TITLES[currentTab];
+  const initials = user.displayName
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((part) => part[0])
+    .join("")
+    .toLocaleUpperCase("vi-VN");
 
   return (
     <header className="dashboard-header sticky top-0 z-20 flex h-auto min-h-16 w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 bg-white px-4 py-2 sm:px-6 lg:h-16 lg:flex-nowrap lg:py-0">
@@ -107,7 +121,7 @@ export function Header({
         {/* Live API / Mock Toggle */}
         <div className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
           <button
-            onClick={() => onToggleLiveApi()}
+            onClick={() => onSelectDataMode(false)}
             aria-pressed={!useLiveApi}
             className={cn(
               "flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1",
@@ -120,7 +134,7 @@ export function Header({
             <span>Demo Data</span>
           </button>
           <button
-            onClick={() => onToggleLiveApi()}
+            onClick={() => onSelectDataMode(true)}
             aria-pressed={useLiveApi}
             className={cn(
               "flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1",
@@ -135,15 +149,40 @@ export function Header({
         </div>
 
         {/* Admin Profile */}
-        <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-slate-100 font-bold text-slate-800 text-xs">
-            ĐT
+        <details className="group relative border-l border-slate-200 pl-2">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1.5 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-200 bg-orange-50 text-xs font-bold text-orange-900">
+              {initials || user.email.slice(0, 1).toLocaleUpperCase("vi-VN")}
+            </span>
+            <span className="hidden min-w-0 flex-col text-left lg:flex">
+              <span className="max-w-36 truncate text-xs font-semibold leading-tight text-slate-900">
+                {user.displayName}
+              </span>
+              <span className="text-[10px] font-medium text-slate-600">
+                {user.role === "admin" ? "Quản trị viên" : user.role}
+              </span>
+            </span>
+            <ChevronDown className="hidden h-3.5 w-3.5 text-slate-600 sm:block" aria-hidden="true" />
+          </summary>
+          <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+            <div className="border-b border-slate-100 px-3 py-2">
+              <p className="truncate text-sm font-semibold text-slate-900">{user.displayName}</p>
+              <p className="truncate text-xs text-slate-600">{user.email}</p>
+              <p className="mt-1 text-xs font-medium text-orange-800">Quản trị viên</p>
+            </div>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                onSignOut();
+              }}
+              className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Đăng xuất
+            </button>
           </div>
-          <div className="hidden lg:flex flex-col text-left">
-            <span className="text-xs font-semibold text-slate-800 leading-tight">Đức Thịnh</span>
-            <span className="text-[10px] text-slate-600 font-medium">Super Admin</span>
-          </div>
-        </div>
+        </details>
       </div>
     </header>
   );

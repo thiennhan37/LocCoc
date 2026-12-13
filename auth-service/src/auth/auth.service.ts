@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Inject,
@@ -33,6 +34,7 @@ export interface AuthRequestContext {
   ip?: string;
   userAgent?: string;
   platform?: string;
+  adminDashboard?: boolean;
 }
 
 export interface AuthenticatedContext {
@@ -158,15 +160,27 @@ export class AuthService {
       if (this.lockout) await this.lockout.recordFailure(email, ip);
       throw new UnauthorizedException('Invalid credentials');
     }
+    if (context.adminDashboard && user.role !== AccountRole.ADMIN) {
+      throw new ForbiddenException('This account does not have admin access');
+    }
     if (this.lockout) await this.lockout.clear(email, ip);
     const issued = await this.issueSession(user, context);
     return { authenticated: true, user: this.publicAccount(user), ...(issued ?? {}) };
   }
 
-  async refresh(dto: RefreshDto, context: AuthRequestContext = {}): Promise<TokenPair> {
+  async refresh(
+    dto: RefreshDto,
+    context: AuthRequestContext = {},
+  ): Promise<TokenPair & { user?: Record<string, unknown> }> {
     this.requireTokenInfrastructure();
+    if (!dto.refreshToken || dto.refreshToken.length < 43) {
+      throw new BadRequestException('Refresh token is required');
+    }
     const hash = this.tokens!.hashRefreshToken(dto.refreshToken);
-    const pair = await this.dataSource!.transaction(async (manager): Promise<TokenPair | null> => {
+    const refreshed = await this.dataSource!.transaction(async (manager): Promise<{
+      pair: TokenPair;
+      account: Account;
+    } | null> => {
       const refreshTokens = manager.getRepository(RefreshToken);
       const sessions = manager.getRepository(Session);
       const reference = await refreshTokens.findOne({ where: { tokenHash: hash } });
@@ -194,6 +208,9 @@ export class AuthService {
       }
       const account = await manager.getRepository(Account).findOne({ where: { id: tokenRecord.userId } });
       if (!account || account.status !== AccountStatus.ACTIVE) throw new UnauthorizedException('Invalid refresh token');
+      if (context.adminDashboard && account.role !== AccountRole.ADMIN) {
+        throw new ForbiddenException('This account does not have admin access');
+      }
       const nextRefreshToken = this.tokens!.createRefreshToken();
       const nextHash = this.tokens!.hashRefreshToken(nextRefreshToken);
       tokenRecord.usedAt = now;
@@ -209,10 +226,15 @@ export class AuthService {
       }
       session.ip = context.ip ?? session.ip;
       await sessions.save(session);
-      return this.tokens!.issuePair(account, session.id, nextRefreshToken);
+      return {
+        pair: this.tokens!.issuePair(account, session.id, nextRefreshToken),
+        account,
+      };
     });
-    if (!pair) throw new UnauthorizedException('Invalid refresh token');
-    return pair;
+    if (!refreshed) throw new UnauthorizedException('Invalid refresh token');
+    return context.adminDashboard
+      ? { ...refreshed.pair, user: this.publicAccount(refreshed.account) }
+      : refreshed.pair;
   }
 
   async logout(current: AuthenticatedContext): Promise<{ revoked: boolean }> {

@@ -1,36 +1,25 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LocCoc Admin Dashboard
 
-## Getting Started
+## Run locally
 
-First, run the development server:
+Start the Auth Service and API Gateway with their configured PostgreSQL/Redis dependencies. The local Gateway listens on port `8080`; its `CORS_ORIGINS` must include `http://localhost:3001`, and Auth Service `ADMIN_DASHBOARD_ORIGINS` must include the same dashboard origin.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Run the dashboard on port `3001`:
+
+```powershell
+pnpm --dir admin-dashboard dev -- -p 3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`NEXT_PUBLIC_API_URL` defaults to `http://localhost:8080`. Override it only when the Gateway is listening elsewhere. Open [http://localhost:3001/login](http://localhost:3001/login).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Sign-in and session checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Sign in with an existing, active Auth account whose role is `admin`. There are no seeded dashboard credentials; use an administrator account provisioned for your environment. Ordinary users are rejected even with a valid password.
+- The dashboard keeps its access token in memory. Auth Service sets the dashboard refresh token in an `HttpOnly`, `SameSite=Lax` cookie; browser refresh/logout requests require the configured dashboard `Origin`.
+- The dashboard validates the session through Auth Service in the browser. Its Next.js layout does not check for the cookie, because an API on another domain cannot share that cookie with the dashboard host.
+- Mobile and other web clients keep using the existing JSON `refreshToken` request/response contract.
+- After sign-in, reload the page to verify session restoration. Use the avatar menu to log out, then use Back to verify the dashboard stays protected.
+- In DevTools, verify the dashboard login and refresh response bodies do not include `refreshToken`; the cookie should be HttpOnly.
+- To check error handling, try a wrong password, sign in with a normal user account, and stop the Gateway before attempting to sign in.
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+After login, `Live Gateway` is selected by default. Choose `Demo Data` only to explore sample values and local-only edits; the dashboard labels those values as demo data.

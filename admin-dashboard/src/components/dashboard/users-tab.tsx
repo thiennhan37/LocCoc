@@ -23,7 +23,7 @@ import { toast } from "sonner";
 
 interface UsersTabProps {
   users: UserAccount[];
-  onUpdateStatus: (userId: string, newStatus: UserStatus) => Promise<any>;
+  onUpdateStatus: (userId: string, newStatus: UserStatus) => Promise<unknown>;
 }
 
 export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
@@ -61,7 +61,7 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
         });
       }
     } catch (err) {
-      toast.error("Không thể cập nhật trạng thái người dùng");
+      toast.error(err instanceof Error ? err.message : "Không thể cập nhật trạng thái người dùng.");
     } finally {
       setLoadingUserId(null);
     }

@@ -69,16 +69,16 @@ export interface PayOSTransaction {
 export interface AuditLogItem {
   id: string;
   actorId: string;
-  actorEmail: string;
-  actorRole: UserRole;
-  service: "admin-service" | "payment-service" | "auth-service" | "user-service" | "api-gateway";
+  actorEmail?: string;
+  actorRole?: UserRole;
+  service?: "admin-service" | "payment-service" | "auth-service" | "user-service" | "api-gateway";
   action: string;
-  targetEntity: string;
-  targetId: string;
-  ipAddress: string;
-  userAgent: string;
-  status: "SUCCESS" | "FAILED" | "UNAUTHORIZED";
-  details?: Record<string, any>;
+  targetEntity?: string;
+  targetId?: string;
+  ipAddress?: string;
+  userAgent?: string;
+  status?: "SUCCESS" | "FAILED" | "UNAUTHORIZED";
+  details?: unknown;
   createdAt: string;
 }
 

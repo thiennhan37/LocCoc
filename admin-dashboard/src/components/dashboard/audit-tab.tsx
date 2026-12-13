@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  ShieldAlert,
-  Search,
-  Filter,
-  CheckCircle2,
-  AlertTriangle,
-  Code2,
-  Terminal,
-  X,
-  Clock,
-  Globe,
-  User,
-} from "lucide-react";
+import { Search, Code2, Terminal, X, Globe } from "lucide-react";
 import { AuditLogItem } from "@/types/admin";
 import { formatDate, cn } from "@/lib/utils";
 
@@ -27,12 +15,19 @@ export function AuditTab({ logs }: AuditTabProps) {
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [inspectingLog, setInspectingLog] = useState<AuditLogItem | null>(null);
 
+  const services = Array.from(new Set(logs.flatMap((log) => (log.service ? [log.service] : []))));
+  const statuses = Array.from(new Set(logs.flatMap((log) => (log.status ? [log.status] : []))));
+
   const filtered = logs.filter((log) => {
-    const matchesSearch =
-      log.actorEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.targetEntity.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.ipAddress.includes(searchTerm);
+    const needle = searchTerm.toLowerCase();
+    const matchesSearch = [
+      log.actorEmail,
+      log.actorId,
+      log.action,
+      log.targetEntity,
+      log.targetId,
+      log.ipAddress,
+    ].some((value) => value?.toLowerCase().includes(needle));
 
     const matchesService = selectedService === "ALL" || log.service === selectedService;
     const matchesStatus = selectedStatus === "ALL" || log.status === selectedStatus;
@@ -48,7 +43,7 @@ export function AuditTab({ logs }: AuditTabProps) {
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600" />
           <input
             type="text"
-            placeholder="Tìm theo email, hành động (ACTION), IP..."
+            placeholder="Tìm theo email/Admin ID, hành động, đối tượng hoặc IP..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-4 text-xs text-slate-800 placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
@@ -58,7 +53,7 @@ export function AuditTab({ logs }: AuditTabProps) {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
             <span className="px-2 font-medium text-slate-600">Microservice:</span>
-            {["ALL", "admin-service", "payment-service", "auth-service", "api-gateway"].map((svc) => (
+            {["ALL", ...services].map((svc) => (
               <button
                 key={svc}
                 onClick={() => setSelectedService(svc)}
@@ -76,7 +71,7 @@ export function AuditTab({ logs }: AuditTabProps) {
 
           <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
             <span className="px-2 font-medium text-slate-600">Kết quả:</span>
-            {["ALL", "SUCCESS", "UNAUTHORIZED"].map((st) => (
+            {["ALL", ...statuses].map((st) => (
               <button
                 key={st}
                 onClick={() => setSelectedStatus(st)}
@@ -127,16 +122,18 @@ export function AuditTab({ logs }: AuditTabProps) {
 
                     {/* Actor */}
                     <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-800">{log.actorEmail}</div>
-                      <span className="rounded bg-slate-100 px-1.5 py-0.2 text-[10px] text-slate-600">
-                        {log.actorRole}
-                      </span>
+                      <div className="font-semibold text-slate-800">{log.actorEmail ?? log.actorId}</div>
+                      {log.actorRole && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.2 text-[10px] text-slate-600">
+                          {log.actorRole}
+                        </span>
+                      )}
                     </td>
 
                     {/* Service */}
                     <td className="py-3.5 px-4">
                       <span className="font-mono text-emerald-700 text-[11px]">
-                        {log.service}
+                        {log.service ?? "—"}
                       </span>
                     </td>
 
@@ -149,9 +146,11 @@ export function AuditTab({ logs }: AuditTabProps) {
 
                     {/* Target */}
                     <td className="py-3.5 px-4">
-                      <div className="text-slate-700">{log.targetEntity}</div>
+                      <div className="text-slate-700">
+                        {log.targetEntity ?? (log.targetId ? "User ID" : "—")}
+                      </div>
                       <div className="text-[10px] font-mono text-slate-500 truncate max-w-[120px]">
-                        {log.targetId}
+                        {log.targetId ?? "—"}
                       </div>
                     </td>
 
@@ -159,7 +158,7 @@ export function AuditTab({ logs }: AuditTabProps) {
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-1 text-slate-700">
                         <Globe className="h-3 w-3 text-slate-500" />
-                        <span>{log.ipAddress}</span>
+                        <span>{log.ipAddress ?? "—"}</span>
                       </div>
                     </td>
 
@@ -170,10 +169,16 @@ export function AuditTab({ logs }: AuditTabProps) {
                           "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
                           log.status === "SUCCESS"
                             ? "bg-emerald-500/10 text-emerald-700 border border-emerald-500/20"
-                            : "bg-red-500/10 text-red-700 border border-red-500/20"
+                            : log.status
+                              ? "bg-red-500/10 text-red-700 border border-red-500/20"
+                              : "bg-slate-100 text-slate-600 border border-slate-200"
                         )}
                       >
-                        {log.status === "SUCCESS" ? "Thành công" : "Từ chối"}
+                        {log.status === "SUCCESS"
+                          ? "Thành công"
+                          : log.status
+                            ? "Từ chối"
+                            : "—"}
                       </span>
                     </td>
 
@@ -217,7 +222,11 @@ export function AuditTab({ logs }: AuditTabProps) {
             </div>
 
             <div className="my-4 rounded-xl bg-white p-4 border border-slate-200 overflow-x-auto font-mono text-xs text-emerald-700">
-              <pre>{JSON.stringify(inspectingLog.details, null, 2)}</pre>
+              <pre>
+                {typeof inspectingLog.details === "string"
+                  ? inspectingLog.details
+                  : JSON.stringify(inspectingLog.details, null, 2)}
+              </pre>
             </div>
 
             <div className="flex justify-end">

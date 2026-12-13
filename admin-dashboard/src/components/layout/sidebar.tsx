@@ -21,6 +21,7 @@ interface SidebarProps {
   isCollapsed: boolean;
   onToggleCollapse: () => void;
   isTransitionDisabled?: boolean;
+  useLiveApi: boolean;
 }
 
 const NAV_ITEMS: { key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -38,6 +39,7 @@ export function Sidebar({
   isCollapsed,
   onToggleCollapse,
   isTransitionDisabled = false,
+  useLiveApi,
 }: SidebarProps) {
   return (
     <aside
@@ -139,16 +141,16 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Gateway Status Footer */}
+      {/* Data source footer */}
       <div className="p-3 border-t border-slate-200">
-        <div className={cn("rounded-xl p-3 bg-slate-50 border border-slate-200 flex items-center gap-3", isCollapsed && "justify-center p-2")}>
-          <div className="relative flex h-2.5 w-2.5">
-            <span className="inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600"></span>
-          </div>
+        <div className={cn("rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center gap-3", isCollapsed && "justify-center p-2")}>
+          <div className={cn("h-2.5 w-2.5 shrink-0 rounded-full", useLiveApi ? "bg-blue-600" : "bg-amber-500")} />
           {!isCollapsed && (
             <div className="flex flex-col text-xs">
-              <span className="font-medium text-slate-800">Gateway :3000</span>
-              <span className="text-[11px] text-emerald-700">All Microservices Online</span>
+              <span className="font-medium text-slate-800">Nguồn dữ liệu</span>
+              <span className={cn("text-[11px]", useLiveApi ? "text-blue-800" : "text-amber-900")}>
+                {useLiveApi ? "Live Gateway" : "Dữ liệu demo"}
+              </span>
             </div>
           )}
         </div>

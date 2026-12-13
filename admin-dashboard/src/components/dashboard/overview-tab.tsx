@@ -74,9 +74,14 @@ export function OverviewTab({
             <h3 className="text-sm font-bold tracking-tight text-slate-900">
               Doanh thu gói Gold / Plus qua PayOS
             </h3>
-            <span className="shrink-0 text-xs font-medium text-slate-600">
-              Tổng {revenueChart.length} ngày: {formatVND(revenueTotal)}
-            </span>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+                Dữ liệu demo
+              </span>
+              <span className="shrink-0 text-xs font-medium text-slate-600">
+                Tổng {revenueChart.length} ngày: {formatVND(revenueTotal)}
+              </span>
+            </div>
           </div>
 
           <div className="h-64 w-full">

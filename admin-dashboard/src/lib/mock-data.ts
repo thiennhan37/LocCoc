@@ -116,9 +116,9 @@ export const MOCK_TIERS: SubscriptionTier[] = [
 export const MOCK_USERS: UserAccount[] = [
   {
     id: "usr-01",
-    email: "ducthinh.admin@loccoc.vn",
-    username: "@ducthinh",
-    fullName: "Đức Thịnh",
+    email: "demo-user",
+    username: "@admin-demo",
+    fullName: "Admin demo",
     phoneNumber: "0908123456",
     role: "ADMIN",
     status: "ACTIVE",

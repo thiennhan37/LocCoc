@@ -16,48 +16,85 @@ import {
   KpiSummary,
   RevenueMetric,
 } from "@/types/admin";
+import { authenticatedFetch } from "./auth-session";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+
+class AdminApiError extends Error {
+  constructor(
+    path: string,
+    status: number,
+  ) {
+    super(`Gateway không tải được ${path} (HTTP ${status}).`);
+    this.name = "AdminApiError";
+  }
+}
+
+async function getLiveJson<T>(path: string): Promise<T> {
+  const response = await authenticatedFetch(`${API_BASE_URL}${path}`, {
+    headers: { "Content-Type": "application/json" },
+  });
+  if (!response.ok) throw new AdminApiError(path, response.status);
+  return response.json();
+}
 
 // In-memory state store for interactive mock updates
 let localUsers = [...MOCK_USERS];
 let localTiers = [...MOCK_TIERS];
-let localTransactions = [...MOCK_TRANSACTIONS];
-let localAuditLogs = [...MOCK_AUDIT_LOGS];
+const localTransactions = [...MOCK_TRANSACTIONS];
+const localAuditLogs = [...MOCK_AUDIT_LOGS];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function mapAuditLog(value: unknown): AuditLogItem {
+  if (!isRecord(value)) throw new Error("Audit Log API trả về bản ghi không hợp lệ.");
+  if (
+    (typeof value.id !== "string" && typeof value.id !== "number") ||
+    typeof value.adminId !== "string" ||
+    typeof value.action !== "string" ||
+    typeof value.createdAt !== "string"
+  ) {
+    throw new Error("Audit Log API thiếu các trường bắt buộc.");
+  }
+
+  let details = value.detailsJson;
+  if (typeof details === "string") {
+    try {
+      details = JSON.parse(details);
+    } catch {
+      details = value.detailsJson;
+    }
+  }
+
+  return {
+    id: String(value.id),
+    actorId: value.adminId,
+    action: value.action,
+    service: "admin-service",
+    ...(typeof value.targetUserId === "string"
+      ? { targetEntity: "User", targetId: value.targetUserId }
+      : {}),
+    ...(typeof value.ipAddress === "string" ? { ipAddress: value.ipAddress } : {}),
+    ...(details === null || details === undefined ? {} : { details }),
+    createdAt: value.createdAt,
+  };
+}
 
 export const AdminApi = {
   // KPIs & Overview
   async getKpis(useLive = false): Promise<KpiSummary> {
-    if (useLive) {
-      try {
-        const res = await fetch(`${API_BASE_URL}/admin/reports/analytics`, {
-          headers: { "Content-Type": "application/json" },
-        });
-        if (res.ok) return await res.json();
-      } catch (err) {
-        console.warn("Falling back to mock KPIs:", err);
-      }
-    }
-    return MOCK_KPIS;
+    return useLive ? getLiveJson<KpiSummary>("/admin/reports/analytics") : MOCK_KPIS;
   },
 
-  async getRevenueChart(useLive = false): Promise<RevenueMetric[]> {
+  async getRevenueChart(): Promise<RevenueMetric[]> {
     return MOCK_REVENUE_CHART;
   },
 
   // Users Management
   async getUsers(useLive = false): Promise<UserAccount[]> {
-    if (useLive) {
-      try {
-        const res = await fetch(`${API_BASE_URL}/admin/users`, {
-          headers: { "Content-Type": "application/json" },
-        });
-        if (res.ok) return await res.json();
-      } catch (err) {
-        console.warn("Falling back to mock Users:", err);
-      }
-    }
-    return localUsers;
+    return useLive ? getLiveJson<UserAccount[]>("/admin/users") : localUsers;
   },
 
   async updateUserStatus(userId: string, status: UserAccount["status"]): Promise<UserAccount> {
@@ -70,7 +107,7 @@ export const AdminApi = {
     localAuditLogs.unshift({
       id: `aud-${Date.now()}`,
       actorId: "usr-01",
-      actorEmail: "ducthinh.admin@loccoc.vn",
+      actorEmail: "demo-actor",
       actorRole: "ADMIN",
       service: "admin-service",
       action: status === "BANNED" ? "BAN_USER" : "UPDATE_USER_STATUS",
@@ -88,17 +125,7 @@ export const AdminApi = {
 
   // Subscription Tiers
   async getTiers(useLive = false): Promise<SubscriptionTier[]> {
-    if (useLive) {
-      try {
-        const res = await fetch(`${API_BASE_URL}/admin/tiers`, {
-          headers: { "Content-Type": "application/json" },
-        });
-        if (res.ok) return await res.json();
-      } catch (err) {
-        console.warn("Falling back to mock Tiers:", err);
-      }
-    }
-    return localTiers;
+    return useLive ? getLiveJson<SubscriptionTier[]>("/admin/tiers") : localTiers;
   },
 
   async saveTier(tier: Partial<SubscriptionTier> & { name: string; code: string }): Promise<SubscriptionTier> {
@@ -137,36 +164,28 @@ export const AdminApi = {
 
   // PayOS Transactions
   async getTransactions(useLive = false): Promise<PayOSTransaction[]> {
-    if (useLive) {
-      try {
-        const res = await fetch(`${API_BASE_URL}/payments/history`, {
-          headers: { "Content-Type": "application/json" },
-        });
-        if (res.ok) return await res.json();
-      } catch (err) {
-        console.warn("Falling back to mock Transactions:", err);
-      }
-    }
-    return localTransactions;
+    return useLive ? getLiveJson<PayOSTransaction[]>("/payments/history") : localTransactions;
   },
 
   // Audit Logs
   async getAuditLogs(useLive = false): Promise<AuditLogItem[]> {
-    if (useLive) {
-      try {
-        const res = await fetch(`${API_BASE_URL}/admin/audit-logs`, {
-          headers: { "Content-Type": "application/json" },
-        });
-        if (res.ok) return await res.json();
-      } catch (err) {
-        console.warn("Falling back to mock Audit Logs:", err);
-      }
+    if (!useLive) return localAuditLogs;
+
+    const response = await getLiveJson<unknown>("/admin/audit-logs");
+    if (!isRecord(response) || response.success !== true || !isRecord(response.data)) {
+      const message = isRecord(response) && typeof response.message === "string"
+        ? response.message
+        : "Audit Log API trả về cấu trúc phản hồi không hợp lệ.";
+      throw new Error(message);
     }
-    return localAuditLogs;
+    if (!Array.isArray(response.data.content)) {
+      throw new Error("Audit Log API không trả về danh sách trong data.content.");
+    }
+    return response.data.content.map(mapAuditLog);
   },
 
   // System Services Health
-  async getServicesHealth(useLive = false): Promise<ServiceHealth[]> {
+  async getServicesHealth(): Promise<ServiceHealth[]> {
     return MOCK_SERVICES;
   },
 };

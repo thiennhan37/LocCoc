@@ -99,8 +99,8 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
 
       toast.success(editingTier ? "Đã cập nhật gói cước thành công" : "Đã tạo gói cước mới thành công");
       setIsCreateOpen(false);
-    } catch {
-      toast.error("Lỗi khi lưu cấu hình gói cước");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không thể lưu cấu hình gói cước.");
     } finally {
       setIsSubmitting(false);
     }
