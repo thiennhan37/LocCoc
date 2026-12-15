@@ -31,8 +31,8 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [description, setDescription] = useState("");
-  const [priceMonthly, setPriceMonthly] = useState(0);
-  const [priceYearly, setPriceYearly] = useState(0);
+  const [price, setPrice] = useState(0);
+  const [durationDays, setDurationDays] = useState(30);
   const [maxFriends, setMaxFriends] = useState(10);
   const [maxMomentsPerDay, setMaxMomentsPerDay] = useState(20);
   const [maxVideoSeconds, setMaxVideoSeconds] = useState(5);
@@ -44,8 +44,8 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
     setName(tier.name);
     setCode(tier.code);
     setDescription(tier.description);
-    setPriceMonthly(tier.priceMonthly);
-    setPriceYearly(tier.priceYearly);
+    setPrice(tier.price);
+    setDurationDays(tier.durationDays);
     setMaxFriends(tier.limits?.maxFriends ?? 10);
     setMaxMomentsPerDay(tier.limits?.maxMomentsPerDay ?? 20);
     setMaxVideoSeconds(tier.limits?.maxVideoSeconds ?? 5);
@@ -59,8 +59,8 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
     setName("");
     setCode("");
     setDescription("");
-    setPriceMonthly(0);
-    setPriceYearly(0);
+    setPrice(0);
+    setDurationDays(30);
     setMaxFriends(50);
     setMaxMomentsPerDay(-1);
     setMaxVideoSeconds(15);
@@ -83,9 +83,8 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
         name,
         code,
         description,
-        priceMonthly: Number(priceMonthly),
-        priceYearly: Number(priceYearly),
-        durationDays: 30,
+        price: Number(price),
+        durationDays: Number(durationDays),
         limits: {
           maxFriends: Number(maxFriends),
           maxMomentsPerDay: Number(maxMomentsPerDay),
@@ -176,9 +175,9 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                 {/* Price */}
                 <div className="mt-5 flex min-h-[72px] items-baseline gap-1 border-b border-slate-200 pb-4">
                   <span className="text-3xl font-extrabold tracking-tight text-slate-950">
-                    {formatVND(tier.priceMonthly)}
+                    {formatVND(tier.price)}
                   </span>
-                  <span className="text-xs text-slate-600">/ tháng</span>
+                  <span className="text-xs text-slate-600">/ {tier.durationDays} ngày</span>
                 </div>
 
                 {/* Limits & Quotas */}
@@ -189,7 +188,7 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                       Bạn Bè Ghim
                     </span>
                     <div className="text-xs font-bold text-slate-800 mt-0.5">
-                      {tier.limits?.maxFriends === -1 ? "Không giới hạn" : `Tối đa ${tier.limits?.maxFriends} bạn`}
+                      {tier.limits?.maxFriends == null ? "Chưa cấu hình" : tier.limits.maxFriends === -1 ? "Không giới hạn" : `Tối đa ${tier.limits.maxFriends} bạn`}
                     </div>
                   </div>
 
@@ -199,7 +198,7 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                       Độ Dài Video
                     </span>
                     <div className="text-xs font-bold text-slate-800 mt-0.5">
-                      {tier.limits?.maxVideoSeconds} giây
+                      {tier.limits?.maxVideoSeconds == null ? "Chưa cấu hình" : `${tier.limits.maxVideoSeconds} giây`}
                     </div>
                   </div>
 
@@ -209,7 +208,7 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                       Cloud Storage
                     </span>
                     <div className="text-xs font-bold text-slate-800 mt-0.5">
-                      {tier.limits?.cloudStorageGb} GB
+                      {tier.limits?.cloudStorageGb == null ? "Chưa cấu hình" : `${tier.limits.cloudStorageGb} GB`}
                     </div>
                   </div>
 
@@ -219,7 +218,7 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                       Lưu Lịch Sử
                     </span>
                     <div className="text-xs font-bold text-slate-800 mt-0.5">
-                      {tier.limits?.historyDays === -1 ? "Vĩnh viễn" : `${tier.limits?.historyDays} ngày`}
+                      {tier.limits?.historyDays == null ? "Chưa cấu hình" : tier.limits.historyDays === -1 ? "Vĩnh viễn" : `${tier.limits.historyDays} ngày`}
                     </div>
                   </div>
                 </div>
@@ -243,12 +242,12 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                 <div className="flex items-center gap-1.5 text-slate-600">
                   <Users className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                   <span className="whitespace-nowrap">
-                    <strong className="text-slate-900">{formatNumber(tier.subscribersCount)}</strong> hội viên
+                    <strong className="text-slate-900">{tier.subscribersCount == null ? "—" : formatNumber(tier.subscribersCount)}</strong> hội viên
                   </span>
                 </div>
                 <div className="text-right">
                   <span className="text-[10px] text-slate-500">Doanh thu/tháng</span>
-                  <p className="font-semibold text-slate-900">{formatVND(tier.monthlyRevenue)}</p>
+                  <p className="font-semibold text-slate-900">{tier.monthlyRevenue == null ? "—" : formatVND(tier.monthlyRevenue)}</p>
                 </div>
               </div>
             </div>
@@ -295,6 +294,7 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
                     placeholder="VD: VIP_CREATOR"
                     required
+                    disabled={Boolean(editingTier)}
                     className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-slate-900 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
                   />
                 </div>
@@ -313,20 +313,24 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">Giá Theo Tháng (VNĐ)</label>
+                  <label className="mb-1 block font-medium text-slate-700">Giá Gói (VNĐ)</label>
                   <input
                     type="number"
-                    value={priceMonthly}
-                    onChange={(e) => setPriceMonthly(Number(e.target.value))}
+                    min={0}
+                    step={1}
+                    value={price}
+                    onChange={(e) => setPrice(Number(e.target.value))}
                     className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-slate-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">Giá Theo Năm (VNĐ)</label>
+                  <label className="mb-1 block font-medium text-slate-700">Thời hạn gói (ngày)</label>
                   <input
                     type="number"
-                    value={priceYearly}
-                    onChange={(e) => setPriceYearly(Number(e.target.value))}
+                    min={1}
+                    step={1}
+                    value={durationDays}
+                    onChange={(e) => setDurationDays(Number(e.target.value))}
                     className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-slate-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
                   />
                 </div>

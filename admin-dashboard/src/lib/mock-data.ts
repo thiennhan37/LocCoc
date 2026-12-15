@@ -30,8 +30,7 @@ export const MOCK_TIERS: SubscriptionTier[] = [
     name: "LocCoc Cơ Bản (Starter)",
     code: "FREE",
     description: "Dành cho người dùng mới bắt đầu kết nối bạn thân và ghim widget",
-    priceMonthly: 0,
-    priceYearly: 0,
+    price: 0,
     durationDays: 30,
     limits: {
       maxFriends: 10,
@@ -57,8 +56,7 @@ export const MOCK_TIERS: SubscriptionTier[] = [
     name: "LocCoc Gold (Bạn Thân VIP)",
     code: "GOLD",
     description: "Mở rộng vòng bạn bè không giới hạn, gửi video dài và lưu trữ vĩnh viễn",
-    priceMonthly: 49000,
-    priceYearly: 490000,
+    price: 49000,
     durationDays: 30,
     limits: {
       maxFriends: 100,
@@ -87,8 +85,7 @@ export const MOCK_TIERS: SubscriptionTier[] = [
     name: "LocCoc Plus / VIP Creator",
     code: "PLUS",
     description: "Đặc quyền tối thượng cho nhà sáng tạo nội dung và nhóm bạn lớn",
-    priceMonthly: 89000,
-    priceYearly: 890000,
+    price: 89000,
     durationDays: 30,
     limits: {
       maxFriends: -1, // Không giới hạn

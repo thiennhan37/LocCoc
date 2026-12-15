@@ -87,8 +87,8 @@ export default function AdminDashboardPage() {
   });
 
   const { data: revenueChart } = useQuery({
-    queryKey: ["revenueChart"],
-    queryFn: () => AdminApi.getRevenueChart(),
+    queryKey: ["revenueChart", useLiveApi],
+    queryFn: () => AdminApi.getRevenueChart(useLiveApi),
     enabled: status === "authenticated",
   });
 
@@ -134,7 +134,7 @@ export default function AdminDashboardPage() {
 
   const saveTierMutation = useMutation({
     mutationFn: (tier: Partial<SubscriptionTier> & { name: string; code: string }) =>
-      AdminApi.saveTier(tier),
+      AdminApi.saveTier(tier, useLiveApi),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tiers"] });
       queryClient.invalidateQueries({ queryKey: ["kpis"] });
@@ -232,8 +232,8 @@ export default function AdminDashboardPage() {
 
           {useLiveApi && (
             <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
-              Live Gateway đang được chọn. Biểu đồ doanh thu, trạng thái dịch vụ và thao tác chỉnh sửa người dùng/gói
-              chưa nối API thật sẽ được ghi rõ <span className="font-semibold">Dữ liệu demo</span>.
+              Live Gateway đang được chọn. Biểu đồ doanh thu, trạng thái dịch vụ và cập nhật trạng thái người dùng
+              chưa có API; cấu hình gói cước được lưu qua API thật. Dữ liệu mẫu sẽ được ghi rõ <span className="font-semibold">Dữ liệu demo</span>.
             </div>
           )}
 
@@ -261,7 +261,7 @@ export default function AdminDashboardPage() {
               users={users}
               onUpdateStatus={async (userId, status) => {
                 if (useLiveApi) {
-                  throw new Error("Cập nhật trạng thái chưa nối API thật. Hãy chuyển sang Dữ liệu demo để thử.");
+                  throw new Error("User status changes are not available in the live API.");
                 }
                 await updateUserMutation.mutateAsync({ userId, status });
               }}
@@ -272,9 +272,6 @@ export default function AdminDashboardPage() {
             <TiersTab
               tiers={tiers}
               onSaveTier={async (tier) => {
-                if (useLiveApi) {
-                  throw new Error("Lưu gói chưa nối API thật. Hãy chuyển sang Dữ liệu demo để thử.");
-                }
                 await saveTierMutation.mutateAsync(tier);
               }}
             />

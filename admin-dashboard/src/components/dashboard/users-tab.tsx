@@ -190,7 +190,7 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                             : "bg-slate-100 text-slate-600 border border-slate-200"
                         )}
                       >
-                        {user.currentTierName}
+                        {user.currentTierName || user.currentTierCode || "Chưa đăng ký"}
                       </span>
                     </td>
 
@@ -198,7 +198,7 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-1.5 font-medium text-slate-800">
                         <Users className="h-3.5 w-3.5 text-slate-600" />
-                        <span>{user.friendsCount} bạn thân</span>
+                        <span>{user.friendsCount == null ? "—" : user.friendsCount} bạn thân</span>
                       </div>
                     </td>
 
@@ -206,7 +206,7 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-1.5 font-medium text-slate-800">
                         <Camera className="h-3.5 w-3.5 text-rose-700" />
-                        <span>{formatNumber(user.momentsCount)} khoảnh khắc</span>
+                        <span>{user.momentsCount == null ? "—" : formatNumber(user.momentsCount)} khoảnh khắc</span>
                       </div>
                     </td>
 
@@ -214,7 +214,7 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-1.5 text-slate-700">
                         <Smartphone className="h-3.5 w-3.5 text-teal-700" />
-                        <span>{user.widgetsCount} widget active</span>
+                        <span>{user.widgetsCount == null ? "—" : user.widgetsCount} widget active</span>
                       </div>
                     </td>
 

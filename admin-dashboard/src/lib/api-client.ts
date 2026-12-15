@@ -24,17 +24,27 @@ class AdminApiError extends Error {
   constructor(
     path: string,
     status: number,
+    message?: string,
   ) {
-    super(`Gateway không tải được ${path} (HTTP ${status}).`);
+    super(message || `Gateway không tải được ${path} (HTTP ${status}).`);
     this.name = "AdminApiError";
   }
 }
 
-async function getLiveJson<T>(path: string): Promise<T> {
+async function getLiveJson(path: string): Promise<unknown> {
   const response = await authenticatedFetch(`${API_BASE_URL}${path}`, {
     headers: { "Content-Type": "application/json" },
   });
-  if (!response.ok) throw new AdminApiError(path, response.status);
+  if (!response.ok) {
+    let message: string | undefined;
+    try {
+      const body: unknown = await response.json();
+      if (isRecord(body) && typeof body.message === "string") message = body.message;
+    } catch {
+      // Keep the status-based message when the upstream body is not JSON.
+    }
+    throw new AdminApiError(path, response.status, message);
+  }
   return response.json();
 }
 
@@ -46,6 +56,148 @@ const localAuditLogs = [...MOCK_AUDIT_LOGS];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function sendLiveData(path: string, method: "POST" | "PUT", body: unknown): Promise<unknown> {
+  const response = await authenticatedFetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new AdminApiError(path, response.status);
+  const payload: unknown = await response.json();
+  if (!isRecord(payload) || payload.success !== true || !("data" in payload)) {
+    throw new Error(`API ${path} returned an invalid ApiResponse.`);
+  }
+  return payload.data;
+}
+
+async function getLiveData(path: string): Promise<unknown> {
+  const response = await getLiveJson(path);
+  if (!isRecord(response) || response.success !== true || !("data" in response)) {
+    throw new Error(`API ${path} returned an invalid ApiResponse.`);
+  }
+  return response.data;
+}
+
+function requireArray(value: unknown, path: string): unknown[] {
+  if (!Array.isArray(value)) throw new Error(`API ${path} did not return a valid list.`);
+  return value;
+}
+
+function requirePageContent(value: unknown, path: string): unknown[] {
+  if (!isRecord(value)) throw new Error(`API ${path} did not return a valid page.`);
+  return requireArray(value.content, path);
+}
+
+function numberOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function parseJson(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+function mapTier(value: unknown): SubscriptionTier {
+  if (!isRecord(value)) throw new Error("Tier API returned an invalid record.");
+  if ((typeof value.id !== "string" && typeof value.id !== "number")
+    || typeof value.code !== "string" || typeof value.name !== "string") {
+    throw new Error("Tier API is missing id, code or name.");
+  }
+  const rawLimits = parseJson(value.limitsJson);
+  const limits = isRecord(rawLimits) ? rawLimits : {};
+  const rawFeatures = parseJson(value.featuresJson);
+  const features = Array.isArray(rawFeatures)
+    ? rawFeatures.filter((feature): feature is string => typeof feature === "string")
+    : [];
+
+  return {
+    id: String(value.id),
+    code: value.code,
+    name: value.name,
+    description: typeof value.description === "string" ? value.description : "",
+    price: numberOrNull(value.price) ?? 0,
+    durationDays: numberOrNull(value.durationDays) ?? 30,
+    limits: {
+      maxFriends: numberOrNull(limits.maxFriends),
+      maxMomentsPerDay: numberOrNull(limits.maxMomentsPerDay),
+      maxVideoSeconds: numberOrNull(limits.maxVideoSeconds),
+      cloudStorageGb: numberOrNull(limits.cloudStorageGb),
+      historyDays: numberOrNull(limits.historyDays),
+    },
+    features,
+    isActive: value.isActive === true,
+    subscribersCount: numberOrNull(value.subscribersCount) ?? undefined,
+    monthlyRevenue: numberOrNull(value.monthlyRevenue) ?? undefined,
+    updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "",
+  };
+}
+
+function mapUser(value: unknown): UserAccount {
+  if (!isRecord(value) || typeof value.id !== "string") {
+    throw new Error("Users API returned an invalid record.");
+  }
+  const email = typeof value.email === "string" ? value.email : "";
+  const fullName = typeof value.fullName === "string" && value.fullName.trim()
+    ? value.fullName
+    : email || value.id;
+  const role = typeof value.role === "string" ? value.role.toUpperCase() : "USER";
+  const status = typeof value.status === "string" ? value.status.toUpperCase() : "INACTIVE";
+  const currentTierCode = typeof value.currentTierCode === "string" ? value.currentTierCode : null;
+
+  return {
+    id: value.id,
+    email,
+    fullName,
+    username: typeof value.username === "string" && value.username.trim() ? value.username : value.id,
+    phoneNumber: typeof value.phoneNumber === "string" ? value.phoneNumber : undefined,
+    role: role === "ADMIN" || role === "CREATOR" || role === "MODERATOR" ? role : "USER",
+    status: status === "ACTIVE" || status === "BANNED" || status === "PENDING_VERIFICATION"
+      ? status
+      : "INACTIVE",
+    currentTierCode,
+    currentTierName: typeof value.currentTierName === "string" ? value.currentTierName : currentTierCode,
+    friendsCount: numberOrNull(value.friendsCount),
+    momentsCount: numberOrNull(value.momentsCount),
+    widgetsCount: numberOrNull(value.widgetsCount),
+    totalSpent: numberOrNull(value.totalSpent),
+    createdAt: typeof value.createdAt === "string" ? value.createdAt : "",
+    lastActiveAt: typeof value.lastActiveAt === "string" ? value.lastActiveAt : undefined,
+    avatarUrl: typeof value.avatarUrl === "string" ? value.avatarUrl : undefined,
+  };
+}
+
+function mapPayment(value: unknown): PayOSTransaction {
+  if (!isRecord(value) || (typeof value.orderCode !== "number" && typeof value.orderCode !== "string")) {
+    throw new Error("Payment API returned an invalid transaction.");
+  }
+  const status = typeof value.status === "string" ? value.status.toUpperCase() : "PENDING";
+  const mappedStatus = status === "SUCCESS" ? "PAID"
+    : status === "FAILED" ? "FAILED"
+      : status === "CANCELLED" ? "CANCELLED" : "PENDING";
+  const userId = typeof value.userId === "string" ? value.userId : "";
+  const tierId = value.tierId === null || value.tierId === undefined ? "" : String(value.tierId);
+  const orderCode = Number(value.orderCode);
+
+  return {
+    id: String(value.orderCode),
+    orderCode,
+    userId,
+    userName: userId || "Unknown user",
+    userEmail: "",
+    tierId,
+    tierName: tierId ? `Tier #${tierId}` : "Unknown tier",
+    amount: numberOrNull(value.amount) ?? 0,
+    status: mappedStatus,
+    description: `PayOS order ${orderCode}`,
+    payOsTransactionId: typeof value.paymentReference === "string" ? value.paymentReference : undefined,
+    createdAt: typeof value.createdAt === "string" ? value.createdAt : "",
+  };
 }
 
 function mapAuditLog(value: unknown): AuditLogItem {
@@ -85,16 +237,35 @@ function mapAuditLog(value: unknown): AuditLogItem {
 export const AdminApi = {
   // KPIs & Overview
   async getKpis(useLive = false): Promise<KpiSummary> {
-    return useLive ? getLiveJson<KpiSummary>("/admin/reports/analytics") : MOCK_KPIS;
+    if (!useLive) return MOCK_KPIS;
+    const data = await getLiveData("/admin/reports/overview");
+    if (!isRecord(data)) throw new Error("Analytics API returned an invalid overview.");
+    return {
+      mrr: numberOrNull(data.estimatedMonthlyRevenue),
+      mrrGrowth: null,
+      totalUsers: null,
+      usersGrowth: null,
+      activeSubscriptions: numberOrNull(data.activeSubscriptions) ?? 0,
+      subGrowth: null,
+      todayMomentsShared: null,
+      todayActiveWidgets: null,
+      paymentSuccessRate: null,
+      todayTransactions: null,
+      todayRevenue: null,
+      servicesUpCount: null,
+      servicesTotal: null,
+    };
   },
 
-  async getRevenueChart(): Promise<RevenueMetric[]> {
-    return MOCK_REVENUE_CHART;
+  async getRevenueChart(useLive = false): Promise<RevenueMetric[]> {
+    return useLive ? [] : MOCK_REVENUE_CHART;
   },
 
   // Users Management
   async getUsers(useLive = false): Promise<UserAccount[]> {
-    return useLive ? getLiveJson<UserAccount[]>("/admin/users") : localUsers;
+    if (!useLive) return localUsers;
+    const data = await getLiveData("/admin/users?page=0&size=100");
+    return requirePageContent(data, "/admin/users").map(mapUser);
   },
 
   async updateUserStatus(userId: string, status: UserAccount["status"]): Promise<UserAccount> {
@@ -125,10 +296,43 @@ export const AdminApi = {
 
   // Subscription Tiers
   async getTiers(useLive = false): Promise<SubscriptionTier[]> {
-    return useLive ? getLiveJson<SubscriptionTier[]>("/admin/tiers") : localTiers;
+    if (!useLive) return localTiers;
+    const [tierData, distributionData] = await Promise.all([
+      getLiveData("/admin/tiers"),
+      getLiveData("/admin/reports/tiers-distribution"),
+    ]);
+    const distribution = new Map<string, number>();
+    for (const item of requireArray(distributionData, "/admin/reports/tiers-distribution")) {
+      if (isRecord(item) && typeof item.tierCode === "string") {
+        distribution.set(item.tierCode, numberOrNull(item.userCount) ?? 0);
+      }
+    }
+    return requireArray(tierData, "/admin/tiers").map((item) => {
+      const tier = mapTier(item);
+      const subscribersCount = distribution.get(tier.code);
+      return subscribersCount === undefined ? tier : { ...tier, subscribersCount };
+    });
   },
 
-  async saveTier(tier: Partial<SubscriptionTier> & { name: string; code: string }): Promise<SubscriptionTier> {
+  async saveTier(
+    tier: Partial<SubscriptionTier> & { name: string; code: string },
+    useLive = false,
+  ): Promise<SubscriptionTier> {
+    if (useLive) {
+      const path = tier.id ? `/admin/tiers/${encodeURIComponent(tier.id)}` : "/admin/tiers";
+      const body = {
+        ...(!tier.id ? { code: tier.code } : {}),
+        name: tier.name,
+        description: tier.description ?? "",
+        price: tier.price ?? 0,
+        durationDays: tier.durationDays ?? 30,
+        limitsJson: JSON.stringify(tier.limits ?? {}),
+        featuresJson: JSON.stringify(tier.features ?? []),
+        ...(tier.id ? { isActive: tier.isActive ?? true } : {}),
+      };
+      const data = await sendLiveData(path, tier.id ? "PUT" : "POST", body);
+      return mapTier(data);
+    }
     if (tier.id) {
       localTiers = localTiers.map((t) =>
         t.id === tier.id ? ({ ...t, ...tier, updatedAt: new Date().toISOString() } as SubscriptionTier) : t
@@ -141,8 +345,7 @@ export const AdminApi = {
         name: tier.name,
         code: tier.code.toUpperCase(),
         description: tier.description || "",
-        priceMonthly: tier.priceMonthly || 0,
-        priceYearly: tier.priceYearly || 0,
+        price: tier.price || 0,
         durationDays: tier.durationDays || 30,
         limits: tier.limits || {
           maxFriends: 50,
@@ -164,14 +367,16 @@ export const AdminApi = {
 
   // PayOS Transactions
   async getTransactions(useLive = false): Promise<PayOSTransaction[]> {
-    return useLive ? getLiveJson<PayOSTransaction[]>("/payments/history") : localTransactions;
+    if (!useLive) return localTransactions;
+    const data = await getLiveData("/payments/history?page=0&size=100");
+    return requirePageContent(data, "/payments/history").map(mapPayment);
   },
 
   // Audit Logs
   async getAuditLogs(useLive = false): Promise<AuditLogItem[]> {
     if (!useLive) return localAuditLogs;
 
-    const response = await getLiveJson<unknown>("/admin/audit-logs");
+    const response = await getLiveJson("/admin/audit-logs");
     if (!isRecord(response) || response.success !== true || !isRecord(response.data)) {
       const message = isRecord(response) && typeof response.message === "string"
         ? response.message

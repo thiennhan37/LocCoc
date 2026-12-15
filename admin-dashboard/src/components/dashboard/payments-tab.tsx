@@ -64,7 +64,7 @@ export function PaymentsTab({ transactions }: PaymentsTabProps) {
 
         <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1 text-xs">
           <span className="px-2 font-medium text-slate-600">Trạng thái:</span>
-          {["ALL", "PAID", "PENDING", "EXPIRED"].map((st) => (
+          {["ALL", "PAID", "PENDING", "FAILED", "CANCELLED", "EXPIRED"].map((st) => (
             <button
               key={st}
               onClick={() => setSelectedStatus(st)}
@@ -75,7 +75,7 @@ export function PaymentsTab({ transactions }: PaymentsTabProps) {
                   : "text-slate-600 hover:text-slate-900"
               )}
             >
-              {st === "ALL" ? "Tất cả" : st === "PAID" ? "Đã thanh toán" : st === "PENDING" ? "Chờ quét mã" : "Hết hạn"}
+              {st === "ALL" ? "Tất cả" : st === "PAID" ? "Đã thanh toán" : st === "PENDING" ? "Chờ quét mã" : st}
             </button>
           ))}
         </div>
@@ -172,7 +172,7 @@ export function PaymentsTab({ transactions }: PaymentsTabProps) {
                           </>
                         ) : (
                           <>
-                            <AlertCircle className="h-3 w-3" /> Hết hạn
+                            <AlertCircle className="h-3 w-3" /> {tx.status}
                           </>
                         )}
                       </span>
@@ -187,7 +187,7 @@ export function PaymentsTab({ transactions }: PaymentsTabProps) {
                         )}
                       >
                         <ShieldCheck className="h-3.5 w-3.5" />
-                        {tx.webhookVerified ? "Verified (SHA256)" : "Chưa nhận"}
+                        {tx.webhookVerified == null ? "Không có trong API" : tx.webhookVerified ? "Verified (SHA256)" : "Chưa nhận"}
                       </span>
                     </td>
 
