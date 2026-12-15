@@ -21,6 +21,7 @@ import vn.payos.PayOS;
 import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
 import vn.payos.model.v2.paymentRequests.CreatePaymentLinkResponse;
 import vn.payos.model.v2.paymentRequests.PaymentLinkItem;
+import vn.payos.model.v2.paymentRequests.PaymentLink;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -176,6 +177,28 @@ public class PayOSPaymentService {
             throw new ConflictException("Idempotency-Key was already used for a different tier");
         }
         if (transaction.getCheckoutUrl() == null) {
+            if ("PENDING".equalsIgnoreCase(transaction.getStatus())) {
+                try {
+                    PaymentLink providerLink = payOS.paymentRequests().get(String.valueOf(transaction.getOrderCode()));
+                    if (providerLink != null
+                            && (providerLink.getStatus() == vn.payos.model.v2.paymentRequests.PaymentLinkStatus.PENDING
+                                || providerLink.getStatus() == vn.payos.model.v2.paymentRequests.PaymentLinkStatus.PROCESSING)
+                            && providerLink.getId() != null
+                            && providerLink.getId().matches("[A-Za-z0-9-]{16,80}")) {
+                        String checkoutUrl = "https://pay.payos.vn/web/" + providerLink.getId();
+                        transactionWriter.markCheckoutCreated(transaction.getId(), checkoutUrl, null);
+                        return CheckoutResponse.builder()
+                                .orderCode(transaction.getOrderCode())
+                                .checkoutUrl(checkoutUrl)
+                                .amount(transaction.getAmount().longValueExact())
+                                .description(description)
+                                .build();
+                    }
+                } catch (Exception e) {
+                    log.warn("Unable to recover PayOS checkout link for orderCode {}", transaction.getOrderCode());
+                    throw new PaymentProviderException("Unable to recover existing checkout with PayOS", e);
+                }
+            }
             throw new ConflictException("Checkout request with this Idempotency-Key is already being processed or failed");
         }
         return CheckoutResponse.fromTransaction(transaction, description);

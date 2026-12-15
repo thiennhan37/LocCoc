@@ -22,6 +22,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -177,7 +179,7 @@ public class UserAdminService {
 
         UserSubscription saved = subscriptionRepository.save(targetSub);
 
-        updateRedisTierCache(normalizedUserId, tier.getCode(), saved.getEndDate());
+        afterCommit(() -> updateRedisTierCache(normalizedUserId, tier.getCode(), saved.getEndDate()));
 
         Map<String, Object> auditDetails = new LinkedHashMap<>();
         auditDetails.put("tierId", tier.getId());
@@ -220,7 +222,18 @@ public class UserAdminService {
                     Duration.ofSeconds(TIER_CACHE_TTL_SECONDS)
             );
         } catch (Exception ex) {
-            log.warn("Failed to update Redis cache for user {}: {}", userId, ex.getMessage());
+            log.warn("Failed to update Redis tier cache for user {}", userId);
         }
+    }
+
+    private void afterCommit(Runnable action) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            action.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() { action.run(); }
+        });
     }
 }

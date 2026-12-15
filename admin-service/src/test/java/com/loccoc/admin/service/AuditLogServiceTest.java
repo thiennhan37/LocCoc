@@ -8,7 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.kafka.core.KafkaTemplate;
+import com.loccoc.admin.repository.AdminOutboxEventRepository;
 
 import java.util.Map;
 
@@ -21,14 +21,14 @@ class AuditLogServiceTest {
     @Mock
     private AuditLogRepository auditLogRepository;
     @Mock
-    private KafkaTemplate<String, String> kafkaTemplate;
+    private AdminOutboxEventRepository outboxRepository;
 
     @Test
     void serializesDetailsAsValidJsonIncludingSpecialCharacters() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         AuditLogService service = new AuditLogService(
                 auditLogRepository,
-                new AdminEventPublisher(kafkaTemplate, mapper)
+                new AdminEventPublisher(outboxRepository, mapper)
         );
 
         service.logAction(

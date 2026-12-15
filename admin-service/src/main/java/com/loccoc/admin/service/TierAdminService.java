@@ -13,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -178,10 +180,22 @@ public class TierAdminService {
     }
 
     private void evictTierCatalogCache() {
+        Runnable eviction = this::evictTierCatalogCacheNow;
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() { eviction.run(); }
+            });
+            return;
+        }
+        eviction.run();
+    }
+
+    private void evictTierCatalogCacheNow() {
         try {
             redisTemplate.delete(TIER_CATALOG_CACHE_KEY);
         } catch (Exception ex) {
-            log.warn("Failed to evict Redis tier catalog cache: {}", ex.getMessage());
+            log.warn("Failed to evict Redis tier catalog cache");
         }
     }
 

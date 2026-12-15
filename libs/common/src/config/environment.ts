@@ -79,9 +79,11 @@ const fields = {
   ADMIN_SERVICE_URL: Joi.string()
     .uri({ scheme: ["http", "https"] })
     .default("http://127.0.0.1:8086"),
+  ADMIN_INTERNAL_GATEWAY_SECRET: Joi.string().min(32).allow(""),
   PAYMENT_SERVICE_URL: Joi.string()
     .uri({ scheme: ["http", "https"] })
     .default("http://127.0.0.1:8085"),
+  PAYMENT_INTERNAL_GATEWAY_SECRET: Joi.string().min(32).allow(""),
   DB_HOST: Joi.string().hostname().required(),
   DB_PORT: Joi.number().port().default(5433),
   AUTH_DB_NAME: Joi.string().default("accounts"),
@@ -151,7 +153,9 @@ const gatewayKeys = [
   "USER_SERVICE_URL",
   "NOTIFICATION_SERVICE_URL",
   "ADMIN_SERVICE_URL",
+  "ADMIN_INTERNAL_GATEWAY_SECRET",
   "PAYMENT_SERVICE_URL",
+  "PAYMENT_INTERNAL_GATEWAY_SECRET",
   "REDIS_URL",
   "CORS_ORIGINS",
   "RATE_LIMIT_TTL_MS",
@@ -301,6 +305,11 @@ function validateFor(
     );
 
   const env = value as Record<string, string | number>;
+  if (keys === gatewayKeys && env.NODE_ENV === "production") {
+    const missing = ["ADMIN_INTERNAL_GATEWAY_SECRET", "PAYMENT_INTERNAL_GATEWAY_SECRET"]
+      .filter((key) => typeof env[key] !== "string" || String(env[key]).length < 32);
+    if (missing.length) throw new Error(`Invalid environment: ${missing.join(", ")} required in production`);
+  }
   if (keys === userKeys && env.MEDIA_ENABLED === "true") {
     const missing = ["MEDIA_S3_ENDPOINT", "MEDIA_S3_BUCKET", "MEDIA_S3_ACCESS_KEY", "MEDIA_S3_SECRET_KEY", "MEDIA_PUBLIC_BASE_URL"].filter(key => !env[key]);
     if (missing.length) throw new Error(`Invalid environment: ${missing.join(", ")} required for media uploads`);

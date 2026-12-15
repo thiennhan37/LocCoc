@@ -2,6 +2,7 @@ package com.loccoc.admin;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 import java.io.File;
@@ -9,6 +10,7 @@ import java.nio.file.Files;
 import java.util.List;
 
 @SpringBootApplication
+@EnableScheduling
 @ConfigurationPropertiesScan
 public class AdminServiceApplication {
     public static void main(String[] args) {

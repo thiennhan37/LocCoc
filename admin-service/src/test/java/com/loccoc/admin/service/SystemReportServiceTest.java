@@ -17,7 +17,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.kafka.core.KafkaTemplate;
+import com.loccoc.admin.model.entity.AdminOutboxEvent;
+import com.loccoc.admin.repository.AdminOutboxEventRepository;
 
 import java.util.Map;
 import java.util.Optional;
@@ -41,7 +42,7 @@ class SystemReportServiceTest {
     @Mock
     private AuditLogRepository auditLogRepository;
     @Mock
-    private KafkaTemplate<String, String> kafkaTemplate;
+    private AdminOutboxEventRepository outboxRepository;
 
     private ObjectMapper objectMapper;
     private SystemReportService service;
@@ -49,7 +50,7 @@ class SystemReportServiceTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        AdminEventPublisher eventPublisher = new AdminEventPublisher(kafkaTemplate, objectMapper);
+        AdminEventPublisher eventPublisher = new AdminEventPublisher(outboxRepository, objectMapper);
         AuditLogService auditLogService = new AuditLogService(auditLogRepository, eventPublisher);
         service = new SystemReportService(reportRepository, auditLogService, eventPublisher);
     }
@@ -105,11 +106,12 @@ class SystemReportServiceTest {
         assertThat(details.get("targetId")).isEqualTo(USER_ID);
         assertThat(details.get("adminNote")).isEqualTo("Quote: \"reviewed\"; path C:\\temp\\file\nApproved");
         assertThat(audit.getIpAddress()).isEqualTo("203.0.113.9");
-        verify(kafkaTemplate).send(
-                org.mockito.ArgumentMatchers.eq("admin.moderation.events"),
-                org.mockito.ArgumentMatchers.eq("USER-" + USER_ID),
-                any(String.class)
-        );
+        ArgumentCaptor<AdminOutboxEvent> eventCaptor = ArgumentCaptor.forClass(AdminOutboxEvent.class);
+        verify(outboxRepository, org.mockito.Mockito.atLeastOnce()).save(eventCaptor.capture());
+        assertThat(eventCaptor.getAllValues()).anySatisfy(event -> {
+            assertThat(event.getTopic()).isEqualTo("admin.moderation.events");
+            assertThat(event.getEventKey()).isEqualTo("USER-" + USER_ID);
+        });
     }
 
     @Test
@@ -149,7 +151,7 @@ class SystemReportServiceTest {
 
         verify(reportRepository, never()).save(any(SystemReport.class));
         verify(auditLogRepository, never()).save(any(AuditLog.class));
-        verifyNoInteractions(kafkaTemplate);
+        verifyNoInteractions(outboxRepository);
     }
 
     private SystemReport pendingReport(String targetType, String targetId) {

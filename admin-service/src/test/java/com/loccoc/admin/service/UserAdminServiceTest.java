@@ -6,6 +6,8 @@ import com.loccoc.admin.model.dto.OverrideTierRequest;
 import com.loccoc.admin.model.dto.UserAdminQuery;
 import com.loccoc.admin.model.entity.AuditLog;
 import com.loccoc.admin.model.entity.Tier;
+import com.loccoc.admin.model.entity.AdminOutboxEvent;
+import com.loccoc.admin.repository.AdminOutboxEventRepository;
 import com.loccoc.admin.model.entity.UserSubscription;
 import com.loccoc.admin.repository.AuditLogRepository;
 import com.loccoc.admin.repository.TierRepository;
@@ -17,7 +19,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.data.domain.Page;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -60,7 +61,7 @@ class UserAdminServiceTest {
     @Mock
     private UserDirectoryClient userDirectoryClient;
     @Mock
-    private KafkaTemplate<String, String> kafkaTemplate;
+    private AdminOutboxEventRepository outboxRepository;
 
     private UserAdminService service;
 
@@ -155,7 +156,7 @@ class UserAdminServiceTest {
     @Test
     void serializesOverrideAuditDetailsSafelyAndWritesJsonCacheWithOneHourTtl() throws Exception {
         ObjectMapper objectMapper = new ObjectMapper();
-        AdminEventPublisher realEventPublisher = new AdminEventPublisher(kafkaTemplate, objectMapper);
+        AdminEventPublisher realEventPublisher = new AdminEventPublisher(outboxRepository, objectMapper);
         AuditLogService realAuditLogService = new AuditLogService(auditLogRepository, realEventPublisher);
         UserAdminService isolatedService = new UserAdminService(
                 subscriptionRepository,
@@ -204,6 +205,6 @@ class UserAdminServiceTest {
         );
         assertThat(objectMapper.readTree(cacheValue.getValue()).path("tierCode").asText()).isEqualTo("PRO");
         assertThat(objectMapper.readTree(cacheValue.getValue()).path("expiresAt").isNumber()).isTrue();
-        verify(kafkaTemplate).send(eq("subscription.events"), eq("user-" + USER_ID), anyString());
+        verify(outboxRepository).save(any(AdminOutboxEvent.class));
     }
 }

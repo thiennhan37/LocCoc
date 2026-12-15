@@ -3,10 +3,12 @@ package com.loccoc.payment.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loccoc.payment.model.entity.PaymentTransaction;
+import com.loccoc.payment.model.entity.PaymentOutboxEvent;
 import com.loccoc.payment.model.entity.SubscriptionCycle;
 import com.loccoc.payment.model.entity.Tier;
 import com.loccoc.payment.model.entity.UserSubscription;
 import com.loccoc.payment.repository.PaymentTransactionRepository;
+import com.loccoc.payment.repository.PaymentOutboxEventRepository;
 import com.loccoc.payment.repository.SubscriptionCycleRepository;
 import com.loccoc.payment.repository.SubscriptionUserLockRepository;
 import com.loccoc.payment.repository.TierRepository;
@@ -16,7 +18,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -47,8 +48,8 @@ public class SubscriptionService {
     private final PaymentTransactionRepository paymentRepo;
     private final SubscriptionCycleRepository cycleRepository;
     private final SubscriptionUserLockRepository userLockRepository;
+    private final PaymentOutboxEventRepository outboxRepository;
     private final StringRedisTemplate redisTemplate;
-    private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
 
     public List<UserSubscription> getUserSubscriptions(String userId) {
@@ -171,10 +172,8 @@ public class SubscriptionService {
         eventData.put("endDate", saved.getEndDate().toString());
         eventData.put("expiresAt", saved.getEndDate().toInstant(ZoneOffset.UTC).toString());
         eventData.put("orderCode", orderCode);
-        afterCommit(() -> {
-            refreshUserTierCache(tx.getUserId());
-            publishSubscriptionEvent("TIER_UPGRADED", tx.getUserId(), eventData);
-        });
+        queueSubscriptionEvent("TIER_UPGRADED", tx.getUserId(), eventData);
+        afterCommit(() -> refreshUserTierCache(tx.getUserId()));
     }
 
     @Transactional
@@ -209,14 +208,9 @@ public class SubscriptionService {
             expirationEvents.add(eventData);
         }
 
-        afterCommit(() -> {
-            affectedUserIds.forEach(this::refreshUserTierCache);
-            expirationEvents.forEach(data -> publishSubscriptionEvent(
-                    "SUBSCRIPTION_EXPIRED",
-                    (String) data.get("userId"),
-                    data
-            ));
-        });
+        expirationEvents.forEach(data -> queueSubscriptionEvent(
+                "SUBSCRIPTION_EXPIRED", (String) data.get("userId"), data));
+        afterCommit(() -> affectedUserIds.forEach(this::refreshUserTierCache));
         return expirationEvents.size();
     }
 
@@ -273,21 +267,26 @@ public class SubscriptionService {
         }
     }
 
-    private void publishSubscriptionEvent(String eventType, String userId, Map<String, Object> data) {
+    private void queueSubscriptionEvent(String eventType, String userId, Map<String, Object> data) {
         try {
             Map<String, Object> envelope = new LinkedHashMap<>();
-            envelope.put("eventId", UUID.randomUUID().toString());
+            String eventId = UUID.randomUUID().toString();
+            envelope.put("eventId", eventId);
             envelope.put("eventType", eventType);
             envelope.put("timestamp", Instant.now().toString());
             envelope.put("version", "1.0");
             envelope.put("data", data);
             String eventPayload = objectMapper.writeValueAsString(envelope);
-            kafkaTemplate.send("subscription.events", "user-" + userId, eventPayload);
-            log.info("Published {} for user {}", eventType, userId);
+            PaymentOutboxEvent outboxEvent = new PaymentOutboxEvent();
+            outboxEvent.setEventId(eventId);
+            outboxEvent.setTopic("subscription.events");
+            outboxEvent.setEventKey("user-" + userId);
+            outboxEvent.setPayload(eventPayload);
+            outboxEvent.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
+            outboxEvent.setAttempts(0);
+            outboxRepository.save(outboxEvent);
         } catch (JsonProcessingException e) {
-            log.error("Failed to serialize {} event for user {}", eventType, userId, e);
-        } catch (RuntimeException e) {
-            log.warn("Failed to publish {} event for user {}: {}", eventType, userId, e.getMessage());
+            throw new IllegalStateException("Failed to serialize subscription event", e);
         }
     }
 

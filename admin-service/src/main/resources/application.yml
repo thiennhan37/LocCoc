@@ -12,7 +12,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
@@ -32,3 +32,5 @@ spring:
 admin:
   security:
     internal-gateway-secret: ${ADMIN_INTERNAL_GATEWAY_SECRET:}
+  outbox:
+    poll-interval-ms: ${ADMIN_OUTBOX_POLL_INTERVAL_MS:5000}

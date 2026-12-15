@@ -3,11 +3,13 @@ package com.loccoc.admin.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.loccoc.admin.model.entity.AdminOutboxEvent;
+import com.loccoc.admin.repository.AdminOutboxEventRepository;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -17,10 +19,9 @@ import java.util.UUID;
  */
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class AdminEventPublisher {
 
-    private final KafkaTemplate<String, String> kafkaTemplate;
+    private final AdminOutboxEventRepository outboxRepository;
     private final ObjectMapper objectMapper;
 
     public String toJson(Object value) {
@@ -42,20 +43,23 @@ public class AdminEventPublisher {
         }
     }
 
+    @Transactional
     public void publish(String topic, String key, String eventType, Map<String, Object> data) {
+        String eventId = UUID.randomUUID().toString();
         Map<String, Object> envelope = new LinkedHashMap<>();
-        envelope.put("eventId", UUID.randomUUID().toString());
+        envelope.put("eventId", eventId);
         envelope.put("eventType", eventType);
         envelope.put("timestamp", Instant.now().toString());
         envelope.put("version", "1.0");
         envelope.put("data", data);
 
-        try {
-            String payload = objectMapper.writeValueAsString(envelope);
-            kafkaTemplate.send(topic, key, payload);
-            log.info("Published Kafka event {} to topic {} with key {}", eventType, topic, key);
-        } catch (Exception ex) {
-            log.warn("Failed to publish Kafka event {} to topic {}: {}", eventType, topic, ex.getMessage());
-        }
+        AdminOutboxEvent event = new AdminOutboxEvent();
+        event.setEventId(eventId);
+        event.setTopic(topic);
+        event.setEventKey(key);
+        event.setPayload(toJson(envelope));
+        event.setCreatedAt(LocalDateTime.now());
+        event.setAttempts(0);
+        outboxRepository.save(event);
     }
 }

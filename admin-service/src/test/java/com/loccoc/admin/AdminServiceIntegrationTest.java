@@ -8,6 +8,7 @@ import com.loccoc.admin.model.entity.UserSubscription;
 import com.loccoc.admin.repository.AuditLogRepository;
 import com.loccoc.admin.repository.SystemReportRepository;
 import com.loccoc.admin.repository.TierRepository;
+import com.loccoc.admin.repository.AdminOutboxEventRepository;
 import com.loccoc.admin.repository.UserSubscriptionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,6 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
@@ -74,6 +74,9 @@ class AdminServiceIntegrationTest {
     @MockitoBean
     private StringRedisTemplate redisTemplate;
 
+    @Autowired
+    private AdminOutboxEventRepository outboxRepository;
+
     @MockitoBean
     private KafkaTemplate<String, String> kafkaTemplate;
 
@@ -84,6 +87,7 @@ class AdminServiceIntegrationTest {
     void setUp() {
         reportRepository.deleteAll();
         auditLogRepository.deleteAll();
+        outboxRepository.deleteAll();
         subscriptionRepository.deleteAll();
         tierRepository.deleteAll();
 
@@ -169,7 +173,10 @@ class AdminServiceIntegrationTest {
         assertThat(logs).hasSize(2);
         assertThat(logs.get(0).getIpAddress()).isEqualTo("203.0.113.10");
 
-        verify(kafkaTemplate, atLeastOnce()).send(eq("tier.events"), eq("tier-PRO"), anyString());
+        assertThat(outboxRepository.findAll()).anySatisfy(event -> {
+            assertThat(event.getTopic()).isEqualTo("tier.events");
+            assertThat(event.getEventKey()).isEqualTo("tier-PRO");
+        });
     }
 
     @Test

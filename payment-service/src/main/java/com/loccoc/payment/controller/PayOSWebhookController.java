@@ -106,12 +106,12 @@ public class PayOSWebhookController {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", "webhookUrl is required"));
         }
         try {
-            log.info("Sending Webhook confirmation to PayOS for URL: {}", webhookUrl);
+            log.info("Sending PayOS webhook configuration confirmation");
             var response = payOS.webhooks().confirm(webhookUrl);
             return ResponseEntity.ok(Map.of("success", true, "message", "Webhook confirmed successfully", "data", response));
         } catch (Exception e) {
-            log.error("Failed to confirm webhook with PayOS: {}", e.getMessage(), e);
-            return ResponseEntity.badRequest().body(Map.of("success", false, "error", e.getMessage()));
+            log.error("Failed to confirm PayOS webhook configuration");
+            return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Unable to confirm webhook URL"));
         }
     }
 }

@@ -6,11 +6,13 @@ import com.loccoc.payment.model.entity.PaymentTransaction;
 import com.loccoc.payment.model.entity.SubscriptionCycle;
 import com.loccoc.payment.model.entity.Tier;
 import com.loccoc.payment.model.entity.UserSubscription;
+import com.loccoc.payment.model.entity.PaymentOutboxEvent;
 import com.loccoc.payment.repository.PaymentTransactionRepository;
 import com.loccoc.payment.repository.SubscriptionCycleRepository;
 import com.loccoc.payment.repository.SubscriptionUserLockRepository;
 import com.loccoc.payment.repository.TierRepository;
 import com.loccoc.payment.repository.UserSubscriptionRepository;
+import com.loccoc.payment.repository.PaymentOutboxEventRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -18,7 +20,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
-import org.springframework.kafka.core.KafkaTemplate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -30,7 +31,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -59,7 +59,7 @@ class SubscriptionServiceTest {
     @Mock
     private ValueOperations<String, String> valueOperations;
     @Mock
-    private KafkaTemplate<String, String> kafkaTemplate;
+    private PaymentOutboxEventRepository outboxRepository;
 
     @Test
     void publishesObjectMapperEnvelopeAndCachesTierAsJsonWithTtl() throws Exception {
@@ -97,15 +97,15 @@ class SubscriptionServiceTest {
                 paymentRepository,
                 cycleRepository,
                 userLockRepository,
+                outboxRepository,
                 redisTemplate,
-                kafkaTemplate,
                 new ObjectMapper()
         );
         service.processPaymentWebhook(123L, 1999L, "bank-ref", "SUCCESS");
 
-        ArgumentCaptor<String> eventPayload = ArgumentCaptor.forClass(String.class);
-        verify(kafkaTemplate).send(eq("subscription.events"), eq("user-" + USER_ID), eventPayload.capture());
-        JsonNode event = new ObjectMapper().readTree(eventPayload.getValue());
+        ArgumentCaptor<PaymentOutboxEvent> outboxCaptor = ArgumentCaptor.forClass(PaymentOutboxEvent.class);
+        verify(outboxRepository).save(outboxCaptor.capture());
+        JsonNode event = new ObjectMapper().readTree(outboxCaptor.getValue().getPayload());
         assertThat(event.path("eventType").asText()).isEqualTo("TIER_UPGRADED");
         assertThat(event.path("data").path("userId").asText()).isEqualTo(USER_ID);
         assertThat(event.path("data").path("tierCode").asText()).isEqualTo("PRO");
@@ -146,13 +146,13 @@ class SubscriptionServiceTest {
 
         SubscriptionService service = new SubscriptionService(
                 subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
-                redisTemplate, kafkaTemplate, new ObjectMapper()
+                outboxRepository, redisTemplate, new ObjectMapper()
         );
         service.processPaymentWebhook(123L, 1999L, "bank-ref", "SUCCESS");
         service.processPaymentWebhook(123L, 1999L, "bank-ref", "SUCCESS");
 
         verify(subscriptionRepository, times(1)).save(any(UserSubscription.class));
-        verify(kafkaTemplate, times(1)).send(eq("subscription.events"), eq("user-" + USER_ID), anyString());
+        verify(outboxRepository, times(1)).save(any(PaymentOutboxEvent.class));
     }
 
     @Test
@@ -167,7 +167,7 @@ class SubscriptionServiceTest {
         when(paymentRepository.findByOrderCodeForUpdate(123L)).thenReturn(Optional.of(transaction));
         SubscriptionService service = new SubscriptionService(
                 subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
-                redisTemplate, kafkaTemplate, new ObjectMapper()
+                outboxRepository, redisTemplate, new ObjectMapper()
         );
 
         assertThatThrownBy(() -> service.processPaymentWebhook(123L, 1998L, "bank-ref", "SUCCESS"))
@@ -177,7 +177,7 @@ class SubscriptionServiceTest {
         assertThat(transaction.getStatus()).isEqualTo("PENDING");
         verify(paymentRepository, never()).save(any(PaymentTransaction.class));
         verifyNoInteractions(
-                subscriptionRepository, tierRepository, cycleRepository, userLockRepository, redisTemplate, kafkaTemplate
+                subscriptionRepository, tierRepository, cycleRepository, userLockRepository, outboxRepository, redisTemplate
         );
     }
 
@@ -191,7 +191,7 @@ class SubscriptionServiceTest {
         when(paymentRepository.findByOrderCodeForUpdate(124L)).thenReturn(Optional.of(cancelled));
         SubscriptionService service = new SubscriptionService(
                 subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
-                redisTemplate, kafkaTemplate, new ObjectMapper()
+                outboxRepository, redisTemplate, new ObjectMapper()
         );
 
         service.processPaymentWebhook(123L, 1999L, "failed-ref", "FAILED");
@@ -201,7 +201,7 @@ class SubscriptionServiceTest {
         assertThat(cancelled.getStatus()).isEqualTo("CANCELLED");
         verify(paymentRepository, times(2)).save(any(PaymentTransaction.class));
         verifyNoInteractions(
-                subscriptionRepository, tierRepository, cycleRepository, userLockRepository, redisTemplate, kafkaTemplate
+                subscriptionRepository, tierRepository, cycleRepository, userLockRepository, outboxRepository, redisTemplate
         );
     }
 
@@ -238,7 +238,7 @@ class SubscriptionServiceTest {
 
         SubscriptionService service = new SubscriptionService(
                 subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
-                redisTemplate, kafkaTemplate, new ObjectMapper()
+                outboxRepository, redisTemplate, new ObjectMapper()
         );
         service.processPaymentWebhook(456L, 4999L, "vip-ref", "SUCCESS");
 
@@ -279,7 +279,7 @@ class SubscriptionServiceTest {
 
         SubscriptionService service = new SubscriptionService(
                 subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
-                redisTemplate, kafkaTemplate, new ObjectMapper()
+                outboxRepository, redisTemplate, new ObjectMapper()
         );
         service.processPaymentWebhook(457L, 1999L, "renewal-ref", "SUCCESS");
 
@@ -310,15 +310,15 @@ class SubscriptionServiceTest {
 
         SubscriptionService service = new SubscriptionService(
                 subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
-                redisTemplate, kafkaTemplate, new ObjectMapper()
+                outboxRepository, redisTemplate, new ObjectMapper()
         );
         assertThat(service.expireDueSubscriptions()).isEqualTo(1);
 
         assertThat(expired.getStatus()).isEqualTo("EXPIRED");
         verify(redisTemplate).delete("user:" + USER_ID + ":tier");
-        ArgumentCaptor<String> eventPayload = ArgumentCaptor.forClass(String.class);
-        verify(kafkaTemplate).send(eq("subscription.events"), eq("user-" + USER_ID), eventPayload.capture());
-        JsonNode event = new ObjectMapper().readTree(eventPayload.getValue());
+        ArgumentCaptor<PaymentOutboxEvent> outboxCaptor = ArgumentCaptor.forClass(PaymentOutboxEvent.class);
+        verify(outboxRepository).save(outboxCaptor.capture());
+        JsonNode event = new ObjectMapper().readTree(outboxCaptor.getValue().getPayload());
         assertThat(event.path("eventType").asText()).isEqualTo("SUBSCRIPTION_EXPIRED");
         assertThat(event.path("data").path("subscriptionId").asLong()).isEqualTo(10L);
     }
