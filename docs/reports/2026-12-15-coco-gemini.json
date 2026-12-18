@@ -1,0 +1,4211 @@
+{
+  "sha256": "61e5e3028863d8ffc3b81d6a514603954889f0edd5e4b44c4ce60b2da99aeb8e",
+  "ids": [
+    9,
+    25,
+    30,
+    34,
+    36,
+    42,
+    49,
+    61,
+    64,
+    71,
+    72,
+    73,
+    74,
+    77,
+    78,
+    81,
+    86,
+    89,
+    92,
+    94
+  ],
+  "predictions": {
+    "9": [
+      "almond",
+      "bread",
+      "broccoli",
+      "container",
+      "cookie",
+      "food",
+      "fruit",
+      "meatball"
+    ],
+    "25": [
+      "animal",
+      "foliage",
+      "giraffe",
+      "grass",
+      "log",
+      "tree"
+    ],
+    "30": [
+      "flower",
+      "garden",
+      "plant",
+      "railing",
+      "vase"
+    ],
+    "34": [
+      "animal",
+      "field",
+      "grass",
+      "landscape",
+      "zebra"
+    ],
+    "36": [
+      "bracelet",
+      "headband",
+      "necklace",
+      "other",
+      "person",
+      "sign",
+      "sky",
+      "swimsuit",
+      "tree",
+      "umbrella",
+      "water",
+      "woman"
+    ],
+    "42": [
+      "animal",
+      "dog",
+      "floor",
+      "rack",
+      "sandal",
+      "shoe"
+    ],
+    "49": [
+      "animal",
+      "fence",
+      "flowerpot",
+      "grass",
+      "horse",
+      "landscape",
+      "person",
+      "plant",
+      "rider",
+      "tree"
+    ],
+    "61": [
+      "animal",
+      "forest",
+      "landscape",
+      "leaf",
+      "person",
+      "plant",
+      "saddle",
+      "tree"
+    ],
+    "64": [
+      "building",
+      "car",
+      "clock",
+      "flag",
+      "other",
+      "plant",
+      "pole",
+      "sign",
+      "street",
+      "tree"
+    ],
+    "71": [
+      "building",
+      "car",
+      "crane",
+      "railway",
+      "sky",
+      "train",
+      "tree",
+      "vehicle"
+    ],
+    "72": [
+      "animal",
+      "branch",
+      "giraffe",
+      "leaf",
+      "neck",
+      "plant",
+      "tree"
+    ],
+    "73": [
+      "asphalt",
+      "engine",
+      "headlight",
+      "motorcycle",
+      "plant",
+      "saddle",
+      "vehicle",
+      "wheel"
+    ],
+    "74": [
+      "animal",
+      "bicycle",
+      "building",
+      "dog",
+      "pavement",
+      "street",
+      "vehicle"
+    ],
+    "77": [
+      "building",
+      "graffiti",
+      "person",
+      "ramp",
+      "skateboard",
+      "skater",
+      "sky",
+      "tree"
+    ],
+    "78": [
+      "candle",
+      "candleholder",
+      "clock",
+      "other",
+      "table",
+      "wall"
+    ],
+    "81": [
+      "airplane",
+      "cloud",
+      "engine",
+      "fuselage",
+      "sky",
+      "vehicle",
+      "wing"
+    ],
+    "86": [
+      "bag",
+      "landscape",
+      "mail",
+      "mailbox",
+      "other",
+      "path",
+      "person",
+      "plant",
+      "tree",
+      "vehicle",
+      "wheel"
+    ],
+    "89": [
+      "box",
+      "cabinet",
+      "countertop",
+      "glove",
+      "knife",
+      "microwave",
+      "other",
+      "stove",
+      "tile"
+    ],
+    "92": [
+      "cake",
+      "food",
+      "fork",
+      "napkin",
+      "plate"
+    ],
+    "94": [
+      "building",
+      "car",
+      "landscape",
+      "mountain",
+      "other",
+      "road",
+      "sign",
+      "truck",
+      "utility pole",
+      "vehicle",
+      "wire"
+    ]
+  },
+  "queries": [
+    {
+      "query": "Tìm giúp mình mấy tấm có cún với",
+      "classes": [
+        16
+      ],
+      "truth": [
+        42,
+        74
+      ],
+      "concepts": [
+        "dog"
+      ],
+      "fallback": true,
+      "trace": {
+        "B": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "C": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "calibrated": {
+          "metadata": [],
+          "descriptions": []
+        }
+      },
+      "cosine": [
+        0.6152566032684711,
+        0.5677319105293163,
+        0.524340534115294,
+        0.5230095604716327,
+        0.5209886677812474,
+        0.5169519579497796,
+        0.5167576089223331,
+        0.514431244808957,
+        0.5121660393120361,
+        0.50220529717071
+      ]
+    },
+    {
+      "query": "Có tấm nào chụp hươu cao cổ không?",
+      "classes": [
+        23
+      ],
+      "truth": [
+        25,
+        72
+      ],
+      "concepts": [
+        "giraffe"
+      ],
+      "fallback": true,
+      "trace": {
+        "B": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "C": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "calibrated": {
+          "metadata": [],
+          "descriptions": []
+        }
+      },
+      "cosine": [
+        0.6415052880590545,
+        0.634615802454255,
+        0.5652955229705032,
+        0.539625967882927,
+        0.5347372416141105,
+        0.5346903018872997,
+        0.5266166720673382,
+        0.5223639784286465,
+        0.5120397412163611,
+        0.5098260645268421
+      ]
+    },
+    {
+      "query": "tim lai hinh co xe may",
+      "classes": [
+        3
+      ],
+      "truth": [
+        73,
+        86
+      ],
+      "concepts": [
+        "motorcycle"
+      ],
+      "fallback": false,
+      "trace": {
+        "B": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "C": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "calibrated": {
+          "metadata": [],
+          "descriptions": []
+        }
+      },
+      "cosine": [
+        0.6198261016636615,
+        0.6093676365289733,
+        0.5403323867244143,
+        0.5384222675185882,
+        0.5364861199715644,
+        0.5292138006072096,
+        0.5266819571576585,
+        0.5177347148208684,
+        0.5123667706039559,
+        0.5116790660707782
+      ]
+    },
+    {
+      "query": "Cho mình xem ảnh có máy bay nhé",
+      "classes": [
+        4
+      ],
+      "truth": [
+        81
+      ],
+      "concepts": [
+        "airplane"
+      ],
+      "fallback": true,
+      "trace": {
+        "B": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "C": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "calibrated": {
+          "metadata": [],
+          "descriptions": []
+        }
+      },
+      "cosine": [
+        0.6291032171944922,
+        0.5282664431458346,
+        0.5218107386064834,
+        0.5196809726869235,
+        0.5188530131432643,
+        0.5154151678378633,
+        0.5145681790018201,
+        0.5143562642696627,
+        0.513586622489371,
+        0.5077218527397169
+      ]
+    },
+    {
+      "query": "Mình nhớ có tấm chụp một con voi",
+      "classes": [
+        20
+      ],
+      "truth": [
+        61
+      ],
+      "concepts": [
+        "elephant"
+      ],
+      "fallback": false,
+      "trace": {
+        "B": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "C": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "calibrated": {
+          "metadata": [],
+          "descriptions": []
+        }
+      },
+      "cosine": [
+        0.6004167986125793,
+        0.594241899754901,
+        0.5879012170779808,
+        0.5843088532586189,
+        0.577166208979388,
+        0.5437853007820361,
+        0.5406995201507758,
+        0.5398848544946655,
+        0.535467093533923,
+        0.5329323401664738
+      ]
+    },
+    {
+      "query": "Tìm ảnh có cả xe đạp lẫn chó",
+      "classes": [
+        1,
+        16
+      ],
+      "truth": [
+        74
+      ],
+      "concepts": [
+        "bicycle",
+        "dog"
+      ],
+      "fallback": false,
+      "trace": {
+        "B": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "C": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "calibrated": {
+          "metadata": [],
+          "descriptions": []
+        }
+      },
+      "cosine": [
+        0.6755817564214242,
+        0.6158801378047294,
+        0.6001237481565551,
+        0.5955390739521556,
+        0.5454637208928144,
+        0.5407259664515331,
+        0.5354877301830789,
+        0.534097863952808,
+        0.5271278505247048,
+        0.5258112261100101
+      ]
+    },
+    {
+      "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+      "classes": [
+        7,
+        2
+      ],
+      "truth": [
+        64,
+        71,
+        94
+      ],
+      "concepts": [
+        "car",
+        "truck"
+      ],
+      "fallback": false,
+      "trace": {
+        "B": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "C": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "calibrated": {
+          "metadata": [],
+          "descriptions": []
+        }
+      },
+      "cosine": [
+        0.5540351353378961,
+        0.5333341361115804,
+        0.5330886937693403,
+        0.5330462167993752,
+        0.5319671662221857,
+        0.5294561998055081,
+        0.5243959506767008,
+        0.5217884774202464,
+        0.5201424797571516,
+        0.5196158419102186
+      ]
+    },
+    {
+      "query": "Có ảnh nào thấy mèo không nhỉ?",
+      "classes": [
+        15
+      ],
+      "truth": [],
+      "concepts": [
+        "cat"
+      ],
+      "fallback": true,
+      "trace": {
+        "B": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "C": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "calibrated": {
+          "metadata": [],
+          "descriptions": []
+        }
+      },
+      "cosine": [
+        0.5676603460835282,
+        0.5374844826596561,
+        0.5348536983932369,
+        0.5330374570468055,
+        0.5290527065252254,
+        0.5232386689377833,
+        0.5174729320867308,
+        0.5171024123643577,
+        0.5072180975371449,
+        0.5038058061881208
+      ]
+    },
+    {
+      "query": "tim hinh co xe buyt",
+      "classes": [
+        5
+      ],
+      "truth": [],
+      "concepts": [
+        "bus"
+      ],
+      "fallback": false,
+      "trace": {
+        "B": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "C": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "calibrated": {
+          "metadata": [],
+          "descriptions": []
+        }
+      },
+      "cosine": [
+        0.5744875307438297,
+        0.567601552524645,
+        0.5599904203286792,
+        0.556465587667272,
+        0.5561014056828122,
+        0.5555654687987323,
+        0.553463204283668,
+        0.5498443609444847,
+        0.5498076155135789,
+        0.5452582400247501
+      ]
+    },
+    {
+      "query": "Tấm nào có cả người và máy bay vậy?",
+      "classes": [
+        0,
+        4
+      ],
+      "truth": [],
+      "concepts": [
+        "airplane",
+        "person"
+      ],
+      "fallback": false,
+      "trace": {
+        "B": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "C": {
+          "metadata": [],
+          "descriptions": []
+        },
+        "calibrated": {
+          "metadata": [],
+          "descriptions": []
+        }
+      },
+      "cosine": [
+        0.6212185426853237,
+        0.5606876473230191,
+        0.5558898169710669,
+        0.5352662775685534,
+        0.523891941140168,
+        0.5223537933176674,
+        0.5179300190586463,
+        0.5120923193078529,
+        0.5110046006666897,
+        0.5106144146001981
+      ]
+    }
+  ],
+  "variants": {
+    "B": {
+      "metrics": {
+        "p3": 0.4761904761904763,
+        "recall10": 1.0,
+        "ndcg10": 0.9262653740903021,
+        "falseEmpty": 0.0,
+        "top1": 0.8571428571428571,
+        "hit5": 1.0,
+        "falseAnswer": 1.0
+      },
+      "counts": {
+        "1": {
+          "correct": 6,
+          "returned": 10,
+          "relevant": 12
+        },
+        "2": {
+          "correct": 10,
+          "returned": 20,
+          "relevant": 12
+        },
+        "3": {
+          "correct": 10,
+          "returned": 30,
+          "relevant": 12
+        },
+        "5": {
+          "correct": 12,
+          "returned": 50,
+          "relevant": 12
+        },
+        "10": {
+          "correct": 12,
+          "returned": 100,
+          "relevant": 12
+        }
+      },
+      "rows": [
+        {
+          "intent": "Tìm giúp mình mấy tấm có cún với",
+          "top": [
+            42,
+            74,
+            86,
+            72,
+            25,
+            73,
+            36,
+            34,
+            49,
+            61
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có tấm nào chụp hươu cao cổ không?",
+          "top": [
+            25,
+            72,
+            34,
+            81,
+            42,
+            61,
+            49,
+            86,
+            74,
+            92
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "tim lai hinh co xe may",
+          "top": [
+            86,
+            73,
+            74,
+            61,
+            72,
+            34,
+            25,
+            49,
+            42,
+            36
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Cho mình xem ảnh có máy bay nhé",
+          "top": [
+            81,
+            86,
+            42,
+            73,
+            49,
+            71,
+            25,
+            72,
+            36,
+            34
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Mình nhớ có tấm chụp một con voi",
+          "top": [
+            25,
+            61,
+            72,
+            34,
+            81,
+            86,
+            92,
+            73,
+            42,
+            74
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 0.6309297535714575,
+            "falseEmpty": 0,
+            "top1": 0,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Tìm ảnh có cả xe đạp lẫn chó",
+          "top": [
+            74,
+            86,
+            42,
+            73,
+            36,
+            61,
+            64,
+            49,
+            34,
+            77
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+          "top": [
+            71,
+            73,
+            81,
+            94,
+            64,
+            86,
+            72,
+            89,
+            49,
+            42
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 0.8529278650606567,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có ảnh nào thấy mèo không nhỉ?",
+          "top": [
+            42,
+            61,
+            74,
+            72,
+            25,
+            34,
+            86,
+            36,
+            89,
+            92
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "intent": "tim hinh co xe buyt",
+          "top": [
+            81,
+            71,
+            61,
+            25,
+            42,
+            72,
+            64,
+            9,
+            86,
+            49
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "intent": "Tấm nào có cả người và máy bay vậy?",
+          "top": [
+            81,
+            36,
+            86,
+            49,
+            61,
+            73,
+            72,
+            74,
+            71,
+            42
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ]
+    },
+    "C": {
+      "metrics": {
+        "p3": 0.4761904761904763,
+        "recall10": 1.0,
+        "ndcg10": 0.9262653740903021,
+        "falseEmpty": 0.0,
+        "top1": 0.8571428571428571,
+        "hit5": 1.0,
+        "falseAnswer": 1.0
+      },
+      "counts": {
+        "1": {
+          "correct": 6,
+          "returned": 10,
+          "relevant": 12
+        },
+        "2": {
+          "correct": 10,
+          "returned": 20,
+          "relevant": 12
+        },
+        "3": {
+          "correct": 10,
+          "returned": 30,
+          "relevant": 12
+        },
+        "5": {
+          "correct": 12,
+          "returned": 50,
+          "relevant": 12
+        },
+        "10": {
+          "correct": 12,
+          "returned": 100,
+          "relevant": 12
+        }
+      },
+      "rows": [
+        {
+          "intent": "Tìm giúp mình mấy tấm có cún với",
+          "top": [
+            42,
+            74,
+            86,
+            72,
+            25,
+            73,
+            36,
+            34,
+            49,
+            61
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có tấm nào chụp hươu cao cổ không?",
+          "top": [
+            25,
+            72,
+            34,
+            81,
+            42,
+            61,
+            49,
+            86,
+            74,
+            92
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "tim lai hinh co xe may",
+          "top": [
+            86,
+            73,
+            74,
+            61,
+            72,
+            34,
+            25,
+            49,
+            42,
+            36
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Cho mình xem ảnh có máy bay nhé",
+          "top": [
+            81,
+            86,
+            42,
+            73,
+            49,
+            71,
+            25,
+            72,
+            36,
+            34
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Mình nhớ có tấm chụp một con voi",
+          "top": [
+            25,
+            61,
+            72,
+            34,
+            81,
+            86,
+            92,
+            73,
+            42,
+            74
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 0.6309297535714575,
+            "falseEmpty": 0,
+            "top1": 0,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Tìm ảnh có cả xe đạp lẫn chó",
+          "top": [
+            74,
+            86,
+            42,
+            73,
+            36,
+            61,
+            64,
+            49,
+            34,
+            77
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+          "top": [
+            71,
+            73,
+            81,
+            94,
+            64,
+            86,
+            72,
+            89,
+            49,
+            42
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 0.8529278650606567,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có ảnh nào thấy mèo không nhỉ?",
+          "top": [
+            42,
+            61,
+            74,
+            72,
+            25,
+            34,
+            86,
+            36,
+            89,
+            92
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "intent": "tim hinh co xe buyt",
+          "top": [
+            81,
+            71,
+            61,
+            25,
+            42,
+            72,
+            64,
+            9,
+            86,
+            49
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "intent": "Tấm nào có cả người và máy bay vậy?",
+          "top": [
+            81,
+            36,
+            86,
+            49,
+            61,
+            73,
+            72,
+            74,
+            71,
+            42
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ]
+    },
+    "calibrated": {
+      "metrics": {
+        "p3": 0.0,
+        "recall10": 0.0,
+        "ndcg10": 0.0,
+        "falseEmpty": 1.0,
+        "top1": 0.0,
+        "hit5": 0.0,
+        "falseAnswer": 0.0
+      },
+      "counts": {
+        "1": {
+          "correct": 0,
+          "returned": 0,
+          "relevant": 12
+        },
+        "2": {
+          "correct": 0,
+          "returned": 0,
+          "relevant": 12
+        },
+        "3": {
+          "correct": 0,
+          "returned": 0,
+          "relevant": 12
+        },
+        "5": {
+          "correct": 0,
+          "returned": 0,
+          "relevant": 12
+        },
+        "10": {
+          "correct": 0,
+          "returned": 0,
+          "relevant": 12
+        }
+      },
+      "rows": [
+        {
+          "intent": "Tìm giúp mình mấy tấm có cún với",
+          "top": [],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 0.0,
+            "ndcg10": 0.0,
+            "falseEmpty": 1,
+            "top1": 0,
+            "hit5": 0
+          }
+        },
+        {
+          "intent": "Có tấm nào chụp hươu cao cổ không?",
+          "top": [],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 0.0,
+            "ndcg10": 0.0,
+            "falseEmpty": 1,
+            "top1": 0,
+            "hit5": 0
+          }
+        },
+        {
+          "intent": "tim lai hinh co xe may",
+          "top": [],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 0.0,
+            "ndcg10": 0.0,
+            "falseEmpty": 1,
+            "top1": 0,
+            "hit5": 0
+          }
+        },
+        {
+          "intent": "Cho mình xem ảnh có máy bay nhé",
+          "top": [],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 0.0,
+            "ndcg10": 0.0,
+            "falseEmpty": 1,
+            "top1": 0,
+            "hit5": 0
+          }
+        },
+        {
+          "intent": "Mình nhớ có tấm chụp một con voi",
+          "top": [],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 0.0,
+            "ndcg10": 0.0,
+            "falseEmpty": 1,
+            "top1": 0,
+            "hit5": 0
+          }
+        },
+        {
+          "intent": "Tìm ảnh có cả xe đạp lẫn chó",
+          "top": [],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 0.0,
+            "ndcg10": 0.0,
+            "falseEmpty": 1,
+            "top1": 0,
+            "hit5": 0
+          }
+        },
+        {
+          "intent": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+          "top": [],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 0.0,
+            "ndcg10": 0.0,
+            "falseEmpty": 1,
+            "top1": 0,
+            "hit5": 0
+          }
+        },
+        {
+          "intent": "Có ảnh nào thấy mèo không nhỉ?",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "intent": "tim hinh co xe buyt",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "intent": "Tấm nào có cả người và máy bay vậy?",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        }
+      ]
+    },
+    "A": {
+      "metrics": {
+        "p3": 0.5238095238095238,
+        "recall10": 0.9523809523809524,
+        "ndcg10": 0.932960181996749,
+        "falseEmpty": 0.0,
+        "top1": 0.8571428571428571,
+        "hit5": 1.0,
+        "falseAnswer": 1.0
+      },
+      "counts": {
+        "1": {
+          "correct": 6,
+          "returned": 10,
+          "relevant": 12
+        },
+        "2": {
+          "correct": 10,
+          "returned": 20,
+          "relevant": 12
+        },
+        "3": {
+          "correct": 11,
+          "returned": 30,
+          "relevant": 12
+        },
+        "5": {
+          "correct": 11,
+          "returned": 50,
+          "relevant": 12
+        },
+        "10": {
+          "correct": 11,
+          "returned": 100,
+          "relevant": 12
+        }
+      },
+      "rows": [
+        {
+          "intent": "Tìm giúp mình mấy tấm có cún với",
+          "top": [
+            42,
+            74,
+            86,
+            72,
+            25,
+            73,
+            36,
+            34,
+            49,
+            61
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có tấm nào chụp hươu cao cổ không?",
+          "top": [
+            25,
+            72,
+            34,
+            81,
+            42,
+            61,
+            49,
+            86,
+            74,
+            92
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "tim lai hinh co xe may",
+          "top": [
+            73,
+            86,
+            42,
+            74,
+            61,
+            36,
+            81,
+            64,
+            34,
+            72
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Cho mình xem ảnh có máy bay nhé",
+          "top": [
+            81,
+            86,
+            42,
+            73,
+            49,
+            71,
+            25,
+            72,
+            36,
+            34
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Mình nhớ có tấm chụp một con voi",
+          "top": [
+            61,
+            42,
+            25,
+            72,
+            86,
+            81,
+            34,
+            73,
+            36,
+            49
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Tìm ảnh có cả xe đạp lẫn chó",
+          "top": [
+            74,
+            42,
+            86,
+            73,
+            25,
+            36,
+            61,
+            34,
+            72,
+            49
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+          "top": [
+            42,
+            71,
+            94,
+            86,
+            72,
+            81,
+            25,
+            49,
+            77,
+            73
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 0.6666666666666666,
+            "ndcg10": 0.5307212739772434,
+            "falseEmpty": 0,
+            "top1": 0,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có ảnh nào thấy mèo không nhỉ?",
+          "top": [
+            42,
+            61,
+            74,
+            72,
+            25,
+            34,
+            86,
+            36,
+            89,
+            92
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "intent": "tim hinh co xe buyt",
+          "top": [
+            42,
+            81,
+            86,
+            71,
+            61,
+            25,
+            72,
+            34,
+            74,
+            77
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "intent": "Tấm nào có cả người và máy bay vậy?",
+          "top": [
+            81,
+            86,
+            73,
+            36,
+            42,
+            61,
+            49,
+            92,
+            77,
+            89
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ]
+    },
+    "D2": {
+      "metrics": {
+        "p3": 0.4761904761904763,
+        "recall10": 1.0,
+        "ndcg10": 0.8949970998688944,
+        "falseEmpty": 0.0,
+        "top1": 0.7142857142857143,
+        "hit5": 1.0,
+        "falseAnswer": 1.0
+      },
+      "counts": {
+        "1": {
+          "correct": 5,
+          "returned": 10,
+          "relevant": 12
+        },
+        "2": {
+          "correct": 10,
+          "returned": 20,
+          "relevant": 12
+        },
+        "3": {
+          "correct": 10,
+          "returned": 30,
+          "relevant": 12
+        },
+        "5": {
+          "correct": 11,
+          "returned": 50,
+          "relevant": 12
+        },
+        "10": {
+          "correct": 12,
+          "returned": 100,
+          "relevant": 12
+        }
+      },
+      "rows": [
+        {
+          "intent": "Tìm giúp mình mấy tấm có cún với",
+          "top": [
+            42,
+            74,
+            86,
+            72,
+            25,
+            73,
+            36,
+            34,
+            49,
+            61
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có tấm nào chụp hươu cao cổ không?",
+          "top": [
+            25,
+            72,
+            34,
+            81,
+            42,
+            61,
+            49,
+            86,
+            74,
+            92
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "tim lai hinh co xe may",
+          "top": [
+            73,
+            86,
+            42,
+            74,
+            61,
+            72,
+            34,
+            36,
+            25,
+            81
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Cho mình xem ảnh có máy bay nhé",
+          "top": [
+            81,
+            86,
+            42,
+            73,
+            49,
+            71,
+            25,
+            72,
+            36,
+            34
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Mình nhớ có tấm chụp một con voi",
+          "top": [
+            25,
+            61,
+            42,
+            72,
+            34,
+            81,
+            86,
+            92,
+            73,
+            36
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 0.6309297535714575,
+            "falseEmpty": 0,
+            "top1": 0,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Tìm ảnh có cả xe đạp lẫn chó",
+          "top": [
+            74,
+            42,
+            86,
+            73,
+            25,
+            36,
+            61,
+            64,
+            34,
+            49
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+          "top": [
+            42,
+            71,
+            73,
+            81,
+            94,
+            86,
+            64,
+            72,
+            25,
+            49
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 0.6340499455108034,
+            "falseEmpty": 0,
+            "top1": 0,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có ảnh nào thấy mèo không nhỉ?",
+          "top": [
+            42,
+            61,
+            74,
+            72,
+            25,
+            34,
+            86,
+            36,
+            89,
+            92
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "intent": "tim hinh co xe buyt",
+          "top": [
+            42,
+            81,
+            71,
+            61,
+            86,
+            25,
+            72,
+            64,
+            9,
+            34
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "intent": "Tấm nào có cả người và máy bay vậy?",
+          "top": [
+            81,
+            36,
+            86,
+            73,
+            49,
+            42,
+            61,
+            72,
+            74,
+            92
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ]
+    },
+    "promote": {
+      "metrics": {
+        "p3": 0.5238095238095238,
+        "recall10": 1.0,
+        "ndcg10": 0.9396903118710618,
+        "falseEmpty": 0.0,
+        "top1": 0.8571428571428571,
+        "hit5": 1.0,
+        "falseAnswer": 1.0
+      },
+      "counts": {
+        "1": {
+          "correct": 6,
+          "returned": 10,
+          "relevant": 12
+        },
+        "2": {
+          "correct": 11,
+          "returned": 20,
+          "relevant": 12
+        },
+        "3": {
+          "correct": 11,
+          "returned": 30,
+          "relevant": 12
+        },
+        "5": {
+          "correct": 12,
+          "returned": 50,
+          "relevant": 12
+        },
+        "10": {
+          "correct": 12,
+          "returned": 100,
+          "relevant": 12
+        }
+      },
+      "rows": [
+        {
+          "intent": "Tìm giúp mình mấy tấm có cún với",
+          "top": [
+            42,
+            74,
+            86,
+            72,
+            25,
+            73,
+            36,
+            34,
+            49,
+            61
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có tấm nào chụp hươu cao cổ không?",
+          "top": [
+            25,
+            72,
+            34,
+            81,
+            42,
+            61,
+            49,
+            86,
+            74,
+            92
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "tim lai hinh co xe may",
+          "top": [
+            73,
+            86,
+            74,
+            61,
+            72,
+            34,
+            25,
+            49,
+            42,
+            36
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Cho mình xem ảnh có máy bay nhé",
+          "top": [
+            81,
+            86,
+            42,
+            73,
+            49,
+            71,
+            25,
+            72,
+            36,
+            34
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Mình nhớ có tấm chụp một con voi",
+          "top": [
+            25,
+            61,
+            72,
+            34,
+            81,
+            86,
+            92,
+            73,
+            42,
+            74
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 0.6309297535714575,
+            "falseEmpty": 0,
+            "top1": 0,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Tìm ảnh có cả xe đạp lẫn chó",
+          "top": [
+            74,
+            86,
+            42,
+            73,
+            36,
+            61,
+            64,
+            49,
+            34,
+            77
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+          "top": [
+            94,
+            71,
+            73,
+            81,
+            64,
+            86,
+            72,
+            89,
+            49,
+            42
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.9469024295259745,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có ảnh nào thấy mèo không nhỉ?",
+          "top": [
+            42,
+            61,
+            74,
+            72,
+            25,
+            34,
+            86,
+            36,
+            89,
+            92
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "intent": "tim hinh co xe buyt",
+          "top": [
+            81,
+            71,
+            61,
+            25,
+            42,
+            72,
+            64,
+            9,
+            86,
+            49
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "intent": "Tấm nào có cả người và máy bay vậy?",
+          "top": [
+            81,
+            36,
+            86,
+            49,
+            61,
+            73,
+            72,
+            74,
+            71,
+            42
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ]
+    },
+    "strict": {
+      "metrics": {
+        "p3": 0.38095238095238093,
+        "recall10": 0.6904761904761905,
+        "ndcg10": 0.7260608455411736,
+        "falseEmpty": 0.14285714285714285,
+        "top1": 0.8571428571428571,
+        "hit5": 0.8571428571428571,
+        "falseAnswer": 0.0
+      },
+      "counts": {
+        "1": {
+          "correct": 6,
+          "returned": 6,
+          "relevant": 12
+        },
+        "2": {
+          "correct": 8,
+          "returned": 8,
+          "relevant": 12
+        },
+        "3": {
+          "correct": 8,
+          "returned": 8,
+          "relevant": 12
+        },
+        "5": {
+          "correct": 8,
+          "returned": 8,
+          "relevant": 12
+        },
+        "10": {
+          "correct": 8,
+          "returned": 8,
+          "relevant": 12
+        }
+      },
+      "rows": [
+        {
+          "intent": "Tìm giúp mình mấy tấm có cún với",
+          "top": [
+            42,
+            74
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có tấm nào chụp hươu cao cổ không?",
+          "top": [
+            25,
+            72
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "tim lai hinh co xe may",
+          "top": [
+            73
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 0.5,
+            "ndcg10": 0.6131471927654584,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Cho mình xem ảnh có máy bay nhé",
+          "top": [
+            81
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Mình nhớ có tấm chụp một con voi",
+          "top": [],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 0.0,
+            "ndcg10": 0.0,
+            "falseEmpty": 1,
+            "top1": 0,
+            "hit5": 0
+          }
+        },
+        {
+          "intent": "Tìm ảnh có cả xe đạp lẫn chó",
+          "top": [
+            74
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+          "top": [
+            94
+          ],
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 0.3333333333333333,
+            "ndcg10": 0.46927872602275644,
+            "falseEmpty": 0,
+            "top1": 1,
+            "hit5": 1
+          }
+        },
+        {
+          "intent": "Có ảnh nào thấy mèo không nhỉ?",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "intent": "tim hinh co xe buyt",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "intent": "Tấm nào có cả người và máy bay vậy?",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        }
+      ]
+    }
+  },
+  "latencyMs": {
+    "image": {
+      "n": 20,
+      "p50": 1416.5,
+      "p95": 1666.7500000000002
+    },
+    "description": {
+      "n": 20,
+      "p50": 2783.5,
+      "p95": 4496.3
+    },
+    "query": {
+      "n": 10,
+      "p50": 2419.0,
+      "p95": 3351.6
+    },
+    "original": {
+      "n": 10,
+      "p50": 804.5,
+      "p95": 932.9
+    },
+    "B": {
+      "n": 30,
+      "p50": 30.71,
+      "p95": 78.05949999999987
+    },
+    "C": {
+      "n": 30,
+      "p50": 35.765,
+      "p95": 58.04399999999999
+    },
+    "calibrated": {
+      "n": 30,
+      "p50": 37.09,
+      "p95": 59.737999999999985
+    }
+  },
+  "config": {
+    "weight": 1,
+    "threshold": 0.016393442622950824
+  },
+  "gateway": {
+    "B": [
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 0,
+        "requestId": "e0e33738-3394-4591-8792-3a7d99ce9184",
+        "latencyMs": 850.66,
+        "ranking": [
+          "42",
+          "74",
+          "86",
+          "72",
+          "25",
+          "73",
+          "36",
+          "34",
+          "49",
+          "61"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 0,
+        "requestId": "5fc0c56e-c218-421f-94ff-492e83b6c72c",
+        "latencyMs": 44.54,
+        "ranking": [
+          "25",
+          "72",
+          "34",
+          "81",
+          "42",
+          "61",
+          "49",
+          "86",
+          "74",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 0,
+        "requestId": "4d468727-6c7f-49ce-a0fe-d278c569409a",
+        "latencyMs": 37.2,
+        "ranking": [
+          "86",
+          "73",
+          "74",
+          "61",
+          "72",
+          "34",
+          "25",
+          "49",
+          "42",
+          "36"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 0,
+        "requestId": "2ae233e0-e10a-4e8b-9476-c0ed6ddc9772",
+        "latencyMs": 39.95,
+        "ranking": [
+          "81",
+          "86",
+          "42",
+          "73",
+          "49",
+          "71",
+          "25",
+          "72",
+          "36",
+          "34"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 0,
+        "requestId": "39f28087-541f-4396-92f8-2ee6578595aa",
+        "latencyMs": 35.55,
+        "ranking": [
+          "25",
+          "61",
+          "72",
+          "34",
+          "81",
+          "86",
+          "92",
+          "73",
+          "42",
+          "74"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 0,
+        "requestId": "0f729427-8606-4842-abfc-6016b3950573",
+        "latencyMs": 50.32,
+        "ranking": [
+          "74",
+          "86",
+          "42",
+          "73",
+          "36",
+          "61",
+          "64",
+          "49",
+          "34",
+          "77"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 0,
+        "requestId": "e18b34b0-6caf-4966-9f30-4f39c4f4648f",
+        "latencyMs": 43.39,
+        "ranking": [
+          "71",
+          "73",
+          "81",
+          "94",
+          "64",
+          "86",
+          "72",
+          "89",
+          "49",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 0,
+        "requestId": "7cc5b418-4f58-4dc9-92cf-6c6ede7c49b5",
+        "latencyMs": 38.23,
+        "ranking": [
+          "42",
+          "61",
+          "74",
+          "72",
+          "25",
+          "34",
+          "86",
+          "36",
+          "89",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 0,
+        "requestId": "2f286618-2c86-46a3-be43-da862a9e4c66",
+        "latencyMs": 31.44,
+        "ranking": [
+          "81",
+          "71",
+          "61",
+          "25",
+          "42",
+          "72",
+          "64",
+          "9",
+          "86",
+          "49"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 0,
+        "requestId": "4f5dafc6-edd2-4669-87e5-3d67d9a29fe1",
+        "latencyMs": 31.75,
+        "ranking": [
+          "81",
+          "36",
+          "86",
+          "49",
+          "61",
+          "73",
+          "72",
+          "74",
+          "71",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 1,
+        "requestId": "9b33c954-7924-432f-8955-c46b223de567",
+        "latencyMs": 32.28,
+        "ranking": [
+          "25",
+          "72",
+          "34",
+          "81",
+          "42",
+          "61",
+          "49",
+          "86",
+          "74",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 1,
+        "requestId": "76c4c0c9-7a3b-47bf-81ee-515b37d6fd3a",
+        "latencyMs": 30.42,
+        "ranking": [
+          "86",
+          "73",
+          "74",
+          "61",
+          "72",
+          "34",
+          "25",
+          "49",
+          "42",
+          "36"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 1,
+        "requestId": "49ed75d8-e093-4b97-833d-a3d214d4085f",
+        "latencyMs": 125.12,
+        "ranking": [
+          "81",
+          "86",
+          "42",
+          "73",
+          "49",
+          "71",
+          "25",
+          "72",
+          "36",
+          "34"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 1,
+        "requestId": "d268875f-9b25-46f6-a245-9bb696237bb9",
+        "latencyMs": 41.42,
+        "ranking": [
+          "25",
+          "61",
+          "72",
+          "34",
+          "81",
+          "86",
+          "92",
+          "73",
+          "42",
+          "74"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 1,
+        "requestId": "0091ff62-bb5d-4f4d-8cf5-f8ee095b7a2d",
+        "latencyMs": 31.42,
+        "ranking": [
+          "74",
+          "86",
+          "42",
+          "73",
+          "36",
+          "61",
+          "64",
+          "49",
+          "34",
+          "77"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 1,
+        "requestId": "125a73b9-9b94-4b5a-96c7-0ae4d7a367e3",
+        "latencyMs": 32.13,
+        "ranking": [
+          "71",
+          "73",
+          "81",
+          "94",
+          "64",
+          "86",
+          "72",
+          "89",
+          "49",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 1,
+        "requestId": "30e8acbc-8005-4bd1-b15c-fe965a3c23eb",
+        "latencyMs": 28.22,
+        "ranking": [
+          "42",
+          "61",
+          "74",
+          "72",
+          "25",
+          "34",
+          "86",
+          "36",
+          "89",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 1,
+        "requestId": "6d13cf11-3515-4ebe-8e42-dbece2068b8b",
+        "latencyMs": 53.26,
+        "ranking": [
+          "81",
+          "71",
+          "61",
+          "25",
+          "42",
+          "72",
+          "64",
+          "9",
+          "86",
+          "49"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 1,
+        "requestId": "022a01ed-8336-4915-8e0b-7d70d96cb743",
+        "latencyMs": 35.44,
+        "ranking": [
+          "81",
+          "36",
+          "86",
+          "49",
+          "61",
+          "73",
+          "72",
+          "74",
+          "71",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 1,
+        "requestId": "5c01024f-413e-487a-8f12-370283fef01f",
+        "latencyMs": 32.05,
+        "ranking": [
+          "42",
+          "74",
+          "86",
+          "72",
+          "25",
+          "73",
+          "36",
+          "34",
+          "49",
+          "61"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 2,
+        "requestId": "08506c8d-1749-47b0-93b6-892237a661f7",
+        "latencyMs": 31.11,
+        "ranking": [
+          "86",
+          "73",
+          "74",
+          "61",
+          "72",
+          "34",
+          "25",
+          "49",
+          "42",
+          "36"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 2,
+        "requestId": "f73fee5e-f095-4d0a-95de-a29f500cde2e",
+        "latencyMs": 31,
+        "ranking": [
+          "81",
+          "86",
+          "42",
+          "73",
+          "49",
+          "71",
+          "25",
+          "72",
+          "36",
+          "34"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 2,
+        "requestId": "26805d1f-0449-4847-817b-a955ae3f0d9e",
+        "latencyMs": 28.18,
+        "ranking": [
+          "25",
+          "61",
+          "72",
+          "34",
+          "81",
+          "86",
+          "92",
+          "73",
+          "42",
+          "74"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 2,
+        "requestId": "1b33ea09-6b9c-440d-ae9f-0c7852bcb707",
+        "latencyMs": 26.95,
+        "ranking": [
+          "74",
+          "86",
+          "42",
+          "73",
+          "36",
+          "61",
+          "64",
+          "49",
+          "34",
+          "77"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 2,
+        "requestId": "0d88f0a4-f378-4d2b-88e6-86983f44ee21",
+        "latencyMs": 41.81,
+        "ranking": [
+          "71",
+          "73",
+          "81",
+          "94",
+          "64",
+          "86",
+          "72",
+          "89",
+          "49",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 2,
+        "requestId": "7a7d1161-549b-4267-9661-b6becf8dc544",
+        "latencyMs": 32.33,
+        "ranking": [
+          "42",
+          "61",
+          "74",
+          "72",
+          "25",
+          "34",
+          "86",
+          "36",
+          "89",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 2,
+        "requestId": "1660922d-fcd7-4328-aa07-e93de7095fc1",
+        "latencyMs": 28.95,
+        "ranking": [
+          "81",
+          "71",
+          "61",
+          "25",
+          "42",
+          "72",
+          "64",
+          "9",
+          "86",
+          "49"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 2,
+        "requestId": "5b822cf9-a68d-4c03-9e82-c9aecb1b193e",
+        "latencyMs": 26.29,
+        "ranking": [
+          "81",
+          "36",
+          "86",
+          "49",
+          "61",
+          "73",
+          "72",
+          "74",
+          "71",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 2,
+        "requestId": "fdfd65df-ea5b-4cbc-a16f-5ab54f6fb78f",
+        "latencyMs": 27.06,
+        "ranking": [
+          "42",
+          "74",
+          "86",
+          "72",
+          "25",
+          "73",
+          "36",
+          "34",
+          "49",
+          "61"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 2,
+        "requestId": "56a17f6f-9ef8-420e-9b39-82e5564f75b4",
+        "latencyMs": 24.53,
+        "ranking": [
+          "25",
+          "72",
+          "34",
+          "81",
+          "42",
+          "61",
+          "49",
+          "86",
+          "74",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 3,
+        "requestId": "e499336d-b908-4041-bc11-f483cd59bf38",
+        "latencyMs": 24.77,
+        "ranking": [
+          "81",
+          "86",
+          "42",
+          "73",
+          "49",
+          "71",
+          "25",
+          "72",
+          "36",
+          "34"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 3,
+        "requestId": "d18e23b8-f8c6-4beb-8bba-cd8e787d9e20",
+        "latencyMs": 24.51,
+        "ranking": [
+          "25",
+          "61",
+          "72",
+          "34",
+          "81",
+          "86",
+          "92",
+          "73",
+          "42",
+          "74"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 3,
+        "requestId": "55248359-6626-45b6-b97d-6c0ef09f0f35",
+        "latencyMs": 24.27,
+        "ranking": [
+          "74",
+          "86",
+          "42",
+          "73",
+          "36",
+          "61",
+          "64",
+          "49",
+          "34",
+          "77"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 3,
+        "requestId": "f3ded556-612a-4be1-a8ca-f7fc72921ae1",
+        "latencyMs": 98.35,
+        "ranking": [
+          "71",
+          "73",
+          "81",
+          "94",
+          "64",
+          "86",
+          "72",
+          "89",
+          "49",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 3,
+        "requestId": "e0716e8d-4fa4-442f-8229-71bb3bf99eaa",
+        "latencyMs": 47.97,
+        "ranking": [
+          "42",
+          "61",
+          "74",
+          "72",
+          "25",
+          "34",
+          "86",
+          "36",
+          "89",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 3,
+        "requestId": "02b22aa6-5484-4676-b44a-f1e4241f8149",
+        "latencyMs": 29.37,
+        "ranking": [
+          "81",
+          "71",
+          "61",
+          "25",
+          "42",
+          "72",
+          "64",
+          "9",
+          "86",
+          "49"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 3,
+        "requestId": "e722b6ce-cd6c-437a-902b-407f5aebbee9",
+        "latencyMs": 26.73,
+        "ranking": [
+          "81",
+          "36",
+          "86",
+          "49",
+          "61",
+          "73",
+          "72",
+          "74",
+          "71",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 3,
+        "requestId": "5ec0e3c1-e9b9-4525-b179-08215655ee44",
+        "latencyMs": 25.2,
+        "ranking": [
+          "42",
+          "74",
+          "86",
+          "72",
+          "25",
+          "73",
+          "36",
+          "34",
+          "49",
+          "61"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 3,
+        "requestId": "70c3dfd8-a123-45f6-818f-05e9045859cd",
+        "latencyMs": 26.46,
+        "ranking": [
+          "25",
+          "72",
+          "34",
+          "81",
+          "42",
+          "61",
+          "49",
+          "86",
+          "74",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 3,
+        "requestId": "0f3416c9-167f-4fa5-a257-798397a096bb",
+        "latencyMs": 42.62,
+        "ranking": [
+          "86",
+          "73",
+          "74",
+          "61",
+          "72",
+          "34",
+          "25",
+          "49",
+          "42",
+          "36"
+        ],
+        "metadata": [],
+        "descriptions": []
+      }
+    ],
+    "C": [
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 0,
+        "requestId": "877050c4-f26f-4bd0-a8f3-c45e772f07ed",
+        "latencyMs": 560.53,
+        "ranking": [
+          "42",
+          "74",
+          "86",
+          "72",
+          "25",
+          "73",
+          "36",
+          "34",
+          "49",
+          "61"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 0,
+        "requestId": "78fe54f7-0206-4e84-b6de-2ab5f1d5800b",
+        "latencyMs": 66.86,
+        "ranking": [
+          "25",
+          "72",
+          "34",
+          "81",
+          "42",
+          "61",
+          "49",
+          "86",
+          "74",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 0,
+        "requestId": "8b8010f6-112f-458a-8394-c565fdbb561c",
+        "latencyMs": 86.53,
+        "ranking": [
+          "86",
+          "73",
+          "74",
+          "61",
+          "72",
+          "34",
+          "25",
+          "49",
+          "42",
+          "36"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 0,
+        "requestId": "e73f4c65-1683-4adc-9bef-ea272aacb9e0",
+        "latencyMs": 47.21,
+        "ranking": [
+          "81",
+          "86",
+          "42",
+          "73",
+          "49",
+          "71",
+          "25",
+          "72",
+          "36",
+          "34"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 0,
+        "requestId": "3afa4250-080f-41de-a80a-ecd45456f74f",
+        "latencyMs": 50.16,
+        "ranking": [
+          "25",
+          "61",
+          "72",
+          "34",
+          "81",
+          "86",
+          "92",
+          "73",
+          "42",
+          "74"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 0,
+        "requestId": "cbfe26e4-0aca-49ae-a9e8-8d236569a585",
+        "latencyMs": 44.2,
+        "ranking": [
+          "74",
+          "86",
+          "42",
+          "73",
+          "36",
+          "61",
+          "64",
+          "49",
+          "34",
+          "77"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 0,
+        "requestId": "08955ba5-67fe-4017-9d67-920827ac0f68",
+        "latencyMs": 54.73,
+        "ranking": [
+          "71",
+          "73",
+          "81",
+          "94",
+          "64",
+          "86",
+          "72",
+          "89",
+          "49",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 0,
+        "requestId": "882abaa8-e53b-4695-aa75-a20481ea2f3f",
+        "latencyMs": 41.75,
+        "ranking": [
+          "42",
+          "61",
+          "74",
+          "72",
+          "25",
+          "34",
+          "86",
+          "36",
+          "89",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 0,
+        "requestId": "cffd7811-b820-448a-a9a2-49113df7d1a6",
+        "latencyMs": 37.38,
+        "ranking": [
+          "81",
+          "71",
+          "61",
+          "25",
+          "42",
+          "72",
+          "64",
+          "9",
+          "86",
+          "49"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 0,
+        "requestId": "f299f1e6-aa90-49ac-aedb-646a1b28b761",
+        "latencyMs": 42.27,
+        "ranking": [
+          "81",
+          "36",
+          "86",
+          "49",
+          "61",
+          "73",
+          "72",
+          "74",
+          "71",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 1,
+        "requestId": "62474977-dcb7-43fe-9e29-2c3a851cc466",
+        "latencyMs": 38.43,
+        "ranking": [
+          "25",
+          "72",
+          "34",
+          "81",
+          "42",
+          "61",
+          "49",
+          "86",
+          "74",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 1,
+        "requestId": "aa003c27-038e-47f2-bf86-1295964c7deb",
+        "latencyMs": 39.9,
+        "ranking": [
+          "86",
+          "73",
+          "74",
+          "61",
+          "72",
+          "34",
+          "25",
+          "49",
+          "42",
+          "36"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 1,
+        "requestId": "ff31804c-276b-4e21-9b28-d96c55dfbc2c",
+        "latencyMs": 59.16,
+        "ranking": [
+          "81",
+          "86",
+          "42",
+          "73",
+          "49",
+          "71",
+          "25",
+          "72",
+          "36",
+          "34"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 1,
+        "requestId": "9b4414f3-041c-4446-af97-185307401589",
+        "latencyMs": 71.36,
+        "ranking": [
+          "25",
+          "61",
+          "72",
+          "34",
+          "81",
+          "86",
+          "92",
+          "73",
+          "42",
+          "74"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 1,
+        "requestId": "5275c315-d89c-49b9-b3fe-b10d8c05b92a",
+        "latencyMs": 42.34,
+        "ranking": [
+          "74",
+          "86",
+          "42",
+          "73",
+          "36",
+          "61",
+          "64",
+          "49",
+          "34",
+          "77"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 1,
+        "requestId": "f14460d3-2eff-4dac-aad6-e755fc6ee82f",
+        "latencyMs": 36.93,
+        "ranking": [
+          "71",
+          "73",
+          "81",
+          "94",
+          "64",
+          "86",
+          "72",
+          "89",
+          "49",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 1,
+        "requestId": "6a71f5b0-e4c9-4264-8480-759737edb238",
+        "latencyMs": 34.68,
+        "ranking": [
+          "42",
+          "61",
+          "74",
+          "72",
+          "25",
+          "34",
+          "86",
+          "36",
+          "89",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 1,
+        "requestId": "2f69d92a-8bdc-4637-8abe-754919a5b912",
+        "latencyMs": 34.61,
+        "ranking": [
+          "81",
+          "71",
+          "61",
+          "25",
+          "42",
+          "72",
+          "64",
+          "9",
+          "86",
+          "49"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 1,
+        "requestId": "14dd9b21-6691-42ff-9533-2aa8b2f016cc",
+        "latencyMs": 53.31,
+        "ranking": [
+          "81",
+          "36",
+          "86",
+          "49",
+          "61",
+          "73",
+          "72",
+          "74",
+          "71",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 1,
+        "requestId": "9030f1fd-5042-4ee4-b3ad-bc0660e04157",
+        "latencyMs": 33.58,
+        "ranking": [
+          "42",
+          "74",
+          "86",
+          "72",
+          "25",
+          "73",
+          "36",
+          "34",
+          "49",
+          "61"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 2,
+        "requestId": "cbad310c-c48c-40a2-bf45-2260fc652519",
+        "latencyMs": 31.17,
+        "ranking": [
+          "86",
+          "73",
+          "74",
+          "61",
+          "72",
+          "34",
+          "25",
+          "49",
+          "42",
+          "36"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 2,
+        "requestId": "29507f27-494c-4a10-b665-1c4d438eec48",
+        "latencyMs": 31.69,
+        "ranking": [
+          "81",
+          "86",
+          "42",
+          "73",
+          "49",
+          "71",
+          "25",
+          "72",
+          "36",
+          "34"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 2,
+        "requestId": "8bcc55c6-888a-4c57-b4e6-8d0ba40f49da",
+        "latencyMs": 29.59,
+        "ranking": [
+          "25",
+          "61",
+          "72",
+          "34",
+          "81",
+          "86",
+          "92",
+          "73",
+          "42",
+          "74"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 2,
+        "requestId": "12c11b51-1508-4181-bebf-735c9b1fab16",
+        "latencyMs": 31.7,
+        "ranking": [
+          "74",
+          "86",
+          "42",
+          "73",
+          "36",
+          "61",
+          "64",
+          "49",
+          "34",
+          "77"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 2,
+        "requestId": "e9a44324-3ea7-47da-9f89-717e4a508d52",
+        "latencyMs": 30.41,
+        "ranking": [
+          "71",
+          "73",
+          "81",
+          "94",
+          "64",
+          "86",
+          "72",
+          "89",
+          "49",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 2,
+        "requestId": "5ea9b125-d582-47bd-8a31-d2c5063cc70d",
+        "latencyMs": 56.68,
+        "ranking": [
+          "42",
+          "61",
+          "74",
+          "72",
+          "25",
+          "34",
+          "86",
+          "36",
+          "89",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 2,
+        "requestId": "726187b6-95de-46e3-8b49-7fe36985a436",
+        "latencyMs": 36.07,
+        "ranking": [
+          "81",
+          "71",
+          "61",
+          "25",
+          "42",
+          "72",
+          "64",
+          "9",
+          "86",
+          "49"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 2,
+        "requestId": "085de457-019d-442d-a129-4c78922b5a1c",
+        "latencyMs": 30.98,
+        "ranking": [
+          "81",
+          "36",
+          "86",
+          "49",
+          "61",
+          "73",
+          "72",
+          "74",
+          "71",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 2,
+        "requestId": "9c0bf91e-4750-4912-bc75-0f519a69aeea",
+        "latencyMs": 36.46,
+        "ranking": [
+          "42",
+          "74",
+          "86",
+          "72",
+          "25",
+          "73",
+          "36",
+          "34",
+          "49",
+          "61"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 2,
+        "requestId": "6dce3767-2f54-44f9-ac4a-79e2ea33c72e",
+        "latencyMs": 33.13,
+        "ranking": [
+          "25",
+          "72",
+          "34",
+          "81",
+          "42",
+          "61",
+          "49",
+          "86",
+          "74",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 3,
+        "requestId": "575c3545-6c02-495d-98e7-99c8d4b693ff",
+        "latencyMs": 36.29,
+        "ranking": [
+          "81",
+          "86",
+          "42",
+          "73",
+          "49",
+          "71",
+          "25",
+          "72",
+          "36",
+          "34"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 3,
+        "requestId": "14129a23-33f1-4a4f-8b4d-3d030aa2b7af",
+        "latencyMs": 51.46,
+        "ranking": [
+          "25",
+          "61",
+          "72",
+          "34",
+          "81",
+          "86",
+          "92",
+          "73",
+          "42",
+          "74"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 3,
+        "requestId": "ec8de2b9-a833-4ed0-8275-dc61cfe3a516",
+        "latencyMs": 35,
+        "ranking": [
+          "74",
+          "86",
+          "42",
+          "73",
+          "36",
+          "61",
+          "64",
+          "49",
+          "34",
+          "77"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 3,
+        "requestId": "3acc987d-c63b-4041-ba52-33b4acc108f2",
+        "latencyMs": 28.49,
+        "ranking": [
+          "71",
+          "73",
+          "81",
+          "94",
+          "64",
+          "86",
+          "72",
+          "89",
+          "49",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 3,
+        "requestId": "9f80bc54-71b5-46a0-b8e6-349e6a83ef5d",
+        "latencyMs": 30.02,
+        "ranking": [
+          "42",
+          "61",
+          "74",
+          "72",
+          "25",
+          "34",
+          "86",
+          "36",
+          "89",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 3,
+        "requestId": "ef3c6349-4d68-4de2-9b17-46aae02a5a42",
+        "latencyMs": 35.46,
+        "ranking": [
+          "81",
+          "71",
+          "61",
+          "25",
+          "42",
+          "72",
+          "64",
+          "9",
+          "86",
+          "49"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 3,
+        "requestId": "1c1233c8-f0c6-4901-8c63-a46ab4aca3a5",
+        "latencyMs": 36.68,
+        "ranking": [
+          "81",
+          "36",
+          "86",
+          "49",
+          "61",
+          "73",
+          "72",
+          "74",
+          "71",
+          "42"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 3,
+        "requestId": "66333b86-f666-40a0-9846-a7b26b6c4bb9",
+        "latencyMs": 35.09,
+        "ranking": [
+          "42",
+          "74",
+          "86",
+          "72",
+          "25",
+          "73",
+          "36",
+          "34",
+          "49",
+          "61"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 3,
+        "requestId": "6c92cbf7-5cc4-49ca-befa-00e32beb1806",
+        "latencyMs": 48.32,
+        "ranking": [
+          "25",
+          "72",
+          "34",
+          "81",
+          "42",
+          "61",
+          "49",
+          "86",
+          "74",
+          "92"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 3,
+        "requestId": "4c72c215-4bee-47d4-9db1-4c3ef17572e3",
+        "latencyMs": 37.69,
+        "ranking": [
+          "86",
+          "73",
+          "74",
+          "61",
+          "72",
+          "34",
+          "25",
+          "49",
+          "42",
+          "36"
+        ],
+        "metadata": [],
+        "descriptions": []
+      }
+    ],
+    "calibrated": [
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 0,
+        "requestId": "4fdce613-d92c-4f25-a64a-5f31af7afced",
+        "latencyMs": 617.36,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 0,
+        "requestId": "5908540f-029c-49a0-a037-0ec7a8b1dc05",
+        "latencyMs": 65.18,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 0,
+        "requestId": "7e4f2d73-f883-4163-8627-b6f50c7b6089",
+        "latencyMs": 79.12,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 0,
+        "requestId": "b75955f6-3bf4-4a55-9330-80efa06eb937",
+        "latencyMs": 55.41,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 0,
+        "requestId": "e7b33648-d29e-4e34-b6b5-01865b1f2ccc",
+        "latencyMs": 47.77,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 0,
+        "requestId": "6cd922c6-9e9f-4185-9bef-45c0b319d254",
+        "latencyMs": 51.59,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 0,
+        "requestId": "b823109b-6d3c-42ec-b0ed-927d6f192290",
+        "latencyMs": 55.24,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 0,
+        "requestId": "4a75b113-8d83-476d-8e12-a90e06e4c6a1",
+        "latencyMs": 45.76,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 0,
+        "requestId": "a0be3638-05ea-4e31-8b6f-c53cf81be86a",
+        "latencyMs": 45.02,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 0,
+        "requestId": "ab614a2f-c9e0-4205-8eb3-9745e528624b",
+        "latencyMs": 39.21,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 1,
+        "requestId": "6965b12e-e9f1-4c2a-9985-6193ab55e781",
+        "latencyMs": 46.46,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 1,
+        "requestId": "c975c74c-3bd1-45b2-904e-e4a3c73b3eea",
+        "latencyMs": 48.52,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 1,
+        "requestId": "114e9912-890a-46be-8d5a-182d7abe96ee",
+        "latencyMs": 62.51,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 1,
+        "requestId": "7496cd30-a507-4b6f-943b-afe9d6749597",
+        "latencyMs": 38.93,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 1,
+        "requestId": "23e12bb7-8900-45eb-8104-2c6d6760823b",
+        "latencyMs": 35.45,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 1,
+        "requestId": "bf538489-a1f4-4c9c-ab97-4b3f805460a5",
+        "latencyMs": 39.14,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 1,
+        "requestId": "11763eb6-0c36-4b25-9c78-b9d831434370",
+        "latencyMs": 42.27,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 1,
+        "requestId": "0b085dd4-46eb-43f8-bf6b-498653fdb8b0",
+        "latencyMs": 37.34,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 1,
+        "requestId": "99c5a9d4-c4a6-4a0e-9ee7-a2644958ebb3",
+        "latencyMs": 63.01,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 1,
+        "requestId": "536f594e-b879-4ed6-991b-69a8cd68d9eb",
+        "latencyMs": 37.46,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 2,
+        "requestId": "62c6e922-3855-4e27-a59f-33ae319bc66a",
+        "latencyMs": 39.19,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 2,
+        "requestId": "1681c3b4-990e-42bc-8789-79dd0e55765d",
+        "latencyMs": 37.54,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 2,
+        "requestId": "c909139c-df0b-4af7-b1f6-9bf6792a31e7",
+        "latencyMs": 33.06,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 2,
+        "requestId": "ea074ab1-1aa6-48d7-a0e0-a0ae43ea2b8b",
+        "latencyMs": 36.01,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 2,
+        "requestId": "4970c6d6-4b9b-4ab8-95ff-726e6cb42fd1",
+        "latencyMs": 56.35,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 2,
+        "requestId": "329aebcd-60e7-4878-9875-6b65f762ea56",
+        "latencyMs": 36.84,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 2,
+        "requestId": "e1253c3c-2f0c-4b19-8eab-d51c67b041b4",
+        "latencyMs": 31.73,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 2,
+        "requestId": "ed3a879c-de36-42fb-8932-1d47cf79e850",
+        "latencyMs": 34.05,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 2,
+        "requestId": "0323d108-c79d-45c9-aa76-e667ca51b31d",
+        "latencyMs": 30.29,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 2,
+        "requestId": "431e7294-6ec5-4a6f-b164-95d6d1893a80",
+        "latencyMs": 36.46,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Cho mình xem ảnh có máy bay nhé",
+        "round": 3,
+        "requestId": "523526b7-10f7-4ccb-9fb3-2e8643b00939",
+        "latencyMs": 50.89,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Mình nhớ có tấm chụp một con voi",
+        "round": 3,
+        "requestId": "743d1e6a-04a8-44a9-b5f6-d21da4e0bea1",
+        "latencyMs": 40.55,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm ảnh có cả xe đạp lẫn chó",
+        "round": 3,
+        "requestId": "5f396a0e-7767-409a-afdb-120dfc585897",
+        "latencyMs": 29.78,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Xe tải và ô tô con cùng xuất hiện trong hình nào?",
+        "round": 3,
+        "requestId": "018112db-4b7c-4e65-83bd-73fce722c8ac",
+        "latencyMs": 31.32,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có ảnh nào thấy mèo không nhỉ?",
+        "round": 3,
+        "requestId": "1d7818b7-21bb-4b20-bfb6-dfaa39b7cf2f",
+        "latencyMs": 30.48,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim hinh co xe buyt",
+        "round": 3,
+        "requestId": "c463f871-2e4f-4202-8c7f-91562a21bb54",
+        "latencyMs": 30.74,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tấm nào có cả người và máy bay vậy?",
+        "round": 3,
+        "requestId": "9d48ac6c-e62f-4f81-899f-94f1d2d81c5a",
+        "latencyMs": 31.33,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Tìm giúp mình mấy tấm có cún với",
+        "round": 3,
+        "requestId": "cae5b1c8-9412-4ab4-84c3-48e23c5a8568",
+        "latencyMs": 31.55,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "Có tấm nào chụp hươu cao cổ không?",
+        "round": 3,
+        "requestId": "0fb41a74-4cd4-48ce-84ca-504ab8f60d10",
+        "latencyMs": 54.59,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tim lai hinh co xe may",
+        "round": 3,
+        "requestId": "0644add4-d6ea-4490-ab39-cff7b4220152",
+        "latencyMs": 29.87,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      }
+    ]
+  }
+}

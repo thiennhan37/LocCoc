@@ -14,6 +14,9 @@ function fixture() {
     globalSearchIds: vi.fn().mockResolvedValue(['target']),
     rankSearchIds: vi.fn().mockResolvedValue(['target']),
     createSession: vi.fn().mockResolvedValue('session:0'),
+    firstRecommendationPage: vi.fn().mockResolvedValue({
+      data: [{ id: 'target' }], hasMore: false, nextCursor: null, degraded: false,
+    }),
     page: vi.fn().mockResolvedValue({
       data: [{ id: 'target' }],
       hasMore: false,
@@ -21,6 +24,7 @@ function fixture() {
       degraded: false,
     }),
     enqueue: vi.fn(),
+    recommendationMutuals: vi.fn().mockResolvedValue(new Map()),
     mutual: vi.fn().mockResolvedValue({
       state: 'available',
       count: 1,
@@ -29,7 +33,7 @@ function fixture() {
   };
   const social = {
     ready: vi.fn(),
-    summary: vi.fn().mockResolvedValue({ friendCount: 1 }),
+    hasRecommendationFriends: vi.fn().mockResolvedValue(true),
     profile: vi.fn(),
   };
   const graph = {
@@ -39,6 +43,7 @@ function fixture() {
   const runtime = {
     fresh: true,
     mutualAvailable: true,
+    recommendationSession: '__recommendations',
     markGraphFailure: vi.fn(),
     cache: vi
       .fn<() => Promise<{ ids: string[] } | null>>()
@@ -77,6 +82,23 @@ describe('discovery degradation boundaries', () => {
       (await f.service.search('viewer', { q: 'Nguyễn', limit: 20 })).data,
     ).toEqual([]);
   });
+  it('keeps recommendation order, filters newly ineligible IDs and propagates batch failures', async () => {
+    const f = fixture();
+    f.repo.firstRecommendationPage.mockResolvedValue({
+      data: [{ id: 'second' }, { id: 'removed' }, { id: 'first' }],
+      hasMore: false, nextCursor: null, degraded: false,
+    });
+    const evidence = { state: 'hidden', count: null, data: [] };
+    f.repo.recommendationMutuals.mockResolvedValueOnce(new Map([
+      ['first', evidence], ['second', evidence],
+    ]));
+    const result = await f.service.recommendations('viewer', { limit: 20 });
+    expect(result.data.map((p) => p.id)).toEqual(['second', 'first']);
+    expect(f.repo.mutual).not.toHaveBeenCalled();
+    expect(f.repo.recommendationMutuals).toHaveBeenCalledTimes(1);
+    f.repo.recommendationMutuals.mockRejectedValueOnce(new Error('DB unavailable'));
+    await expect(f.service.recommendations('viewer', { limit: 20 })).rejects.toThrow('DB unavailable');
+  });
   it('marks search degraded when graph mutual lookup fails after candidate retrieval', async () => {
     const f = fixture();
     f.graph.mutualCandidates.mockRejectedValueOnce(new Error('offline'));
@@ -113,6 +135,20 @@ describe('discovery degradation boundaries', () => {
       f.service.search('viewer', { q: 'Nguyễn', limit: 20 }),
     ).rejects.toMatchObject({ status: 429 });
   });
+  it('only uses the fast path for fresh recommendations and revalidates every cursor', async () => {
+    const f = fixture();
+    await f.service.recommendations('viewer', { limit: 20 });
+    expect(f.repo.firstRecommendationPage).toHaveBeenCalledExactlyOnceWith(
+      'viewer', '__recommendations', ['target'], 20,
+    );
+    expect(f.repo.createSession).not.toHaveBeenCalled();
+    expect(f.repo.page).not.toHaveBeenCalled();
+    await f.service.recommendations('viewer', { limit: 20, cursor: 'session:20' });
+    expect(f.repo.page).toHaveBeenCalledExactlyOnceWith(
+      'viewer', '__recommendations', 'session:20', 20, true,
+    );
+    expect(f.repo.firstRecommendationPage).toHaveBeenCalledTimes(1);
+  });
   it('uses valid cached suggestions during graph outage within the serving budget', async () => {
     const f = fixture();
     f.runtime.mutualAvailable = false;
@@ -134,7 +170,7 @@ describe('discovery degradation boundaries', () => {
     expect(
       (await f.service.recommendations('viewer', { limit: 20 })).state,
     ).toBe('maintenance');
-    f.repo.page.mockRejectedValueOnce(new Error('PostgreSQL offline'));
+    f.repo.firstRecommendationPage.mockRejectedValueOnce(new Error('PostgreSQL offline'));
     await expect(
       f.service.recommendations('viewer', { limit: 20 }),
     ).rejects.toThrow('PostgreSQL offline');
@@ -150,7 +186,7 @@ describe('discovery degradation boundaries', () => {
   });
   it('returns cold-start guidance for users without friends', async () => {
     const f = fixture();
-    f.social.summary.mockResolvedValue({ friendCount: 0 });
+    f.social.hasRecommendationFriends.mockResolvedValue(false);
     expect(
       (await f.service.recommendations('viewer', { limit: 20 })).state,
     ).toBe('cold_start');

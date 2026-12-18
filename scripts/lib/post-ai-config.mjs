@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 
-const sharedKeys = ['SEMANTIC_SEARCH_ENABLED', 'AI_SERVICE_TOKEN', 'AI_ACTOR_SECRET', 'EMBEDDING_DIM'];
+const sharedKeys = ['SEMANTIC_SEARCH_ENABLED', 'IMAGE_DESCRIPTION_ENABLED', 'AI_SERVICE_TOKEN', 'AI_ACTOR_SECRET', 'EMBEDDING_DIM'];
 
 // Only the internal protocol settings cross service boundaries. Provider keys,
 // budgets and storage credentials stay in their owning service.

@@ -1,0 +1,2424 @@
+{
+  "config": {
+    "weight": 1,
+    "threshold": 0.016393442622950824
+  },
+  "validation": [
+    "người",
+    "xe",
+    "chó",
+    "hoa",
+    "tàu vũ trụ"
+  ],
+  "qrels": {
+    "người": {
+      "person_man": 2,
+      "person_woman": 2,
+      "person_outdoors": 2,
+      "cycling": 2,
+      "cat_home": 1
+    },
+    "xe": {
+      "cycling": 2,
+      "bicycle_road": 2,
+      "bicycle_city": 2,
+      "car_dark": 2,
+      "car_sport": 2
+    },
+    "xe đạp": {
+      "cycling": 2,
+      "bicycle_road": 2,
+      "bicycle_city": 2
+    },
+    "chó": {
+      "dog_golden": 2,
+      "dog_small": 2
+    },
+    "mèo": {
+      "cat_home": 2,
+      "cat_portrait": 2
+    },
+    "cà phê": {
+      "coffee_beans": 2,
+      "coffee_cup": 1
+    },
+    "hoa": {
+      "flowers": 2
+    },
+    "tàu vũ trụ": {},
+    "máy bay": {},
+    "đàn piano": {}
+  },
+  "variants": {
+    "A": {
+      "rows": [
+        {
+          "query": "người",
+          "top": [
+            "mountains",
+            "food_table",
+            "person_man",
+            "person_woman",
+            "cat_home",
+            "dog_small",
+            "cat_portrait",
+            "flowers",
+            "person_outdoors",
+            "coffee_beans"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 0.75,
+            "ndcg10": 0.5057158664073373,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe",
+          "top": [
+            "car_dark",
+            "car_sport",
+            "cycling",
+            "bicycle_city",
+            "landscape",
+            "cat_home",
+            "person_outdoors",
+            "bicycle_road",
+            "cat_portrait",
+            "coffee_beans"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 0.975788054854922,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe đạp",
+          "top": [
+            "bicycle_road",
+            "bicycle_city",
+            "cycling",
+            "car_dark",
+            "car_sport",
+            "cat_home",
+            "food_salad",
+            "flowers",
+            "dog_golden",
+            "dog_small"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "chó",
+          "top": [
+            "dog_golden",
+            "dog_small",
+            "cat_home",
+            "cat_portrait",
+            "car_sport",
+            "bicycle_city",
+            "food_table",
+            "car_dark",
+            "coffee_beans",
+            "food_salad"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "mèo",
+          "top": [
+            "cat_home",
+            "cat_portrait",
+            "dog_small",
+            "dog_golden",
+            "coffee_beans",
+            "food_table",
+            "bicycle_city",
+            "car_dark",
+            "flowers",
+            "mountains"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "cà phê",
+          "top": [
+            "coffee_beans",
+            "coffee_cup",
+            "cat_home",
+            "food_table",
+            "food_salad",
+            "cat_portrait",
+            "dog_small",
+            "bicycle_city",
+            "car_dark",
+            "mountains"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "hoa",
+          "top": [
+            "flowers",
+            "dog_golden",
+            "cat_home",
+            "food_table",
+            "food_salad",
+            "cycling",
+            "coffee_beans",
+            "person_woman",
+            "mountains",
+            "plants"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "tàu vũ trụ",
+          "top": [
+            "car_sport",
+            "bicycle_city",
+            "bicycle_road",
+            "car_dark",
+            "mountains",
+            "flowers",
+            "dog_small",
+            "cat_portrait",
+            "food_salad",
+            "cycling"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "máy bay",
+          "top": [
+            "car_sport",
+            "car_dark",
+            "bicycle_road",
+            "cat_portrait",
+            "food_table",
+            "food_salad",
+            "dog_small",
+            "bicycle_city",
+            "cat_home",
+            "flowers"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "đàn piano",
+          "top": [
+            "cat_home",
+            "car_sport",
+            "bicycle_road",
+            "coffee_beans",
+            "flowers",
+            "person_outdoors",
+            "car_dark",
+            "cat_portrait",
+            "mountains",
+            "dog_golden"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ],
+      "test": {
+        "p3": 0.6666666666666666,
+        "recall10": 1.0,
+        "ndcg10": 1.0,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      },
+      "validation": {
+        "p3": 0.5833333333333334,
+        "recall10": 0.9375,
+        "ndcg10": 0.8703759803155648,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      }
+    },
+    "B": {
+      "rows": [
+        {
+          "query": "người",
+          "top": [
+            "person_man",
+            "person_outdoors",
+            "person_woman",
+            "cat_home",
+            "cat_portrait",
+            "flowers",
+            "mountains",
+            "car_sport",
+            "bicycle_road",
+            "dog_golden"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 0.75,
+            "ndcg10": 0.8453596772450142,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe",
+          "top": [
+            "car_dark",
+            "car_sport",
+            "bicycle_road",
+            "landscape",
+            "bicycle_city",
+            "cycling",
+            "cat_home",
+            "food_salad",
+            "person_outdoors",
+            "dog_golden"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 0.9747429528567879,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe đạp",
+          "top": [
+            "bicycle_city",
+            "bicycle_road",
+            "cycling",
+            "cat_home",
+            "car_dark",
+            "car_sport",
+            "flowers",
+            "food_salad",
+            "dog_golden",
+            "plants"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "chó",
+          "top": [
+            "dog_golden",
+            "dog_small",
+            "cat_home",
+            "cat_portrait",
+            "bicycle_city",
+            "car_sport",
+            "flowers",
+            "bicycle_road",
+            "person_outdoors",
+            "coffee_beans"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "mèo",
+          "top": [
+            "cat_home",
+            "cat_portrait",
+            "coffee_beans",
+            "car_dark",
+            "dog_small",
+            "dog_golden",
+            "person_outdoors",
+            "flowers",
+            "car_sport",
+            "bicycle_city"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "cà phê",
+          "top": [
+            "coffee_beans",
+            "coffee_cup",
+            "cat_portrait",
+            "cat_home",
+            "food_table",
+            "food_salad",
+            "bicycle_city",
+            "dog_golden",
+            "plants",
+            "car_sport"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "hoa",
+          "top": [
+            "flowers",
+            "dog_golden",
+            "cat_home",
+            "plants",
+            "person_outdoors",
+            "food_salad",
+            "food_table",
+            "coffee_beans",
+            "car_dark",
+            "cat_portrait"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "tàu vũ trụ",
+          "top": [
+            "bicycle_road",
+            "car_sport",
+            "car_dark",
+            "bicycle_city",
+            "person_woman",
+            "dog_small",
+            "cat_portrait",
+            "flowers",
+            "food_table",
+            "mountains"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "máy bay",
+          "top": [
+            "car_sport",
+            "bicycle_road",
+            "car_dark",
+            "bicycle_city",
+            "cat_portrait",
+            "coffee_beans",
+            "person_outdoors",
+            "food_salad",
+            "cat_home",
+            "mountains"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "đàn piano",
+          "top": [
+            "cat_home",
+            "coffee_beans",
+            "flowers",
+            "car_dark",
+            "person_outdoors",
+            "cat_portrait",
+            "bicycle_road",
+            "car_sport",
+            "mountains",
+            "person_woman"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ],
+      "test": {
+        "p3": 0.6666666666666666,
+        "recall10": 1.0,
+        "ndcg10": 1.0,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      },
+      "validation": {
+        "p3": 0.75,
+        "recall10": 0.9375,
+        "ndcg10": 0.9550256575254505,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      }
+    },
+    "C": {
+      "rows": [
+        {
+          "query": "người",
+          "top": [
+            "person_man",
+            "person_woman",
+            "person_outdoors",
+            "cat_home",
+            "mountains",
+            "dog_small",
+            "coffee_cup",
+            "cycling",
+            "cat_portrait",
+            "flowers"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 0.9626085769262174,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe",
+          "top": [
+            "car_sport",
+            "landscape",
+            "car_dark",
+            "bicycle_road",
+            "bicycle_city",
+            "cycling",
+            "cat_home",
+            "food_salad",
+            "person_outdoors",
+            "dog_golden"
+          ],
+          "best": 0.03225806451612903,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.9068250379649667,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe đạp",
+          "top": [
+            "bicycle_city",
+            "bicycle_road",
+            "cycling",
+            "cat_home",
+            "car_dark",
+            "car_sport",
+            "flowers",
+            "food_salad",
+            "dog_golden",
+            "plants"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "chó",
+          "top": [
+            "dog_golden",
+            "dog_small",
+            "cat_home",
+            "cat_portrait",
+            "bicycle_city",
+            "car_sport",
+            "flowers",
+            "bicycle_road",
+            "person_outdoors",
+            "coffee_beans"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "mèo",
+          "top": [
+            "cat_home",
+            "cat_portrait",
+            "coffee_beans",
+            "car_dark",
+            "dog_small",
+            "dog_golden",
+            "person_outdoors",
+            "flowers",
+            "car_sport",
+            "bicycle_city"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "cà phê",
+          "top": [
+            "coffee_beans",
+            "coffee_cup",
+            "cat_portrait",
+            "cat_home",
+            "food_table",
+            "food_salad",
+            "bicycle_city",
+            "dog_golden",
+            "plants",
+            "car_sport"
+          ],
+          "best": 0.03252247488101534,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "hoa",
+          "top": [
+            "flowers",
+            "dog_golden",
+            "cat_home",
+            "plants",
+            "person_outdoors",
+            "food_salad",
+            "food_table",
+            "coffee_beans",
+            "car_dark",
+            "cat_portrait"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "tàu vũ trụ",
+          "top": [
+            "bicycle_road",
+            "car_sport",
+            "car_dark",
+            "bicycle_city",
+            "person_woman",
+            "dog_small",
+            "cat_portrait",
+            "flowers",
+            "food_table",
+            "mountains"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "máy bay",
+          "top": [
+            "car_sport",
+            "bicycle_road",
+            "car_dark",
+            "bicycle_city",
+            "cat_portrait",
+            "coffee_beans",
+            "person_outdoors",
+            "food_salad",
+            "cat_home",
+            "mountains"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "đàn piano",
+          "top": [
+            "cat_home",
+            "coffee_beans",
+            "flowers",
+            "car_dark",
+            "person_outdoors",
+            "cat_portrait",
+            "bicycle_road",
+            "car_sport",
+            "mountains",
+            "person_woman"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ],
+      "test": {
+        "p3": 0.6666666666666666,
+        "recall10": 1.0,
+        "ndcg10": 1.0,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      },
+      "validation": {
+        "p3": 0.6666666666666666,
+        "recall10": 1.0,
+        "ndcg10": 0.967358403722796,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      }
+    },
+    "E0_rank": {
+      "rows": [
+        {
+          "query": "người",
+          "top": [
+            "person_man",
+            "person_woman",
+            "person_outdoors",
+            "cat_home",
+            "mountains",
+            "dog_small",
+            "coffee_cup",
+            "cycling",
+            "cat_portrait",
+            "flowers"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 0.9626085769262174,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe",
+          "top": [
+            "car_sport",
+            "landscape",
+            "car_dark",
+            "bicycle_road",
+            "bicycle_city",
+            "cycling",
+            "cat_home",
+            "food_salad",
+            "person_outdoors",
+            "dog_golden"
+          ],
+          "best": 0.03225806451612903,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.9068250379649667,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe đạp",
+          "top": [
+            "bicycle_city",
+            "bicycle_road",
+            "cycling",
+            "cat_home",
+            "car_dark",
+            "car_sport",
+            "flowers",
+            "food_salad",
+            "dog_golden",
+            "plants"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "chó",
+          "top": [
+            "dog_golden",
+            "dog_small",
+            "cat_home",
+            "cat_portrait",
+            "bicycle_city",
+            "car_sport",
+            "flowers",
+            "bicycle_road",
+            "person_outdoors",
+            "coffee_beans"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "mèo",
+          "top": [
+            "cat_home",
+            "cat_portrait",
+            "coffee_beans",
+            "car_dark",
+            "dog_small",
+            "dog_golden",
+            "person_outdoors",
+            "flowers",
+            "car_sport",
+            "bicycle_city"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "cà phê",
+          "top": [
+            "coffee_beans",
+            "coffee_cup",
+            "cat_portrait",
+            "cat_home",
+            "food_table",
+            "food_salad",
+            "bicycle_city",
+            "dog_golden",
+            "plants",
+            "car_sport"
+          ],
+          "best": 0.03252247488101534,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "hoa",
+          "top": [
+            "flowers",
+            "dog_golden",
+            "cat_home",
+            "plants",
+            "person_outdoors",
+            "food_salad",
+            "food_table",
+            "coffee_beans",
+            "car_dark",
+            "cat_portrait"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "tàu vũ trụ",
+          "top": [
+            "bicycle_road",
+            "car_sport",
+            "car_dark",
+            "bicycle_city",
+            "person_woman",
+            "dog_small",
+            "cat_portrait",
+            "flowers",
+            "food_table",
+            "mountains"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "máy bay",
+          "top": [
+            "car_sport",
+            "bicycle_road",
+            "car_dark",
+            "bicycle_city",
+            "cat_portrait",
+            "coffee_beans",
+            "person_outdoors",
+            "food_salad",
+            "cat_home",
+            "mountains"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "đàn piano",
+          "top": [
+            "cat_home",
+            "coffee_beans",
+            "flowers",
+            "car_dark",
+            "person_outdoors",
+            "cat_portrait",
+            "bicycle_road",
+            "car_sport",
+            "mountains",
+            "person_woman"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ],
+      "test": {
+        "p3": 0.6666666666666666,
+        "recall10": 1.0,
+        "ndcg10": 1.0,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      },
+      "validation": {
+        "p3": 0.6666666666666666,
+        "recall10": 1.0,
+        "ndcg10": 0.967358403722796,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      }
+    },
+    "E0": {
+      "rows": [
+        {
+          "query": "người",
+          "top": [
+            "person_man",
+            "person_woman",
+            "person_outdoors",
+            "cat_home",
+            "mountains",
+            "dog_small",
+            "coffee_cup",
+            "cycling"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 0.9626085769262174,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe",
+          "top": [
+            "car_sport",
+            "landscape",
+            "car_dark",
+            "bicycle_road",
+            "bicycle_city",
+            "cycling"
+          ],
+          "best": 0.03225806451612903,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.9068250379649667,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe đạp",
+          "top": [
+            "bicycle_city",
+            "bicycle_road",
+            "cycling"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "chó",
+          "top": [
+            "dog_golden",
+            "dog_small"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "mèo",
+          "top": [
+            "cat_home",
+            "cat_portrait"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "cà phê",
+          "top": [
+            "coffee_beans",
+            "coffee_cup"
+          ],
+          "best": 0.03252247488101534,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "hoa",
+          "top": [
+            "flowers",
+            "dog_golden"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "tàu vũ trụ",
+          "top": [],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "query": "máy bay",
+          "top": [],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "query": "đàn piano",
+          "top": [],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 0
+          }
+        }
+      ],
+      "test": {
+        "p3": 0.6666666666666666,
+        "recall10": 1.0,
+        "ndcg10": 1.0,
+        "falseEmpty": 0.0,
+        "falseAnswer": 0.0
+      },
+      "validation": {
+        "p3": 0.6666666666666666,
+        "recall10": 1.0,
+        "ndcg10": 0.967358403722796,
+        "falseEmpty": 0.0,
+        "falseAnswer": 0.0
+      }
+    },
+    "D2": {
+      "rows": [
+        {
+          "query": "người",
+          "top": [
+            "person_man",
+            "person_woman",
+            "mountains",
+            "person_outdoors",
+            "cat_home",
+            "dog_small",
+            "coffee_cup",
+            "cycling",
+            "food_table",
+            "cat_portrait"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.9314137904356795,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe",
+          "top": [
+            "car_sport",
+            "landscape",
+            "car_dark",
+            "bicycle_road",
+            "bicycle_city",
+            "cycling",
+            "cat_home",
+            "person_outdoors",
+            "food_salad",
+            "cat_portrait"
+          ],
+          "best": 0.03225806451612903,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.9068250379649667,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe đạp",
+          "top": [
+            "bicycle_city",
+            "bicycle_road",
+            "cycling",
+            "car_dark",
+            "cat_home",
+            "car_sport",
+            "flowers",
+            "food_salad",
+            "dog_golden",
+            "dog_small"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "chó",
+          "top": [
+            "dog_golden",
+            "dog_small",
+            "cat_home",
+            "cat_portrait",
+            "bicycle_city",
+            "car_sport",
+            "flowers",
+            "food_table",
+            "bicycle_road",
+            "car_dark"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "mèo",
+          "top": [
+            "cat_home",
+            "cat_portrait",
+            "dog_small",
+            "coffee_beans",
+            "car_dark",
+            "dog_golden",
+            "food_table",
+            "person_outdoors",
+            "bicycle_city",
+            "flowers"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "cà phê",
+          "top": [
+            "coffee_beans",
+            "coffee_cup",
+            "cat_home",
+            "cat_portrait",
+            "food_table",
+            "food_salad",
+            "bicycle_city",
+            "dog_small",
+            "dog_golden",
+            "car_dark"
+          ],
+          "best": 0.03252247488101534,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "hoa",
+          "top": [
+            "flowers",
+            "dog_golden",
+            "cat_home",
+            "plants",
+            "food_table",
+            "person_outdoors",
+            "food_salad",
+            "cycling",
+            "coffee_beans",
+            "person_woman"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "tàu vũ trụ",
+          "top": [
+            "bicycle_road",
+            "car_sport",
+            "bicycle_city",
+            "car_dark",
+            "person_woman",
+            "mountains",
+            "dog_small",
+            "flowers",
+            "cat_portrait",
+            "food_salad"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "máy bay",
+          "top": [
+            "car_sport",
+            "bicycle_road",
+            "car_dark",
+            "bicycle_city",
+            "cat_portrait",
+            "food_table",
+            "coffee_beans",
+            "food_salad",
+            "person_outdoors",
+            "dog_small"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "đàn piano",
+          "top": [
+            "cat_home",
+            "car_sport",
+            "coffee_beans",
+            "bicycle_road",
+            "flowers",
+            "car_dark",
+            "person_outdoors",
+            "cat_portrait",
+            "mountains",
+            "person_woman"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ],
+      "test": {
+        "p3": 0.6666666666666666,
+        "recall10": 1.0,
+        "ndcg10": 1.0,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      },
+      "validation": {
+        "p3": 0.5833333333333334,
+        "recall10": 1.0,
+        "ndcg10": 0.9595597071001616,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      }
+    },
+    "D": {
+      "rows": [
+        {
+          "query": "người",
+          "top": [
+            "person_man",
+            "person_woman",
+            "mountains",
+            "person_outdoors",
+            "cat_home",
+            "dog_small",
+            "coffee_cup",
+            "cycling",
+            "food_table",
+            "cat_portrait"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.9314137904356795,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe",
+          "top": [
+            "landscape",
+            "car_sport",
+            "cycling",
+            "car_dark",
+            "bicycle_road",
+            "bicycle_city",
+            "cat_home",
+            "person_outdoors",
+            "food_salad",
+            "food_table"
+          ],
+          "best": 0.032266458495966696,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.7816510974258781,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe đạp",
+          "top": [
+            "bicycle_city",
+            "bicycle_road",
+            "cycling",
+            "car_dark",
+            "cat_home",
+            "car_sport",
+            "flowers",
+            "food_salad",
+            "dog_golden",
+            "dog_small"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "chó",
+          "top": [
+            "dog_golden",
+            "dog_small",
+            "cat_home",
+            "cat_portrait",
+            "bicycle_city",
+            "car_sport",
+            "flowers",
+            "food_table",
+            "bicycle_road",
+            "car_dark"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "mèo",
+          "top": [
+            "cat_home",
+            "cat_portrait",
+            "dog_small",
+            "coffee_beans",
+            "car_dark",
+            "dog_golden",
+            "food_table",
+            "person_outdoors",
+            "bicycle_city",
+            "flowers"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "cà phê",
+          "top": [
+            "coffee_beans",
+            "coffee_cup",
+            "cat_home",
+            "cat_portrait",
+            "food_table",
+            "food_salad",
+            "bicycle_city",
+            "dog_small",
+            "dog_golden",
+            "car_dark"
+          ],
+          "best": 0.03252247488101534,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "hoa",
+          "top": [
+            "flowers",
+            "dog_golden",
+            "cat_home",
+            "plants",
+            "food_table",
+            "person_outdoors",
+            "food_salad",
+            "cycling",
+            "coffee_beans",
+            "person_woman"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "tàu vũ trụ",
+          "top": [
+            "bicycle_road",
+            "car_sport",
+            "bicycle_city",
+            "car_dark",
+            "person_woman",
+            "mountains",
+            "dog_small",
+            "flowers",
+            "cat_portrait",
+            "food_salad"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "máy bay",
+          "top": [
+            "car_sport",
+            "bicycle_road",
+            "car_dark",
+            "bicycle_city",
+            "cat_portrait",
+            "food_table",
+            "coffee_beans",
+            "food_salad",
+            "person_outdoors",
+            "dog_small"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "đàn piano",
+          "top": [
+            "cat_home",
+            "car_sport",
+            "coffee_beans",
+            "bicycle_road",
+            "flowers",
+            "car_dark",
+            "person_outdoors",
+            "cat_portrait",
+            "mountains",
+            "person_woman"
+          ],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ],
+      "test": {
+        "p3": 0.6666666666666666,
+        "recall10": 1.0,
+        "ndcg10": 1.0,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      },
+      "validation": {
+        "p3": 0.5833333333333334,
+        "recall10": 1.0,
+        "ndcg10": 0.9282662219653894,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      }
+    },
+    "E": {
+      "rows": [
+        {
+          "query": "người",
+          "top": [
+            "person_man",
+            "person_woman",
+            "mountains",
+            "person_outdoors",
+            "cat_home",
+            "dog_small",
+            "coffee_cup",
+            "cycling"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.9314137904356795,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe",
+          "top": [
+            "landscape",
+            "car_sport",
+            "cycling",
+            "car_dark",
+            "bicycle_road",
+            "bicycle_city"
+          ],
+          "best": 0.032266458495966696,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.7816510974258781,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "xe đạp",
+          "top": [
+            "bicycle_city",
+            "bicycle_road",
+            "cycling"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "chó",
+          "top": [
+            "dog_golden",
+            "dog_small"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "mèo",
+          "top": [
+            "cat_home",
+            "cat_portrait"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "cà phê",
+          "top": [
+            "coffee_beans",
+            "coffee_cup"
+          ],
+          "best": 0.03252247488101534,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "hoa",
+          "top": [
+            "flowers",
+            "dog_golden"
+          ],
+          "best": 0.03278688524590164,
+          "metrics": {
+            "p3": 0.3333333333333333,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "tàu vũ trụ",
+          "top": [],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "query": "máy bay",
+          "top": [],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "query": "đàn piano",
+          "top": [],
+          "best": 0.01639344262295082,
+          "metrics": {
+            "falseAnswer": 0
+          }
+        }
+      ],
+      "test": {
+        "p3": 0.6666666666666666,
+        "recall10": 1.0,
+        "ndcg10": 1.0,
+        "falseEmpty": 0.0,
+        "falseAnswer": 0.0
+      },
+      "validation": {
+        "p3": 0.5833333333333334,
+        "recall10": 1.0,
+        "ndcg10": 0.9282662219653894,
+        "falseEmpty": 0.0,
+        "falseAnswer": 0.0
+      }
+    }
+  },
+  "latencyMs": {
+    "B": {
+      "firstPass": {
+        "n": 10,
+        "p50": 42.28,
+        "p95": 332.38649999999944
+      },
+      "repeat": {
+        "n": 30,
+        "p50": 30.07,
+        "p95": 39.51549999999999
+      }
+    },
+    "C": {
+      "firstPass": {
+        "n": 10,
+        "p50": 50.435,
+        "p95": 451.93999999999926
+      },
+      "repeat": {
+        "n": 30,
+        "p50": 33.695,
+        "p95": 44.49299999999999
+      }
+    },
+    "E0": {
+      "firstPass": {
+        "n": 10,
+        "p50": 45.29,
+        "p95": 393.8949999999994
+      },
+      "repeat": {
+        "n": 30,
+        "p50": 34.065,
+        "p95": 39.2235
+      }
+    },
+    "ingestDescription": {
+      "n": 20,
+      "p50": 2617.0,
+      "p95": 3633.6000000000004
+    },
+    "ingestNativeImage": {
+      "n": 20,
+      "p50": 1594.0,
+      "p95": 2211.75
+    },
+    "nativeVI": {
+      "n": 11,
+      "p50": 590.0,
+      "p95": 1004.0
+    },
+    "translationAndEmbedding": {
+      "n": 11,
+      "p50": 1498.0,
+      "p95": 2162.5
+    }
+  },
+  "classification": {
+    "person": {
+      "tp": 4,
+      "fp": [
+        "cat_home",
+        "coffee_cup",
+        "mountains"
+      ],
+      "fn": [],
+      "precision": 0.5714285714285714,
+      "recall": 1.0
+    },
+    "animal": {
+      "tp": 4,
+      "fp": [],
+      "fn": [],
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "vehicle": {
+      "tp": 5,
+      "fp": [
+        "landscape"
+      ],
+      "fn": [],
+      "precision": 0.8333333333333334,
+      "recall": 1.0
+    },
+    "food": {
+      "tp": 3,
+      "fp": [],
+      "fn": [],
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "plant": {
+      "tp": 2,
+      "fp": [],
+      "fn": [],
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "landscape": {
+      "tp": 1,
+      "fp": [
+        "cycling"
+      ],
+      "fn": [
+        "landscape"
+      ],
+      "precision": 0.5,
+      "recall": 0.5
+    }
+  },
+  "subjectClassification": {
+    "bicycle": {
+      "support": 3,
+      "predicted": 2,
+      "precision": 1.0,
+      "recall": 0.6666666666666666,
+      "fp": [],
+      "fn": [
+        "cycling"
+      ]
+    },
+    "car": {
+      "support": 2,
+      "predicted": 2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "fp": [],
+      "fn": []
+    },
+    "dog": {
+      "support": 2,
+      "predicted": 2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "fp": [],
+      "fn": []
+    },
+    "cat": {
+      "support": 2,
+      "predicted": 2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "fp": [],
+      "fn": []
+    },
+    "flower": {
+      "support": 1,
+      "predicted": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "fp": [],
+      "fn": []
+    }
+  },
+  "challenge": {
+    "B": {
+      "summary": {
+        "p3": 0.75,
+        "recall10": 1.0,
+        "ndcg10": 0.9967862900544058,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      },
+      "rows": [
+        {
+          "query": "ô tô",
+          "top": [
+            "car_dark",
+            "car_sport",
+            "landscape",
+            "cat_home",
+            "person_outdoors",
+            "bicycle_road",
+            "dog_golden",
+            "cat_portrait",
+            "coffee_beans",
+            "cycling"
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "đồ ăn",
+          "top": [
+            "food_table",
+            "food_salad",
+            "coffee_beans",
+            "coffee_cup",
+            "cat_home",
+            "cat_portrait",
+            "flowers",
+            "dog_golden",
+            "car_sport",
+            "bicycle_city"
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "phong cảnh",
+          "top": [
+            "mountains",
+            "landscape",
+            "plants",
+            "bicycle_city",
+            "coffee_beans",
+            "car_sport",
+            "dog_golden",
+            "flowers",
+            "food_table",
+            "food_salad"
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.9871451602176229,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "chân dung",
+          "top": [
+            "person_man",
+            "person_outdoors",
+            "person_woman",
+            "flowers",
+            "mountains",
+            "cat_portrait",
+            "cat_home",
+            "dog_golden",
+            "food_salad",
+            "car_sport"
+          ],
+          "metrics": {
+            "p3": 1.0,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "tàu ngầm",
+          "top": [
+            "bicycle_city",
+            "car_sport",
+            "bicycle_road",
+            "car_dark",
+            "person_woman",
+            "food_table",
+            "food_salad",
+            "cat_portrait",
+            "cycling",
+            "cat_home"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "bàn phím",
+          "top": [
+            "cat_home",
+            "coffee_beans",
+            "bicycle_road",
+            "car_sport",
+            "cat_portrait",
+            "food_salad",
+            "flowers",
+            "dog_small",
+            "food_table",
+            "plants"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "con voi",
+          "top": [
+            "bicycle_city",
+            "bicycle_road",
+            "food_table",
+            "cat_home",
+            "dog_golden",
+            "cat_portrait",
+            "car_sport",
+            "dog_small",
+            "car_dark",
+            "food_salad"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "đèn giao thông",
+          "top": [
+            "bicycle_road",
+            "car_sport",
+            "cycling",
+            "flowers",
+            "landscape",
+            "person_woman",
+            "car_dark",
+            "food_salad",
+            "cat_home",
+            "bicycle_city"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "trực thăng",
+          "top": [
+            "car_sport",
+            "bicycle_road",
+            "car_dark",
+            "cat_portrait",
+            "cycling",
+            "dog_golden",
+            "bicycle_city",
+            "mountains",
+            "flowers",
+            "food_table"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "đàn violin",
+          "top": [
+            "cat_home",
+            "bicycle_road",
+            "car_sport",
+            "dog_golden",
+            "person_outdoors",
+            "flowers",
+            "car_dark",
+            "mountains",
+            "person_woman",
+            "food_salad"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ]
+    },
+    "C": {
+      "summary": {
+        "p3": 0.5,
+        "recall10": 1.0,
+        "ndcg10": 0.8844886885554315,
+        "falseEmpty": 0.0,
+        "falseAnswer": 1.0
+      },
+      "rows": [
+        {
+          "query": "ô tô",
+          "top": [
+            "car_dark",
+            "car_sport",
+            "landscape",
+            "cat_home",
+            "person_outdoors",
+            "bicycle_road",
+            "dog_golden",
+            "cat_portrait",
+            "coffee_beans",
+            "cycling"
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "đồ ăn",
+          "top": [
+            "food_table",
+            "food_salad",
+            "coffee_beans",
+            "coffee_cup",
+            "cat_home",
+            "cat_portrait",
+            "flowers",
+            "dog_golden",
+            "car_sport",
+            "bicycle_city"
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "phong cảnh",
+          "top": [
+            "mountains",
+            "landscape",
+            "plants",
+            "bicycle_city",
+            "coffee_beans",
+            "car_sport",
+            "dog_golden",
+            "flowers",
+            "food_table",
+            "food_salad"
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 0.9871451602176229,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "chân dung",
+          "top": [
+            "car_sport",
+            "landscape",
+            "coffee_cup",
+            "person_man",
+            "person_outdoors",
+            "person_woman",
+            "flowers",
+            "mountains",
+            "cat_portrait",
+            "cat_home"
+          ],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 1.0,
+            "ndcg10": 0.5508095940041027,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "tàu ngầm",
+          "top": [
+            "bicycle_city",
+            "car_sport",
+            "bicycle_road",
+            "car_dark",
+            "person_woman",
+            "food_table",
+            "food_salad",
+            "cat_portrait",
+            "cycling",
+            "cat_home"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "bàn phím",
+          "top": [
+            "cat_home",
+            "coffee_beans",
+            "bicycle_road",
+            "car_sport",
+            "cat_portrait",
+            "food_salad",
+            "flowers",
+            "dog_small",
+            "food_table",
+            "plants"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "con voi",
+          "top": [
+            "bicycle_city",
+            "bicycle_road",
+            "food_table",
+            "cat_home",
+            "dog_golden",
+            "cat_portrait",
+            "car_sport",
+            "dog_small",
+            "car_dark",
+            "food_salad"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "đèn giao thông",
+          "top": [
+            "bicycle_road",
+            "car_sport",
+            "cycling",
+            "flowers",
+            "landscape",
+            "person_woman",
+            "car_dark",
+            "food_salad",
+            "cat_home",
+            "bicycle_city"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "trực thăng",
+          "top": [
+            "car_sport",
+            "bicycle_road",
+            "car_dark",
+            "cat_portrait",
+            "cycling",
+            "dog_golden",
+            "bicycle_city",
+            "mountains",
+            "flowers",
+            "food_table"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        },
+        {
+          "query": "đàn violin",
+          "top": [
+            "cat_home",
+            "bicycle_road",
+            "car_sport",
+            "dog_golden",
+            "person_outdoors",
+            "flowers",
+            "car_dark",
+            "mountains",
+            "person_woman",
+            "food_salad"
+          ],
+          "metrics": {
+            "falseAnswer": 1
+          }
+        }
+      ]
+    },
+    "calibrated": {
+      "summary": {
+        "p3": 0.16666666666666666,
+        "recall10": 0.25,
+        "ndcg10": 0.25,
+        "falseEmpty": 0.5,
+        "falseAnswer": 0.0
+      },
+      "rows": [
+        {
+          "query": "ô tô",
+          "top": [
+            "car_dark",
+            "car_sport"
+          ],
+          "metrics": {
+            "p3": 0.6666666666666666,
+            "recall10": 1.0,
+            "ndcg10": 1.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "đồ ăn",
+          "top": [],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 0.0,
+            "ndcg10": 0.0,
+            "falseEmpty": 1
+          }
+        },
+        {
+          "query": "phong cảnh",
+          "top": [],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 0.0,
+            "ndcg10": 0.0,
+            "falseEmpty": 1
+          }
+        },
+        {
+          "query": "chân dung",
+          "top": [
+            "car_sport",
+            "landscape",
+            "coffee_cup"
+          ],
+          "metrics": {
+            "p3": 0.0,
+            "recall10": 0.0,
+            "ndcg10": 0.0,
+            "falseEmpty": 0
+          }
+        },
+        {
+          "query": "tàu ngầm",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "query": "bàn phím",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "query": "con voi",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "query": "đèn giao thông",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "query": "trực thăng",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        },
+        {
+          "query": "đàn violin",
+          "top": [],
+          "metrics": {
+            "falseAnswer": 0
+          }
+        }
+      ]
+    }
+  },
+  "challengeFallbacks": [
+    "bàn phím",
+    "đàn violin"
+  ],
+  "challengeQrels": {
+    "ô tô": {
+      "car_dark": 2,
+      "car_sport": 2
+    },
+    "đồ ăn": {
+      "food_salad": 2,
+      "food_table": 2
+    },
+    "phong cảnh": {
+      "landscape": 2,
+      "mountains": 2,
+      "bicycle_city": 1
+    },
+    "chân dung": {
+      "person_man": 2,
+      "person_woman": 2,
+      "person_outdoors": 2
+    },
+    "tàu ngầm": {},
+    "bàn phím": {},
+    "con voi": {},
+    "đèn giao thông": {},
+    "trực thăng": {},
+    "đàn violin": {}
+  }
+}

@@ -1,0 +1,2797 @@
+{
+  "date": "2026-12-16",
+  "environment": {
+    "docker": "29.10.1",
+    "node": "24.13.0",
+    "vCPU": 8,
+    "docker_bytes": 8243548160,
+    "heap_mib": [
+      256,
+      512
+    ],
+    "page_cache_mib": 256,
+    "transaction_timeout_s": 3,
+    "http_timeout_s": 5
+  },
+  "graph": {
+    "before": {
+      "warmups_per_variant_workload": 5,
+      "concurrency": 1,
+      "neo4j": [
+        {
+          "name": "Neo4j Kernel",
+          "versions": [
+            "5.26.33"
+          ],
+          "edition": "community"
+        }
+      ],
+      "fixture_nodes": 4039,
+      "fixture_edges": 70588,
+      "fixture_name": "snap-facebook-train-3101",
+      "edges_sha256": "c9595394c8c94a97a4be4002b6fe475d70cd25fd2397e45b3a43eb2a2b634f2a",
+      "workload_sizes": {
+        "few": {
+          "degree": 2,
+          "near_count": 37
+        },
+        "medium": {
+          "degree": 20,
+          "near_count": 266
+        },
+        "hub": {
+          "degree": 840,
+          "near_count": 930
+        },
+        "above_cap": {
+          "degree": 23,
+          "near_count": 1109
+        }
+      },
+      "rotated_algorithm_order": false,
+      "rows": [
+        {
+          "workload": "few",
+          "condition": "warm",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 40.749400000000605,
+            "p95_ms": 72.70300000000134
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 7.641899999998714,
+              "p95_ms": 11.207699999999022
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 33.27980000000025,
+              "p95_ms": 62.81030000000101
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "few",
+          "condition": "warm",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 41.955699999998615,
+            "p95_ms": 85.71719999999914
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 8.20089999999982,
+              "p95_ms": 20.09230000000025
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 33.26849999999831,
+              "p95_ms": 70.19080000000031
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "few",
+          "condition": "warm",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 39.708700000002864,
+            "p95_ms": 70.51139999999941
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 8.031699999999546,
+              "p95_ms": 16.052199999998265
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 31.59270000000106,
+              "p95_ms": 57.38620000000083
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "few",
+          "condition": "plan_cold",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 333.4228000000003,
+            "p95_ms": 811.6123999999982
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 150.03800000000047,
+              "p95_ms": 404.7328999999954
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 211.72789999999804,
+              "p95_ms": 406.854800000001
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "few",
+          "condition": "plan_cold",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 390.24830000000657,
+            "p95_ms": 846.3940999999977
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 185.26239999999962,
+              "p95_ms": 507.91879999999946
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 184.60050000000047,
+              "p95_ms": 338.43359999999666
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "few",
+          "condition": "plan_cold",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 323.1012999999948,
+            "p95_ms": 759.4564000000028
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 176.47359999999753,
+              "p95_ms": 447.0345000000016
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 148.55490000000282,
+              "p95_ms": 349.5257000000056
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "warm",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 121.02999999999884,
+            "p95_ms": 215.41199999999662
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 12.970799999995506,
+              "p95_ms": 20.517699999996694
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 106.38760000000184,
+              "p95_ms": 194.88670000000275
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "warm",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 122.45829999999842,
+            "p95_ms": 240.8645000000106
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 12.72389999999723,
+              "p95_ms": 27.442399999999907
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 108.50649999998859,
+              "p95_ms": 210.00019999999495
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "warm",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 118.6021000000037,
+            "p95_ms": 190.20330000000104
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 12.741199999996752,
+              "p95_ms": 22.185800000006566
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 107.39069999999629,
+              "p95_ms": 171.79069999999774
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "plan_cold",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 310.1689999999944,
+            "p95_ms": 995.1726999999955
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 118.36680000000342,
+              "p95_ms": 517.9547999999922
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 203.3701000000001,
+              "p95_ms": 477.1750000000029
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "plan_cold",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 326.2700999999943,
+            "p95_ms": 1219.7937000000093
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 129.63780000001134,
+              "p95_ms": 557.975299999991
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 195.43700000000536,
+              "p95_ms": 661.7667999999976
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "plan_cold",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 367.93619999999646,
+            "p95_ms": 897.8245000000024
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 146.32619999999588,
+              "p95_ms": 392.06990000000224
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 214.57480000000214,
+              "p95_ms": 505.7088000000076
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "warm",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 290.1453000000038,
+            "p95_ms": 495.63790000000154
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 290.1359999999986,
+              "p95_ms": 495.62459999999555
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "warm",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 265.2016000000003,
+            "p95_ms": 446.64320000002044
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 265.1835999999894,
+              "p95_ms": 446.60389999998733
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "warm",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 260.33170000000973,
+            "p95_ms": 462.5213999999978
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 260.3154000000213,
+              "p95_ms": 462.5018000000273
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "plan_cold",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 468.91359999999986,
+            "p95_ms": 746.7458000000042
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 468.90320000000065,
+              "p95_ms": 746.7330999999831
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "plan_cold",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 459.44819999998435,
+            "p95_ms": 565.6242000000202
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 459.4268999999913,
+              "p95_ms": 565.597700000013
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "plan_cold",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 471.3784999999916,
+            "p95_ms": 663.0743000000075
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 471.35620000000927,
+              "p95_ms": 663.0535999999847
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "warm",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 44.436900000000605,
+            "p95_ms": 77.15489999999409
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 44.42829999999958,
+              "p95_ms": 77.13850000000093
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "warm",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 33.202799999999115,
+            "p95_ms": 53.098400000017136
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 33.180999999982305,
+              "p95_ms": 53.06580000001122
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "warm",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 32.1024000000034,
+            "p95_ms": 53.92949999999837
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 32.084700000006706,
+              "p95_ms": 53.889400000014575
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "plan_cold",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 124.1989000000176,
+            "p95_ms": 196.29790000000503
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 124.19039999999222,
+              "p95_ms": 196.28710000001593
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "plan_cold",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 149.68090000000666,
+            "p95_ms": 239.69880000001285
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 149.61249999998836,
+              "p95_ms": 239.6591999999946
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "plan_cold",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 137.04649999999674,
+            "p95_ms": 196.58009999999194
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 137.0234000000055,
+              "p95_ms": 196.55379999999423
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        }
+      ]
+    },
+    "after": {
+      "warmups_per_variant_workload": 5,
+      "concurrency": 1,
+      "neo4j": [
+        {
+          "name": "Neo4j Kernel",
+          "versions": [
+            "5.26.33"
+          ],
+          "edition": "community"
+        }
+      ],
+      "fixture_nodes": 4039,
+      "fixture_edges": 70588,
+      "fixture_name": "snap-facebook-train-3101",
+      "edges_sha256": "c9595394c8c94a97a4be4002b6fe475d70cd25fd2397e45b3a43eb2a2b634f2a",
+      "workload_sizes": {
+        "few": {
+          "degree": 2,
+          "near_count": 37
+        },
+        "medium": {
+          "degree": 20,
+          "near_count": 266
+        },
+        "hub": {
+          "degree": 840,
+          "near_count": 930
+        },
+        "above_cap": {
+          "degree": 23,
+          "near_count": 1109
+        }
+      },
+      "rotated_algorithm_order": false,
+      "rows": [
+        {
+          "workload": "few",
+          "condition": "warm",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 14.468899999999849,
+            "p95_ms": 25.70470000000205
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 6.272000000000844,
+              "p95_ms": 11.342899999999645
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 7.922600000001694,
+              "p95_ms": 14.881399999998393
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "few",
+          "condition": "warm",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 15.090400000000955,
+            "p95_ms": 23.72940000000017
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 6.787500000002183,
+              "p95_ms": 12.527999999998428
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 7.865000000001601,
+              "p95_ms": 13.172499999996944
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "few",
+          "condition": "warm",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 14.806300000000192,
+            "p95_ms": 25.982700000000477
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 6.77190000000337,
+              "p95_ms": 11.269699999997101
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 7.942399999999907,
+              "p95_ms": 14.112499999999272
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "few",
+          "condition": "plan_cold",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 255.0528000000013,
+            "p95_ms": 580.7949000000008
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 131.60870000000068,
+              "p95_ms": 332.46489999999903
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 125.73750000000291,
+              "p95_ms": 253.9334000000017
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "few",
+          "condition": "plan_cold",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 292.54109999999855,
+            "p95_ms": 585.8084999999992
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 181.4373999999989,
+              "p95_ms": 293.85729999999967
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 126.11209999999846,
+              "p95_ms": 291.922300000002
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "few",
+          "condition": "plan_cold",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 293.8052000000025,
+            "p95_ms": 606.7690999999977
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 168.8275999999969,
+              "p95_ms": 358.96540000000095
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 128.93910000000324,
+              "p95_ms": 247.77850000000035
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "warm",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 31.33679999999731,
+            "p95_ms": 43.781699999999546
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 12.934300000000803,
+              "p95_ms": 19.464600000006612
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 18.133499999996275,
+              "p95_ms": 25.461199999997916
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "warm",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 32.51079999999638,
+            "p95_ms": 51.27230000000418
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 12.971800000006624,
+              "p95_ms": 21.602200000001176
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 18.572299999999814,
+              "p95_ms": 31.05319999999483
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "warm",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 30.15610000000015,
+            "p95_ms": 42.32529999999679
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 11.897600000003877,
+              "p95_ms": 18.5512000000017
+            },
+            "three": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 18.17729999999574,
+              "p95_ms": 26.066200000001118
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "plan_cold",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 324.1652000000031,
+            "p95_ms": 419.4591999999975
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 120.97260000000097,
+              "p95_ms": 295.1177000000025
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 135.88680000000022,
+              "p95_ms": 270.88240000000224
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "plan_cold",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 286.82309999999416,
+            "p95_ms": 450.671500000004
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 166.6895000000004,
+              "p95_ms": 212.48129999999946
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 124.88099999999395,
+              "p95_ms": 283.33570000000327
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "medium",
+          "condition": "plan_cold",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 264.71169999999984,
+            "p95_ms": 427.1837000000014
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 137.37859999999637,
+              "p95_ms": 229.90899999999965
+            },
+            "three": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 115.39069999999629,
+              "p95_ms": 197.1146000000008
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "warm",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 273.49209999998857,
+            "p95_ms": 409.8460999999952
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 273.48369999999704,
+              "p95_ms": 409.83570000001055
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "warm",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 241.7062000000151,
+            "p95_ms": 426.07790000000386
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 241.67790000000969,
+              "p95_ms": 426.0485999999946
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "warm",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 243.733899999992,
+            "p95_ms": 393.42020000000775
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 243.7173000000039,
+              "p95_ms": 393.3938999999955
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "plan_cold",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 327.6222000000125,
+            "p95_ms": 619.362300000008
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 327.6147999999812,
+              "p95_ms": 619.3532000000123
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "plan_cold",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 336.9748000000254,
+            "p95_ms": 533.4755000000005
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 336.9573000000091,
+              "p95_ms": 533.4498000000021
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "hub",
+          "condition": "plan_cold",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 339.19250000000466,
+            "p95_ms": 488.52050000001327
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 339.1717999999819,
+              "p95_ms": 488.49929999999586
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "warm",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 38.12849999999162,
+            "p95_ms": 56.06590000001597
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 38.12099999998463,
+              "p95_ms": 56.05730000001495
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "warm",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 28.29780000000028,
+            "p95_ms": 40.798099999985425
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 28.281500000011874,
+              "p95_ms": 40.774199999985285
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "warm",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 100,
+            "successes": 100,
+            "errors": 0,
+            "p50_ms": 28.59179999999469,
+            "p95_ms": 41.094799999991665
+          },
+          "stages": {
+            "two": {
+              "attempts": 100,
+              "successes": 100,
+              "errors": 0,
+              "p50_ms": 28.576700000005076,
+              "p95_ms": 41.07240000000456
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "plan_cold",
+          "algorithm": "cn_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 122.08699999999953,
+            "p95_ms": 183.05100000000675
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 122.07810000001336,
+              "p95_ms": 183.03959999998915
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "plan_cold",
+          "algorithm": "aa_pool_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 140.68559999999707,
+            "p95_ms": 212.41779999999562
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 140.6694000000134,
+              "p95_ms": 212.39010000001872
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        },
+        {
+          "workload": "above_cap",
+          "condition": "plan_cold",
+          "algorithm": "aa_retrieve_v1",
+          "total": {
+            "attempts": 10,
+            "successes": 10,
+            "errors": 0,
+            "p50_ms": 147.16180000000168,
+            "p95_ms": 243.25749999997788
+          },
+          "stages": {
+            "two": {
+              "attempts": 10,
+              "successes": 10,
+              "errors": 0,
+              "p50_ms": 147.1363999999885,
+              "p95_ms": 243.2165999999852
+            },
+            "three": {
+              "attempts": 0,
+              "successes": 0,
+              "errors": 0,
+              "p50_ms": null,
+              "p95_ms": null
+            }
+          },
+          "errors": {}
+        }
+      ]
+    }
+  },
+  "gateway": {
+    "cn_v1": {
+      "algorithm": "cn_v1",
+      "seed": 3101,
+      "profiles": 55,
+      "friendships": 202,
+      "viewer": "demo_004",
+      "mobilePageIdsChecked": 48,
+      "httpCachedTop20Bursts": [
+        {
+          "concurrency": 10,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 90.82320000000618,
+          "p95_ms": 132.8585000000021
+        },
+        {
+          "concurrency": 25,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 212.50280000000203,
+          "p95_ms": 261.2295000000013
+        },
+        {
+          "concurrency": 50,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 611.4487999999983,
+          "p95_ms": 798.9842999999964
+        }
+      ],
+      "httpCachedTop10": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 25.595900000000256,
+        "p95_ms": 32.159499999994296
+      },
+      "httpCachedTop20": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 27.463999999999942,
+        "p95_ms": 35.042999999997846
+      },
+      "feedbackDays": {
+        "dismiss": 14,
+        "cancel": 7,
+        "reject": 30,
+        "unfriend": 30
+      },
+      "stages": [
+        {
+          "action": "baseline",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "dismiss",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 47
+        },
+        {
+          "action": "pending",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "cancel",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "reject",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 45
+        },
+        {
+          "action": "block",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unblock",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 45
+        },
+        {
+          "action": "accept",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unfriend",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "hide_mutual",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "privacy_opt_out",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 43
+        },
+        {
+          "action": "privacy_opt_in",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "expired_dismiss",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_cancel",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_reject",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_accept_unfriend",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        }
+      ]
+    },
+    "aa_pool_v1": {
+      "algorithm": "aa_pool_v1",
+      "seed": 3101,
+      "profiles": 55,
+      "friendships": 202,
+      "viewer": "demo_004",
+      "mobilePageIdsChecked": 48,
+      "httpCachedTop20Bursts": [
+        {
+          "concurrency": 10,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 106.70080000000598,
+          "p95_ms": 186.125
+        },
+        {
+          "concurrency": 25,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 268.4899000000005,
+          "p95_ms": 340.4409999999916
+        },
+        {
+          "concurrency": 50,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 461.148199999996,
+          "p95_ms": 525.1826000000001
+        }
+      ],
+      "httpCachedTop10": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 29.17500000000291,
+        "p95_ms": 41.20309999999881
+      },
+      "httpCachedTop20": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 31.34189999999944,
+        "p95_ms": 50.938200000004144
+      },
+      "feedbackDays": {
+        "dismiss": 14,
+        "cancel": 7,
+        "reject": 30,
+        "unfriend": 30
+      },
+      "stages": [
+        {
+          "action": "baseline",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "dismiss",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 47
+        },
+        {
+          "action": "pending",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "cancel",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "reject",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 45
+        },
+        {
+          "action": "block",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unblock",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 45
+        },
+        {
+          "action": "accept",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unfriend",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "hide_mutual",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "privacy_opt_out",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 43
+        },
+        {
+          "action": "privacy_opt_in",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "expired_dismiss",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_cancel",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_reject",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_accept_unfriend",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        }
+      ]
+    }
+  },
+  "oracle": {
+    "viewers": 4039,
+    "algorithms": [
+      "cn_v1",
+      "aa_pool_v1"
+    ],
+    "compared": 3826502,
+    "max_absolute_error": 0.0
+  },
+  "source_sha256": {
+    "user-service/src/discovery/graph.client.ts": "5f560473bda458b7536ffcfac59dc30037b5bd91c598e4823ea0428422f0f20d",
+    "user-service/src/discovery/discovery.repository.ts": "156f3cc4768879b2b1aa4a2e21a7820db2ef223a2920129972ce46f2fcb3a89c",
+    "user-service/src/discovery/discovery.service.ts": "e52a718fe3fbf006ccbb83be8853d025332cfed481f2b66a58b23712cf0ae69d",
+    "user-service/test/discovery-aa.e2e-spec.ts": "b9f85f2bde7c0f9fdb9175b9d66887c45e58b059cb51e591bb968b493843cbb9",
+    "user-service/test/discovery-snap-scenario.ts": "1817ac4daf2c21d4a155150a8011c5c1bde8ce9af298c521b0b44a86e82fe823",
+    "user-service/test/social.postgres.e2e-spec.ts": "bf2ca088a4372c61ddf320cbbac11e63576ba42740e02a35cba78f75ab9f4477",
+    "MobileApp/lib/features/users/presentation/friends_screen.dart": "87c8c85f60319bff397a691c8d5b89c4608569a518fa972138346c451b4aca36",
+    "MobileApp/test/smart_discovery_test.dart": "7c248b7aae40582fa38879f18ca942d609aa2f2f9d9b9e42ff107c2c8015f5ec",
+    "evaluation/friend_recommendation/make_cypher_fixture.py": "a8ab91f4270488b389258f26f4794ed24649290c4415c89fe15fae258818695e",
+    "evaluation/friend_recommendation/make_b2_social_fixture.py": "6156345d932989365e0b6e5cf9fcefeaf706721c2c1a7d3306580e6c66c9b0d2",
+    "evaluation/friend_recommendation/export_b0_b2.py": "729d107495d0b0e5b6c2048877b4dc960581c3e6ac9c47d5abfeb84e566054e5"
+  },
+  "before_graph_client_sha256": "00f205b391a2f7898cfd2518f79698204315952b508e89404495a78103bb0cf6",
+  "artifact_sha256": {
+    "before.json": "b8e05ba2af6541839b7ef1d9508bae7bbb5889a00effc4f08b4eacf78e588dff",
+    "after.json": "59b98eaa9d82fb1b0ac78ee0e22be7e9c951ac5d0bfe70ef1115eda251a12da0",
+    "social.json": "23f58e684c64f9880510157526c7a87daaac388cb1e3ca624c40a964f5a05d28",
+    "social-b0.json": "007f26f3467128fe1775eb8ba5682e3933e381cd4937320f7ffc04b2c54123ca",
+    "gateway-b0.json": "309fa57efca80f89d7f73228833ea02282e52c0d53ea2c41e4494f581554256d",
+    "gateway-b2.json": "1d6de00465ae8aed1b84865cd71834476947d8982d1aa262d579215640f2fbdf",
+    "batched-b0.json": "35b7dc4d3756000af9fc1eb3ad2464f897d591a817e36d80ec05f2c0c7683c57",
+    "batched-b2.json": "fad0d7c3deaeb5ed83d8bc6e34b33fc64cf6c97e5e6304bfcc291cbb15e20360",
+    "reversed-b2.json": "8638d0052342344a2c8ebb1d6b0b25ac995c4d4cff97d4c498c8be8825bf1e66",
+    "reversed-b0.json": "c7970e0fbccab62b0d9efdb3a58b54564ff9e2ffebe54f659d05305da6c82aa3",
+    "oracle.jsonl": "cc3d744fe7704783bf63ed72e49d66beeff27e64b4d7a3ce51a26991006d5d57",
+    "snap.json": "d1df09b3defc45ddd6e7c5deaba16aa6c7ef7b49862859c6610d045c774ba8f5",
+    "demo/social-fixture.json": "7bccfba8ce8502ffd411a5595119eebe6064cd1f629a820ad395a865e565bdc1"
+  },
+  "gateway_before_batch": {
+    "cn_v1": {
+      "algorithm": "cn_v1",
+      "seed": 3101,
+      "profiles": 55,
+      "friendships": 202,
+      "viewer": "demo_004",
+      "mobilePageIdsChecked": 48,
+      "httpCachedTop20Bursts": [
+        {
+          "concurrency": 10,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 254.46379999999772,
+          "p95_ms": 405.7736999999979
+        },
+        {
+          "concurrency": 25,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 483.8623000000007,
+          "p95_ms": 735.9791000000041
+        },
+        {
+          "concurrency": 50,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 908.0434999999998,
+          "p95_ms": 1493.2811000000002
+        }
+      ],
+      "httpCachedTop10": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 33.224300000001676,
+        "p95_ms": 44.146099999998114
+      },
+      "httpCachedTop20": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 44.89669999999751,
+        "p95_ms": 63.3150999999998
+      },
+      "feedbackDays": {
+        "dismiss": 14,
+        "cancel": 7,
+        "reject": 30,
+        "unfriend": 30
+      },
+      "stages": [
+        {
+          "action": "baseline",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "dismiss",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 47
+        },
+        {
+          "action": "pending",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "cancel",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "reject",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 45
+        },
+        {
+          "action": "block",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unblock",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 45
+        },
+        {
+          "action": "accept",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unfriend",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "hide_mutual",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "privacy_opt_out",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 43
+        },
+        {
+          "action": "privacy_opt_in",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "expired_dismiss",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_cancel",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_reject",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_accept_unfriend",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        }
+      ]
+    },
+    "aa_pool_v1": {
+      "algorithm": "aa_pool_v1",
+      "seed": 3101,
+      "profiles": 55,
+      "friendships": 202,
+      "viewer": "demo_004",
+      "mobilePageIdsChecked": 48,
+      "httpCachedTop20Bursts": [
+        {
+          "concurrency": 10,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 224.44770000000426,
+          "p95_ms": 382.0838000000076
+        },
+        {
+          "concurrency": 25,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 469.524900000004,
+          "p95_ms": 716.174399999989
+        },
+        {
+          "concurrency": 50,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 1351.5498999999982,
+          "p95_ms": 2431.425299999988
+        }
+      ],
+      "httpCachedTop10": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 36.35250000000815,
+        "p95_ms": 53.03179999999702
+      },
+      "httpCachedTop20": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 51.37699999999313,
+        "p95_ms": 81.09240000000864
+      },
+      "feedbackDays": {
+        "dismiss": 14,
+        "cancel": 7,
+        "reject": 30,
+        "unfriend": 30
+      },
+      "stages": [
+        {
+          "action": "baseline",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "dismiss",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 47
+        },
+        {
+          "action": "pending",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "cancel",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "reject",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 45
+        },
+        {
+          "action": "block",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unblock",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 45
+        },
+        {
+          "action": "accept",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unfriend",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "hide_mutual",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "privacy_opt_out",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 43
+        },
+        {
+          "action": "privacy_opt_in",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "expired_dismiss",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_cancel",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_reject",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_accept_unfriend",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        }
+      ]
+    }
+  },
+  "gateway_before_batch_source_sha256": {
+    "user-service/src/discovery/discovery.repository.ts": "128d297a73d38886a9b7d17bcacae8afd6c1c8551850ec51d5a31717a90ea9d8",
+    "user-service/src/discovery/discovery.service.ts": "28656914e5a90c615a087cc5be771ee2c438ec4db909697e393dccfe4f1b42b1"
+  },
+  "gateway_initial_transient_listener": {
+    "cn_v1": {
+      "algorithm": "cn_v1",
+      "seed": 3101,
+      "profiles": 55,
+      "friendships": 202,
+      "viewer": "demo_004",
+      "mobilePageIdsChecked": 48,
+      "httpCachedTop20Bursts": [
+        {
+          "concurrency": 10,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 214.504399999998,
+          "p95_ms": 356.9547999999995
+        },
+        {
+          "concurrency": 25,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 501.89979999999923,
+          "p95_ms": 970.2223999999987
+        },
+        {
+          "concurrency": 50,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 846.9712,
+          "p95_ms": 1324.9974000000002
+        }
+      ],
+      "httpCachedTop10": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 30.208900000005087,
+        "p95_ms": 40.93829999999798
+      },
+      "httpCachedTop20": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 42.43989999999758,
+        "p95_ms": 55.07549999999901
+      },
+      "feedbackDays": {
+        "dismiss": 14,
+        "cancel": 7,
+        "reject": 30,
+        "unfriend": 30
+      },
+      "stages": [
+        {
+          "action": "baseline",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "dismiss",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 47
+        },
+        {
+          "action": "pending",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "cancel",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "reject",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 45
+        },
+        {
+          "action": "block",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unblock",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 45
+        },
+        {
+          "action": "accept",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unfriend",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "hide_mutual",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "privacy_opt_out",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 43
+        },
+        {
+          "action": "privacy_opt_in",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "expired_dismiss",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_cancel",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_reject",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_accept_unfriend",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        }
+      ]
+    },
+    "aa_pool_v1": {
+      "algorithm": "aa_pool_v1",
+      "seed": 3101,
+      "profiles": 55,
+      "friendships": 202,
+      "viewer": "demo_004",
+      "mobilePageIdsChecked": 48,
+      "httpCachedTop20Bursts": [
+        {
+          "concurrency": 10,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 244.9789000000019,
+          "p95_ms": 438.56739999999263
+        },
+        {
+          "concurrency": 25,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 584.656799999997,
+          "p95_ms": 978.6744000000035
+        },
+        {
+          "concurrency": 50,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 1142.3268000000098,
+          "p95_ms": 1926.8845000000001
+        }
+      ],
+      "httpCachedTop10": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 30.34700000000157,
+        "p95_ms": 66.9039000000048
+      },
+      "httpCachedTop20": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 41.81169999999838,
+        "p95_ms": 109.47419999999693
+      },
+      "feedbackDays": {
+        "dismiss": 14,
+        "cancel": 7,
+        "reject": 30,
+        "unfriend": 30
+      },
+      "stages": [
+        {
+          "action": "baseline",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "dismiss",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 47
+        },
+        {
+          "action": "pending",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "cancel",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "reject",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 45
+        },
+        {
+          "action": "block",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unblock",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 45
+        },
+        {
+          "action": "accept",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unfriend",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "hide_mutual",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "privacy_opt_out",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 43
+        },
+        {
+          "action": "privacy_opt_in",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "expired_dismiss",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_cancel",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_reject",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_accept_unfriend",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        }
+      ]
+    }
+  },
+  "gateway_p95_ratios": {
+    "httpCachedTop10": [
+      1.2812108397209572
+    ],
+    "httpCachedTop20": [
+      1.4535913021147526
+    ],
+    "httpCachedTop20Bursts": [
+      1.400926549675008,
+      1.3032257076631466,
+      0.6573127907519615
+    ]
+  },
+  "gateway_reversed": {
+    "aa_pool_v1": {
+      "algorithm": "aa_pool_v1",
+      "seed": 3101,
+      "profiles": 55,
+      "friendships": 202,
+      "viewer": "demo_004",
+      "mobilePageIdsChecked": 48,
+      "httpCachedTop20Bursts": [
+        {
+          "concurrency": 10,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 98.04119999999966,
+          "p95_ms": 161.99030000000494
+        },
+        {
+          "concurrency": 25,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 212.92989999999554,
+          "p95_ms": 260.5867999999973
+        },
+        {
+          "concurrency": 50,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 412.7060999999958,
+          "p95_ms": 440.8274999999994
+        }
+      ],
+      "httpCachedTop10": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 28.30659999999625,
+        "p95_ms": 43.73090000000229
+      },
+      "httpCachedTop20": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 29.789599999996426,
+        "p95_ms": 47.81560000000172
+      },
+      "feedbackDays": {
+        "dismiss": 14,
+        "cancel": 7,
+        "reject": 30,
+        "unfriend": 30
+      },
+      "stages": [
+        {
+          "action": "baseline",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "dismiss",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 47
+        },
+        {
+          "action": "pending",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "cancel",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "reject",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 45
+        },
+        {
+          "action": "block",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unblock",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 45
+        },
+        {
+          "action": "accept",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unfriend",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "hide_mutual",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "privacy_opt_out",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 43
+        },
+        {
+          "action": "privacy_opt_in",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "expired_dismiss",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_cancel",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_reject",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_accept_unfriend",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        }
+      ]
+    },
+    "cn_v1": {
+      "algorithm": "cn_v1",
+      "seed": 3101,
+      "profiles": 55,
+      "friendships": 202,
+      "viewer": "demo_004",
+      "mobilePageIdsChecked": 48,
+      "httpCachedTop20Bursts": [
+        {
+          "concurrency": 10,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 74.84150000000227,
+          "p95_ms": 108.78650000000198
+        },
+        {
+          "concurrency": 25,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 250.24459999999817,
+          "p95_ms": 382.25560000000405
+        },
+        {
+          "concurrency": 50,
+          "attempts": 100,
+          "successes": 100,
+          "errors": 0,
+          "p50_ms": 478.8723000000027,
+          "p95_ms": 621.0265999999974
+        }
+      ],
+      "httpCachedTop10": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 21.973999999994703,
+        "p95_ms": 31.36160000000382
+      },
+      "httpCachedTop20": {
+        "warmups": 5,
+        "concurrency": 1,
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 24.70110000000568,
+        "p95_ms": 34.128899999996065
+      },
+      "feedbackDays": {
+        "dismiss": 14,
+        "cancel": 7,
+        "reject": 30,
+        "unfriend": 30
+      },
+      "stages": [
+        {
+          "action": "baseline",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "dismiss",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 47
+        },
+        {
+          "action": "pending",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "cancel",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 46
+        },
+        {
+          "action": "reject",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 45
+        },
+        {
+          "action": "block",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unblock",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 45
+        },
+        {
+          "action": "accept",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "unfriend",
+          "targetVisible": false,
+          "reverseVisible": false,
+          "eligible": 44
+        },
+        {
+          "action": "hide_mutual",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "privacy_opt_out",
+          "targetVisible": false,
+          "reverseVisible": true,
+          "eligible": 43
+        },
+        {
+          "action": "privacy_opt_in",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 44
+        },
+        {
+          "action": "expired_dismiss",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_cancel",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_reject",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        },
+        {
+          "action": "expired_accept_unfriend",
+          "targetVisible": true,
+          "reverseVisible": true,
+          "eligible": 48
+        }
+      ]
+    }
+  }
+}

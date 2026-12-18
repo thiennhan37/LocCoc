@@ -1,3 +1,64 @@
+## Cached HTTP and Android follow-up (2026-12-16)
+
+- The later [B2 paired benchmark](docs/reports/2026-12-16-b2-http-flutter.md) supersedes the earlier single-viewer HTTP decision for this test scope. First-page viewer/session SQL drops from five statements to two. All 2,000 validated warm reads passed, maximum paired p95 ratio 1.040x at 25 viewers. A fresh before-edit replay also passed, so do not attribute the full change to code. B2 publish p95 ratio was 1.464x (not graph-only). Keep B0 as default.
+- Separate development processes returned 80/80 ready pages for two demo logins. Android debug emulator rendered 22/22 suggestion pages; warm time to first visible account p95 1,349 ms, no release-device or production claim. [Raw samples](docs/reports/2026-12-16-b2-http-flutter.json)
+
+## SNAP friend ranking and preparation latency (2026-12-16)
+
+- Replayed Stanford ego-Facebook splits 3101–3105. All 270 paired B0/B2 rows match the previous results. B2 recovered 1,738 additional directed labels in the top 10 and raised macro nDCG@10 from 55.53% to 57.71%. The largest gain was in the 1–5 friend group. These are static graph results. No live exposure or acceptance data was collected.
+- UserService now groups two-step prefixes before expanding the last hop. For the SNAP viewer with 20 friends and 266 two-hop candidates, B2 warm three-hop p95 went from 210.00 to 31.05 ms over 100 sequential samples per version. Flutter retries an empty preparing page after 2, 4 and 8 seconds, with manual retry retained. The algorithm default, API, and service configuration are unchanged.
+- All 3,826,502 B0/B2 positions matched NumPy across 4,039 viewers. Batched PostgreSQL mutual previews reduced B2 cached page-20 p95 from 81.09 to 50.94 ms on the 55-user fixture. The 1.1× HTTP gate still failed in both orders. Keep B0 as default. After batching, 130 unit tests, 79 Discovery/Social integration tests, 48 reverse-order Social checks, 15 Python tests and 45 Flutter tests passed. [Runtime measurements](docs/reports/2026-12-16-snap-runtime.json)
+- [Evaluation and measurements](docs/reports/2026-12-16-snap-b0-b2.md) · [Decision](docs/adr/ADR-029-discovery-three-hop.md) · [Replay steps](evaluation/friend_recommendation/README.md#paired-b0b2-replay-and-full-viewer-comparison)
+
+## Object-aware Moments ranking (2026-12-15)
+
+- Post now parses Vietnamese and English object mentions and reranks the first 50 eligible hybrid candidates using current labels and metadata. The new default schedules background descriptions for new semantic uploads unless explicitly disabled. On 160 COCO val2017 photos, Top-1 rose from 38/50 to 43/50 and nDCG@10 from 0.674 to 0.766. All 22 empty intents still returned photos. Warm Gateway replay p95 rose from 55.28 ms to 86.03 ms. [Results](docs/reports/2026-12-15-object-reranking.md) · [Configuration](docs/specs/moments/object-reranking.md)
+
+## Natural image search evaluation (2026-12-15)
+
+- COCO128 yielded 126 matched image/annotation pairs and 144 Vietnamese queries across 72 intents. The 20-image Gemini subset returned all 12 relevant query-image pairs in the first five positions, but returned images for all three empty intents. The previous RRF cutoff rejected all seven answerable queries. An exploratory concept-based reranker improved one top-three result. Keep hybrid and test soft promotion plus query-level abstention on independent albums. [Evaluation and upgrade proposal](docs/reports/2026-12-15-coco-search.md)
+
+## Smart image search evaluation (2026-12-14)
+
+- Rechecked `food`, `đồ ăn`, and `bike` for `snap_demo_044`. The regular Gateway returned empty metadata-only results at the app's Redis cap of 100 reservations per UTC day. An approved isolated run used five additional Gemini calls and put the intended image first for all three queries. Two assets were indexed, one was failed, and each hybrid response still included one distractor. [API recheck](docs/reports/2026-12-14-demo-044-search-recheck.md)
+
+- The live Pixel 9 smoke imported 20 photos into Android MediaStore, uploaded a cat photo through LocCoc under the active `ngoclinh_hn` session to the evaluation database, verified its native Gemini 768-vector in Qdrant, and found it with `meo` in the app. The separate Gateway run used `snap_demo_044` for two uploads and ranked the bike ahead of the salad in five repeated `xe đạp` requests. The Gemini daily counter reached 100/100. [Live smoke report](docs/reports/2026-12-14-pixel9-gemini-live.md)
+
+- Implemented an opt-in background Gemini description job, versioned PostgreSQL labels, subject/category retrieval, weighted RRF and a configurable result cutoff. Applied migrations only in disposable Post databases for these tests.
+- Two disjoint 240-image CIFAR-100 galleries with 90 query forms and a 20-image Gemini pilot informed the comparison. On 10 additional Gemini queries, baseline nDCG@10 was 0.997, adding labels scored 0.884, and the cutoff scored 0.250 after returning empty for 2 of 4 queries with answers. The current hybrid pipeline remains the selected operating configuration. [Report](docs/reports/2026-12-14-smart-image-search.md) · [Reproduction](evaluation/image_search/README.md)
+
+## B2 SNAP local app demo (2026-12-13)
+
+- Applied UserService migration `1797120000000` to the local `users` database and configured local UserService for `aa_pool_v1`. Seeded 55 SNAP profiles and 202 friendships through PostgreSQL, with two dedicated local sign-ins for checking the two recommendation directions.
+- Authenticated Gateway reads returned all 48 expected recommendations in B2 order for `snap_demo_004`, with `snap_demo_044` first and the inverse suggestion available. Built and launched the LocCoc debug APK on the local Pixel 9 emulator, with ADB port reversal to Gateway `8080`. Demo credentials are in a Git-ignored local file.
+
+## 14-day recommendation dismissal (2026-12-13)
+
+- Dismissal suppresses a suggestion for the viewer for 14 days. Repeating an active dismissal preserves its expiry.
+- UserService migration `1797120000000` caps existing active dismissals at 14 days from the original `created_at`. The rerun passed 80 integration tests, 129 UserService unit tests and 13 Python tests. All 16 SNAP Gateway action snapshots reproduced. [Report](docs/reports/2026-12-13-b2-snap-social.md#kiểm-thử-lại-sau-khi-đổi-thời-hạn-ẩn).
+
+## B2 SNAP friendship actions rerun (2026-12-13)
+
+- Reproduced the five SNAP splits. B2 nDCG@10 reached 57.71% against 55.53% for B0, with candidate recall and full top-10 coverage unchanged.
+- Added a reproducible 55-profile, 202-friendship slice from SNAP train seed 3101. Authenticated Gateway tests verify dismiss, cancel, reject, block, unblock, accept, unfriend, privacy and feedback expiry. Cached top-10 reads succeeded in 100/100 attempts across two runs, with p50 31.75–33.08 ms and p95 42.62–48.71 ms.
+- An initial full-graph three-hop query exceeded the 3-second transaction limit. The isolated rerun passed the full-graph oracle checks and completed 180 plan-cold samples across B0/B2/B3 with zero measured errors. [Report](docs/reports/2026-12-13-b2-snap-social.md) and [reproduction](evaluation/friend_recommendation/README.md#b2-friendship-actions-on-a-snap-training-slice).
+
+## Adamic–Adar recommendation implementation and evaluation (2026-12-13)
+
+- Implemented B2 `aa_pool_v1` and B3 `aa_retrieve_v1` as opt-in background graph rankers. Keep `cn_v1` as the source default and rollback route. Each AA variant has separate Redis and cursor namespaces. Cache publication verifies generation and lock ownership. PostgreSQL applies final eligibility and mutual visibility.
+- On SNAP seeds 3101–3105 B2 improved nDCG@10 by 2.178 percentage points, Precision@10 by 0.947 points and Recall@10 by 2.094 points, with B0 candidate recall and full-10 coverage preserved. B3 was only 0.014 points ahead on nDCG. The independent SocioPatterns survey graph also favored B2/B3. Historical split hashes and ranker metrics reproduced.
+- NumPy and NetworkX agreed with direct Neo4j Cypher in disposable test environments. Real authenticated Gateway, PostgreSQL, Redis and Kafka exercises covered refresh, versioned sessions, privacy and rollback. Both AA variants met warm query and ready HTTP limits; B2 had mixed plan-cold p95 results across the initial and confirmation measurements. Product deployment/configuration/secrets were untouched.
+- [ADR-026](docs/adr/ADR-026-adamic-adar-recommendations.md), [report](docs/reports/2026-12-13-adamic-adar.md) and [reproduction commands](evaluation/friend_recommendation/README.md). Raw graphs and detailed outputs stay under Git-ignored evaluation directories.
+
+## Offline SNAP friend recommendation evaluation (2026-12-13)
+
+- Added ADR-025, evaluation specification and isolated NumPy benchmark under `evaluation/friend_recommendation/`, with cross-platform npm launchers. Official SNAP combined archive (4,039 anonymous nodes, 88,234 undirected edges) downloaded and pinned by SHA-256; raw data/splits/per-user artifacts remain in Git-ignored evaluation directories. No product records, service configuration, secrets, deployed ranking or public endpoints changed.
+- Fixed three 80/20 edge splits (seeds 42, 2026, 2027): 70,588 training / 17,646 hidden edges per split, evaluating all hidden-edge endpoints including training-isolated users. Reproduces current two-hop-first / three-hop-fill / 500-cap topology ranking under all-nodes-eligible assumptions, with deterministic UUID ties. Compares global/candidate random, Common Neighbors, Jaccard and Adamic-Adar; the latter rankers share the current candidate pool.
+- Current macro mean Precision@10=0.351548, Recall@10=0.486823, nDCG@10=0.556097; Adamic-Adar=0.360319 / 0.506132 / 0.576882. Candidate recall@500 mean=0.979290. These are static hidden-link reconstruction results, not acceptance probabilities or general LocCoc accuracy. No test-set tuning or production algorithm change.
+- Verified 8 evaluation tests (including independent simple-path oracle, split leakage, hand metrics and set-based ranker formulas), 29 existing discovery tests, Ruff and diff checks. Two complete three-seed runs reproduced exact splits, metrics and degree strata. Artifact/source hashes, CSV counts, metric bounds and SVG XML validated.
+- Docker daemon unavailable: direct Neo4j/Cypher/API equivalence and end-to-end performance remain unverified. SNAP lacks timestamps, blocks/privacy/cooldowns and representative LocCoc behavior. Official landing page has no explicit reuse license; related Zenodo archive labels its own copy CC0. Documented provenance/citation without inferring blanket redistribution rights.
+- Report and aggregate JSON/CSV/SVG: `docs/reports/2026-12-13-friend-recommendation-snap.*`. Reproduce via `npm run test:evaluation:friends`, `npm run evaluate:friends` (add `-- --download` if archive absent); export with `ai-service/.venv/Scripts/python.exe evaluation/friend_recommendation/export_report.py`.
+
 ## Newest-first feed and phone image lookahead (2026-11-18)
 
 - User confirmed newest-first ordering. Superseded own/friend/unseen buckets with `coalesce(captured_at,created_at) DESC,id DESC`; seen is informational only. Added response `capturedAt`, matching mobile displayed date, and versioned `time-v2` keyset cursor. Old cursors return 400 and use the existing mobile refresh recovery. See ADR-023 and docs/specs/ranked-feed.md.
@@ -1289,8 +1350,9 @@ Mobile API layer now includes all existing Auth endpoints and Post create/delete
 
 - Updated ADR-012 and the discovery specification with the user's follow-up
   design and approval of review questions 1/2/4/5; question 3 selects a 30-day
-  bilateral suggestion cooldown after unfriend. Other cooldowns: dismiss 90 days
-  one-way, reject 30 days bilateral, cancel 7 days bilateral. These do not block
+  bilateral suggestion cooldown after unfriend. The initial dismissal was 90 days
+  one-way and changed to 14 days on 2026-12-13. Reject is 30 days bilateral and
+  cancel is 7 days bilateral. These do not block
   manual search/invitations; pending excludes recommendations.
 - Privacy flags default true. Hidden intermediaries lose identity/count at the
   final PostgreSQL check. A hidden target's entire mutual section is suppressed
@@ -1693,3 +1755,21 @@ mobile; running apps were not restarted and physical-device UX was not inspected
   errors, two external integration tests skipped; final preview/feed/body-limit
   rerun also passed. Scoped mobile analyzer and Python lint checks passed.
 - Conflict resolutions are staged; no merge commit or service restart performed.
+
+### 2026-12-14 — Demo 044: 30 additional captioned moments
+
+- Added 30 distinct cached JPEG fixtures through authenticated Gateway `/moments` create/upload APIs for `snap_demo_044`; private visibility, Vietnamese captions numbered `[Test 30/01]`–`[Test 30/30]`, bilingual tags, places and captured dates spanning 15/11–14/12/2026 (+07).
+- Album: `2f298b19-4d57-4639-ae29-646c3c2f9e0d`. Gallery grew from 5 to 35; existing moments were preserved. Gateway upload rate limits were respected using Retry-After.
+- Verified pagination, 30 unique IDs/images, exact captions/tags and authenticated PNG reads for all additions. Final indexing status: 30/30 ready. Hybrid searches for `mèo` and `cà phê` returned HTTP 200, with matching subjects occupying the first three results. This is a smoke check, not a search relevance benchmark.
+- Local resumable upload script and manifest: `logs/seed-demo-044-30.mjs`, `logs/demo-044-batch-30/manifest.json`; no credentials or tokens included in these artifacts. Reuses existing local fixture files; does not create accounts or change secrets/configuration.
+
+### 2026-12-14 — Demo 044 search across 50 moments
+
+- Extended the same private test album with 20 captioned photos. The gallery contains 55 moments. Verified 50 distinct PNGs and their metadata through Gateway. The earlier 30-item seed script assumes an album size of 30 and should not be used to verify this expanded album.
+- After restart the normal Gemini daily budget was exhausted. The 30 earlier images were ready and 20 new images had failed indexing. All 82 album searches fell back to metadata. Among 36 positive queries per language, the first result was relevant for 19 Vietnamese and 15 English queries. Each language returned an empty list for four of five absent subjects. Local CLIP rankings are a separate comparison.
+- See [results and ground truth](docs/reports/2026-12-14-demo-044-search-50.md) and the local image viewer in `logs/demo50/results.html`. Recheck indexing before measuring live hybrid performance.
+
+### 2026-12-16 — Recommendation refresh queue
+
+- UserService can claim up to 20 consecutive batches within a one-second window per refresh tick. Each worker waits for all three jobs to settle before taking more work.
+- In four isolated bursts of 50 concurrent cache misses, 200/200 opens received a page within the mobile retry schedule, up from 77/200. Redis observation p95 fell from 34.53–37.25 s to 2.08–6.36 s. See the [comparison and measurement limits](docs/reports/2026-12-16-discovery-queue.md).

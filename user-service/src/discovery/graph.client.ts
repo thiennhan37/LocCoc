@@ -29,6 +29,43 @@ export interface GraphCandidate {
   distance: number;
   score: number;
 }
+export const RECOMMENDATION_ALGORITHMS = [
+  'cn_v1',
+  'aa_pool_v1',
+  'aa_retrieve_v1',
+] as const;
+export type RecommendationAlgorithm = (typeof RECOMMENDATION_ALGORITHMS)[number];
+
+const RECOMMENDATION_TARGET = `u<>a AND u.status='active' AND u.username IS NOT NULL
+  AND u.recommendable=true AND NOT EXISTS { MATCH (a)-[:FRIEND|REQUESTED|BLOCKED]-(u) }`;
+// Only expand each second bridge once. For a nonfriend endpoint the last
+// edge cannot repeat a prefix edge (that would end at a direct friend).
+const THREE_HOP = `MATCH (a:User {id:$id})-[:FRIEND]-(w:User)-[:FRIEND]-(v:User)
+  WHERE w<>a AND v<>a AND w<>v
+    AND w.status='active' AND w.mutualVisibility=true
+    AND NOT EXISTS { MATCH (a)-[:BLOCKED]-(w) }
+  WITH a,v,count(*) AS paths
+  WHERE v.status='active' AND v.mutualVisibility=true
+    AND NOT EXISTS { MATCH (a)-[:BLOCKED]-(v) }
+  MATCH (v)-[:FRIEND]-(u:User)
+  WHERE u<>v
+  WITH a,u,sum(paths) AS score
+  WHERE NOT u.id IN $excluded AND ${RECOMMENDATION_TARGET}
+  RETURN u.id AS id,3 AS distance,score ORDER BY score DESC,id LIMIT $limit`;
+const AA_COMMON = `MATCH (a:User {id:$id})-[:FRIEND]-(w:User)-[:FRIEND]-(u:User)
+  WHERE a.status='active' AND w<>a AND w<>u AND w.status='active' AND w.mutualVisibility=true
+    AND NOT EXISTS { MATCH (a)-[:BLOCKED]-(w) } AND ${RECOMMENDATION_TARGET}
+  WITH DISTINCT u,w`;
+const AA_SCORE = `WITH w,collect(u) AS targets
+  WITH w,targets,COUNT {
+    MATCH (w)-[:FRIEND]-(neighbor:User) WHERE neighbor<>w AND neighbor.status='active'
+    RETURN DISTINCT neighbor
+  } AS degree
+  UNWIND targets AS u
+  WITH u,w,degree ORDER BY u.id,degree,w.id
+  WITH u,sum(CASE WHEN degree>=2 THEN 1.0/log(degree) ELSE 0.0 END) AS score,
+    min(degree) AS minimumDegree
+  RETURN u.id AS id,2 AS distance,score,minimumDegree ORDER BY score DESC,id LIMIT $limit`;
 
 export function parseGraphSnapshot(
   input: unknown,
@@ -192,12 +229,16 @@ export class GraphClient {
     return Object.fromEntries(rows.map((row) => [row.target, row.ids]));
   }
 
-  async candidates(id: string, term?: string): Promise<GraphCandidate[]> {
-    const query = (depth: string, limit: number, excluded: string[] = []) =>
+  async candidates(
+    id: string,
+    term?: string,
+    algorithm: RecommendationAlgorithm = 'cn_v1',
+  ): Promise<GraphCandidate[]> {
+    const query = (depth: '1..2' | '2', limit: number) =>
       this.query<GraphCandidate>(
         `MATCH (a:User {id:$id}) MATCH p=(a)-[:FRIEND*${depth}]-(u:User)
        WHERE u<>a AND u.status='active' AND u.username IS NOT NULL
-         AND NOT u.id IN $excluded AND NOT EXISTS { MATCH (a)-[:BLOCKED]-(u) }
+         AND NOT EXISTS { MATCH (a)-[:BLOCKED]-(u) }
          AND all(w IN nodes(p)[1..-1] WHERE w.status='active' AND w.mutualVisibility=true
            AND NOT EXISTS { MATCH (a)-[:BLOCKED]-(w) })
          ${
@@ -207,17 +248,38 @@ export class GraphClient {
          }
        WITH u,min(length(p)) AS distance,${depth === '2' ? 'count(DISTINCT nodes(p)[1])' : 'count(p)'} AS score
        RETURN u.id AS id,distance,score ORDER BY distance,score DESC,id LIMIT $limit`,
-        { id, term: term ?? '', excluded, limit },
+        { id, term: term ?? '', limit },
       );
     if (term !== undefined) return query('1..2', 500);
     // Longer paths must never inflate a two-hop candidate's common-friend score.
-    const twoHop = await query('2', 500);
+    const twoHop = algorithm === 'cn_v1'
+      ? await query('2', 500)
+      : await this.adamicAdarCandidates(id, algorithm);
     if (twoHop.length === 500) return twoHop;
-    const threeHop = await query(
-      '3',
-      500 - twoHop.length,
-      twoHop.map((c) => c.id),
-    );
+    const threeHop = await this.query<GraphCandidate>(THREE_HOP, {
+      id,
+      limit: 500 - twoHop.length,
+      excluded: twoHop.map((c) => c.id),
+    });
     return [...twoHop, ...threeHop];
+  }
+
+  private async adamicAdarCandidates(
+    id: string,
+    algorithm: Exclude<RecommendationAlgorithm, 'cn_v1'>,
+  ): Promise<GraphCandidate[]> {
+    const selectCommonNeighbors = algorithm === 'aa_pool_v1'
+      ? `WITH u,collect(w) AS bridges ORDER BY size(bridges) DESC,u.id LIMIT $limit
+         UNWIND bridges AS w`
+      : '';
+    const rows = await this.query<GraphCandidate & { minimumDegree: number }>(
+      `${AA_COMMON}\n${selectCommonNeighbors}\n${AA_SCORE}`,
+      { id, limit: 500 },
+    );
+    return rows.map(({ id, distance, score, minimumDegree }) => {
+      if (!Number.isSafeInteger(minimumDegree) || minimumDegree < 2 || !Number.isFinite(score))
+        throw new Error('Invalid Adamic–Adar degree or score');
+      return { id, distance, score };
+    });
   }
 }

@@ -38,7 +38,9 @@
     "test:post": "mvn -f post-service/pom.xml test",
     "verify:moments": "node scripts/verify-moments.mjs",
     "db:import:moments": "java -jar post-service/target/post-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=moment-import",
-    "test:ai": "node scripts/start-ai.mjs --test"
+    "test:ai": "node scripts/start-ai.mjs --test",
+    "evaluate:friends": "node scripts/evaluate-friends.mjs",
+    "test:evaluation:friends": "node scripts/evaluate-friends.mjs --test"
   },
   "dependencies": {
     "jose": "^6.2.17",

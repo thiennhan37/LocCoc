@@ -1,0 +1,2058 @@
+{
+  "config": {
+    "weight": 1,
+    "threshold": 0.016393442622950824
+  },
+  "variants": {
+    "B": [
+      {
+        "query": "ô tô",
+        "round": 0,
+        "requestId": "29c02dd0-f140-4c12-ae76-fd55e678cb60",
+        "latencyMs": 1054.39,
+        "ranking": [
+          "car_dark",
+          "car_sport",
+          "landscape",
+          "cat_home",
+          "person_outdoors",
+          "bicycle_road",
+          "dog_golden",
+          "cat_portrait",
+          "coffee_beans",
+          "cycling"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đồ ăn",
+        "round": 0,
+        "requestId": "9551767d-1763-4f24-9ffe-1aac1cad0be4",
+        "latencyMs": 134.31,
+        "ranking": [
+          "food_table",
+          "food_salad",
+          "coffee_beans",
+          "coffee_cup",
+          "cat_home",
+          "cat_portrait",
+          "flowers",
+          "dog_golden",
+          "car_sport",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "phong cảnh",
+        "round": 0,
+        "requestId": "7474823a-9d5f-49b4-b75d-942386d9b4ee",
+        "latencyMs": 78.27,
+        "ranking": [
+          "mountains",
+          "landscape",
+          "plants",
+          "bicycle_city",
+          "coffee_beans",
+          "car_sport",
+          "dog_golden",
+          "flowers",
+          "food_table",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 0,
+        "requestId": "6547d381-5935-409f-bf2b-d0a13747d243",
+        "latencyMs": 95.87,
+        "ranking": [
+          "person_man",
+          "person_outdoors",
+          "person_woman",
+          "flowers",
+          "mountains",
+          "cat_portrait",
+          "cat_home",
+          "dog_golden",
+          "food_salad",
+          "car_sport"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 0,
+        "requestId": "f76fa69a-58d0-4964-823a-bf1bb2194c2f",
+        "latencyMs": 88.47,
+        "ranking": [
+          "bicycle_city",
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "person_woman",
+          "food_table",
+          "food_salad",
+          "cat_portrait",
+          "cycling",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 0,
+        "requestId": "58749368-5aa2-4ae9-8703-18a62b45a20b",
+        "latencyMs": 81.38,
+        "ranking": [
+          "cat_home",
+          "coffee_beans",
+          "bicycle_road",
+          "car_sport",
+          "cat_portrait",
+          "food_salad",
+          "flowers",
+          "dog_small",
+          "food_table",
+          "plants"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 0,
+        "requestId": "9caac4ff-d20e-4145-ad49-fedf974751f6",
+        "latencyMs": 85.43,
+        "ranking": [
+          "bicycle_city",
+          "bicycle_road",
+          "food_table",
+          "cat_home",
+          "dog_golden",
+          "cat_portrait",
+          "car_sport",
+          "dog_small",
+          "car_dark",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 0,
+        "requestId": "2fd06e1e-7a82-4028-8d36-3b215ed528f1",
+        "latencyMs": 82.15,
+        "ranking": [
+          "bicycle_road",
+          "car_sport",
+          "cycling",
+          "flowers",
+          "landscape",
+          "person_woman",
+          "car_dark",
+          "food_salad",
+          "cat_home",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 0,
+        "requestId": "fcd7dc6f-713f-4745-9bea-770373e96293",
+        "latencyMs": 73,
+        "ranking": [
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "cat_portrait",
+          "cycling",
+          "dog_golden",
+          "bicycle_city",
+          "mountains",
+          "flowers",
+          "food_table"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 0,
+        "requestId": "2905473f-b052-4d26-a24f-9b565bbbb795",
+        "latencyMs": 64.74,
+        "ranking": [
+          "cat_home",
+          "bicycle_road",
+          "car_sport",
+          "dog_golden",
+          "person_outdoors",
+          "flowers",
+          "car_dark",
+          "mountains",
+          "person_woman",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đồ ăn",
+        "round": 1,
+        "requestId": "524e26dd-3650-4cfd-b1b2-df3e099761c2",
+        "latencyMs": 147.94,
+        "ranking": [
+          "food_table",
+          "food_salad",
+          "coffee_beans",
+          "coffee_cup",
+          "cat_home",
+          "cat_portrait",
+          "flowers",
+          "dog_golden",
+          "car_sport",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "phong cảnh",
+        "round": 1,
+        "requestId": "2d81a84d-c711-4cd9-99e5-757ce11024b1",
+        "latencyMs": 60.32,
+        "ranking": [
+          "mountains",
+          "landscape",
+          "plants",
+          "bicycle_city",
+          "coffee_beans",
+          "car_sport",
+          "dog_golden",
+          "flowers",
+          "food_table",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 1,
+        "requestId": "633fd832-64e7-4f41-8755-d2cc49905d7d",
+        "latencyMs": 56.7,
+        "ranking": [
+          "person_man",
+          "person_outdoors",
+          "person_woman",
+          "flowers",
+          "mountains",
+          "cat_portrait",
+          "cat_home",
+          "dog_golden",
+          "food_salad",
+          "car_sport"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 1,
+        "requestId": "fcbe52f6-1dcc-4acf-883e-c2e72466689f",
+        "latencyMs": 56.68,
+        "ranking": [
+          "bicycle_city",
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "person_woman",
+          "food_table",
+          "food_salad",
+          "cat_portrait",
+          "cycling",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 1,
+        "requestId": "b23ed00a-498f-49bd-82a6-33ab6f785517",
+        "latencyMs": 46.31,
+        "ranking": [
+          "cat_home",
+          "coffee_beans",
+          "bicycle_road",
+          "car_sport",
+          "cat_portrait",
+          "food_salad",
+          "flowers",
+          "dog_small",
+          "food_table",
+          "plants"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 1,
+        "requestId": "007ba353-af09-42ad-870e-d1c16fb1f460",
+        "latencyMs": 59.23,
+        "ranking": [
+          "bicycle_city",
+          "bicycle_road",
+          "food_table",
+          "cat_home",
+          "dog_golden",
+          "cat_portrait",
+          "car_sport",
+          "dog_small",
+          "car_dark",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 1,
+        "requestId": "145087de-41be-45ec-a5a9-be42d6f4829f",
+        "latencyMs": 76.82,
+        "ranking": [
+          "bicycle_road",
+          "car_sport",
+          "cycling",
+          "flowers",
+          "landscape",
+          "person_woman",
+          "car_dark",
+          "food_salad",
+          "cat_home",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 1,
+        "requestId": "7e9ed961-9d82-4fb4-8e41-503ef1398888",
+        "latencyMs": 71.43,
+        "ranking": [
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "cat_portrait",
+          "cycling",
+          "dog_golden",
+          "bicycle_city",
+          "mountains",
+          "flowers",
+          "food_table"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 1,
+        "requestId": "955498fe-9c19-4160-981c-e363eed364ce",
+        "latencyMs": 53.96,
+        "ranking": [
+          "cat_home",
+          "bicycle_road",
+          "car_sport",
+          "dog_golden",
+          "person_outdoors",
+          "flowers",
+          "car_dark",
+          "mountains",
+          "person_woman",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "ô tô",
+        "round": 1,
+        "requestId": "97abb34a-4b18-430e-bc70-489a7ac9455d",
+        "latencyMs": 43.76,
+        "ranking": [
+          "car_dark",
+          "car_sport",
+          "landscape",
+          "cat_home",
+          "person_outdoors",
+          "bicycle_road",
+          "dog_golden",
+          "cat_portrait",
+          "coffee_beans",
+          "cycling"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "phong cảnh",
+        "round": 2,
+        "requestId": "fa6f1d08-5b6d-42a8-822f-4d66ea06c05a",
+        "latencyMs": 42.51,
+        "ranking": [
+          "mountains",
+          "landscape",
+          "plants",
+          "bicycle_city",
+          "coffee_beans",
+          "car_sport",
+          "dog_golden",
+          "flowers",
+          "food_table",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 2,
+        "requestId": "b6c035bf-fa26-42aa-8bca-9a1ea558394c",
+        "latencyMs": 37.82,
+        "ranking": [
+          "person_man",
+          "person_outdoors",
+          "person_woman",
+          "flowers",
+          "mountains",
+          "cat_portrait",
+          "cat_home",
+          "dog_golden",
+          "food_salad",
+          "car_sport"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 2,
+        "requestId": "62a7e4ee-c5d8-4896-8896-56eb1002bd01",
+        "latencyMs": 56.57,
+        "ranking": [
+          "bicycle_city",
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "person_woman",
+          "food_table",
+          "food_salad",
+          "cat_portrait",
+          "cycling",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 2,
+        "requestId": "6392bd2b-429c-4690-8154-731efa5b4a0c",
+        "latencyMs": 58.96,
+        "ranking": [
+          "cat_home",
+          "coffee_beans",
+          "bicycle_road",
+          "car_sport",
+          "cat_portrait",
+          "food_salad",
+          "flowers",
+          "dog_small",
+          "food_table",
+          "plants"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 2,
+        "requestId": "50f4a141-cfda-4628-8bc6-486242a9d3fe",
+        "latencyMs": 67.97,
+        "ranking": [
+          "bicycle_city",
+          "bicycle_road",
+          "food_table",
+          "cat_home",
+          "dog_golden",
+          "cat_portrait",
+          "car_sport",
+          "dog_small",
+          "car_dark",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 2,
+        "requestId": "712ddf66-1a7b-4855-b9f7-13acf2552af3",
+        "latencyMs": 94.4,
+        "ranking": [
+          "bicycle_road",
+          "car_sport",
+          "cycling",
+          "flowers",
+          "landscape",
+          "person_woman",
+          "car_dark",
+          "food_salad",
+          "cat_home",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 2,
+        "requestId": "e5bed868-002f-47aa-a0cd-35812b0d9339",
+        "latencyMs": 60.15,
+        "ranking": [
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "cat_portrait",
+          "cycling",
+          "dog_golden",
+          "bicycle_city",
+          "mountains",
+          "flowers",
+          "food_table"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 2,
+        "requestId": "33fc1002-538d-4edb-bc46-30e6aaf37e31",
+        "latencyMs": 49.45,
+        "ranking": [
+          "cat_home",
+          "bicycle_road",
+          "car_sport",
+          "dog_golden",
+          "person_outdoors",
+          "flowers",
+          "car_dark",
+          "mountains",
+          "person_woman",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "ô tô",
+        "round": 2,
+        "requestId": "ccc3735e-fb47-45f8-97fe-2be92b8635b4",
+        "latencyMs": 41.27,
+        "ranking": [
+          "car_dark",
+          "car_sport",
+          "landscape",
+          "cat_home",
+          "person_outdoors",
+          "bicycle_road",
+          "dog_golden",
+          "cat_portrait",
+          "coffee_beans",
+          "cycling"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đồ ăn",
+        "round": 2,
+        "requestId": "9a6df61b-4dac-48c3-8b42-4fb48c4e9545",
+        "latencyMs": 40.83,
+        "ranking": [
+          "food_table",
+          "food_salad",
+          "coffee_beans",
+          "coffee_cup",
+          "cat_home",
+          "cat_portrait",
+          "flowers",
+          "dog_golden",
+          "car_sport",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 3,
+        "requestId": "1103da50-d117-4312-92fb-c6ab5f69a623",
+        "latencyMs": 44.72,
+        "ranking": [
+          "person_man",
+          "person_outdoors",
+          "person_woman",
+          "flowers",
+          "mountains",
+          "cat_portrait",
+          "cat_home",
+          "dog_golden",
+          "food_salad",
+          "car_sport"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 3,
+        "requestId": "cd2a6d8f-fd20-41f5-a2b1-fed1c413f570",
+        "latencyMs": 48.13,
+        "ranking": [
+          "bicycle_city",
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "person_woman",
+          "food_table",
+          "food_salad",
+          "cat_portrait",
+          "cycling",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 3,
+        "requestId": "4db1b04e-aa29-4025-ab13-0ba8e333ca74",
+        "latencyMs": 48.91,
+        "ranking": [
+          "cat_home",
+          "coffee_beans",
+          "bicycle_road",
+          "car_sport",
+          "cat_portrait",
+          "food_salad",
+          "flowers",
+          "dog_small",
+          "food_table",
+          "plants"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 3,
+        "requestId": "f306165f-a7ae-46dc-abed-e2b3335c8d45",
+        "latencyMs": 51.33,
+        "ranking": [
+          "bicycle_city",
+          "bicycle_road",
+          "food_table",
+          "cat_home",
+          "dog_golden",
+          "cat_portrait",
+          "car_sport",
+          "dog_small",
+          "car_dark",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 3,
+        "requestId": "15182489-d7a7-4e45-9a9e-45682ff5932d",
+        "latencyMs": 35.34,
+        "ranking": [
+          "bicycle_road",
+          "car_sport",
+          "cycling",
+          "flowers",
+          "landscape",
+          "person_woman",
+          "car_dark",
+          "food_salad",
+          "cat_home",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 3,
+        "requestId": "8c2ed52d-126a-4281-bd94-cf67fd2c4934",
+        "latencyMs": 37.18,
+        "ranking": [
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "cat_portrait",
+          "cycling",
+          "dog_golden",
+          "bicycle_city",
+          "mountains",
+          "flowers",
+          "food_table"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 3,
+        "requestId": "9344b872-abe6-4025-8fc8-69e5b21ecb7e",
+        "latencyMs": 40.5,
+        "ranking": [
+          "cat_home",
+          "bicycle_road",
+          "car_sport",
+          "dog_golden",
+          "person_outdoors",
+          "flowers",
+          "car_dark",
+          "mountains",
+          "person_woman",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "ô tô",
+        "round": 3,
+        "requestId": "7d5303cc-f0f1-43f6-98cc-7b60080daa78",
+        "latencyMs": 33.51,
+        "ranking": [
+          "car_dark",
+          "car_sport",
+          "landscape",
+          "cat_home",
+          "person_outdoors",
+          "bicycle_road",
+          "dog_golden",
+          "cat_portrait",
+          "coffee_beans",
+          "cycling"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đồ ăn",
+        "round": 3,
+        "requestId": "2ad90027-149d-4939-9a38-9d5cdce69c64",
+        "latencyMs": 35.78,
+        "ranking": [
+          "food_table",
+          "food_salad",
+          "coffee_beans",
+          "coffee_cup",
+          "cat_home",
+          "cat_portrait",
+          "flowers",
+          "dog_golden",
+          "car_sport",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "phong cảnh",
+        "round": 3,
+        "requestId": "1b1988ae-c8c3-4b7f-8213-acaae1068959",
+        "latencyMs": 39.91,
+        "ranking": [
+          "mountains",
+          "landscape",
+          "plants",
+          "bicycle_city",
+          "coffee_beans",
+          "car_sport",
+          "dog_golden",
+          "flowers",
+          "food_table",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      }
+    ],
+    "C": [
+      {
+        "query": "ô tô",
+        "round": 0,
+        "requestId": "54bdce47-ae93-45be-b8ce-50992162d295",
+        "latencyMs": 1159.74,
+        "ranking": [
+          "car_dark",
+          "car_sport",
+          "landscape",
+          "cat_home",
+          "person_outdoors",
+          "bicycle_road",
+          "dog_golden",
+          "cat_portrait",
+          "coffee_beans",
+          "cycling"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "car_sport",
+          "car_dark"
+        ]
+      },
+      {
+        "query": "đồ ăn",
+        "round": 0,
+        "requestId": "a3038206-78f6-4ecd-aabf-76556b35ff02",
+        "latencyMs": 108.05,
+        "ranking": [
+          "food_table",
+          "food_salad",
+          "coffee_beans",
+          "coffee_cup",
+          "cat_home",
+          "cat_portrait",
+          "flowers",
+          "dog_golden",
+          "car_sport",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "phong cảnh",
+        "round": 0,
+        "requestId": "9bc130de-b8a5-48f9-b07c-05a6571caf0e",
+        "latencyMs": 115.4,
+        "ranking": [
+          "mountains",
+          "landscape",
+          "plants",
+          "bicycle_city",
+          "coffee_beans",
+          "car_sport",
+          "dog_golden",
+          "flowers",
+          "food_table",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 0,
+        "requestId": "57a5c89a-52bb-4b9d-bad1-d3c482e0a099",
+        "latencyMs": 82.43,
+        "ranking": [
+          "car_sport",
+          "landscape",
+          "coffee_cup",
+          "person_man",
+          "person_outdoors",
+          "person_woman",
+          "flowers",
+          "mountains",
+          "cat_portrait",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "landscape",
+          "car_sport",
+          "coffee_cup"
+        ]
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 0,
+        "requestId": "09f2ff9d-3a8c-4c49-a5c4-b13dd99b77ef",
+        "latencyMs": 83.75,
+        "ranking": [
+          "bicycle_city",
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "person_woman",
+          "food_table",
+          "food_salad",
+          "cat_portrait",
+          "cycling",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 0,
+        "requestId": "2989c963-c2ae-4f35-abe4-8497017763d1",
+        "latencyMs": 74.65,
+        "ranking": [
+          "cat_home",
+          "coffee_beans",
+          "bicycle_road",
+          "car_sport",
+          "cat_portrait",
+          "food_salad",
+          "flowers",
+          "dog_small",
+          "food_table",
+          "plants"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 0,
+        "requestId": "a227c0c5-b6c9-4b13-8a6f-d88fdaf2bb5e",
+        "latencyMs": 81.01,
+        "ranking": [
+          "bicycle_city",
+          "bicycle_road",
+          "food_table",
+          "cat_home",
+          "dog_golden",
+          "cat_portrait",
+          "car_sport",
+          "dog_small",
+          "car_dark",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 0,
+        "requestId": "2756813c-834a-48b3-8610-c17e38522b63",
+        "latencyMs": 104.68,
+        "ranking": [
+          "bicycle_road",
+          "car_sport",
+          "cycling",
+          "flowers",
+          "landscape",
+          "person_woman",
+          "car_dark",
+          "food_salad",
+          "cat_home",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 0,
+        "requestId": "ccbc2283-714c-4f39-bde2-b41141ec080b",
+        "latencyMs": 90.67,
+        "ranking": [
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "cat_portrait",
+          "cycling",
+          "dog_golden",
+          "bicycle_city",
+          "mountains",
+          "flowers",
+          "food_table"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 0,
+        "requestId": "62400a36-d20d-4bec-9e2f-025e371585be",
+        "latencyMs": 68.97,
+        "ranking": [
+          "cat_home",
+          "bicycle_road",
+          "car_sport",
+          "dog_golden",
+          "person_outdoors",
+          "flowers",
+          "car_dark",
+          "mountains",
+          "person_woman",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đồ ăn",
+        "round": 1,
+        "requestId": "c71b6f4f-782a-4a9f-8d91-5f28b31cec8b",
+        "latencyMs": 67.54,
+        "ranking": [
+          "food_table",
+          "food_salad",
+          "coffee_beans",
+          "coffee_cup",
+          "cat_home",
+          "cat_portrait",
+          "flowers",
+          "dog_golden",
+          "car_sport",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "phong cảnh",
+        "round": 1,
+        "requestId": "82b8d237-dbd1-4796-bb92-e6e849fd2fde",
+        "latencyMs": 70.59,
+        "ranking": [
+          "mountains",
+          "landscape",
+          "plants",
+          "bicycle_city",
+          "coffee_beans",
+          "car_sport",
+          "dog_golden",
+          "flowers",
+          "food_table",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 1,
+        "requestId": "6d747dc2-5cd9-4dce-9cb3-4b8339614a74",
+        "latencyMs": 73.25,
+        "ranking": [
+          "car_sport",
+          "landscape",
+          "coffee_cup",
+          "person_man",
+          "person_outdoors",
+          "person_woman",
+          "flowers",
+          "mountains",
+          "cat_portrait",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "landscape",
+          "car_sport",
+          "coffee_cup"
+        ]
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 1,
+        "requestId": "aae44821-a634-477e-903b-7e16cb09053b",
+        "latencyMs": 58.36,
+        "ranking": [
+          "bicycle_city",
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "person_woman",
+          "food_table",
+          "food_salad",
+          "cat_portrait",
+          "cycling",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 1,
+        "requestId": "d9a8d14e-d542-426b-b939-2673f37f72aa",
+        "latencyMs": 56.58,
+        "ranking": [
+          "cat_home",
+          "coffee_beans",
+          "bicycle_road",
+          "car_sport",
+          "cat_portrait",
+          "food_salad",
+          "flowers",
+          "dog_small",
+          "food_table",
+          "plants"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 1,
+        "requestId": "5d64d295-75d3-4f86-833f-80b87ff93da8",
+        "latencyMs": 61.07,
+        "ranking": [
+          "bicycle_city",
+          "bicycle_road",
+          "food_table",
+          "cat_home",
+          "dog_golden",
+          "cat_portrait",
+          "car_sport",
+          "dog_small",
+          "car_dark",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 1,
+        "requestId": "46ecf922-3913-4c36-a362-852c1310bc2b",
+        "latencyMs": 60.41,
+        "ranking": [
+          "bicycle_road",
+          "car_sport",
+          "cycling",
+          "flowers",
+          "landscape",
+          "person_woman",
+          "car_dark",
+          "food_salad",
+          "cat_home",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 1,
+        "requestId": "78b281d1-291a-4524-af8a-eecb854f4198",
+        "latencyMs": 63.58,
+        "ranking": [
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "cat_portrait",
+          "cycling",
+          "dog_golden",
+          "bicycle_city",
+          "mountains",
+          "flowers",
+          "food_table"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 1,
+        "requestId": "aedf0a7f-a621-49a8-a3e1-b11c9104748f",
+        "latencyMs": 62.54,
+        "ranking": [
+          "cat_home",
+          "bicycle_road",
+          "car_sport",
+          "dog_golden",
+          "person_outdoors",
+          "flowers",
+          "car_dark",
+          "mountains",
+          "person_woman",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "ô tô",
+        "round": 1,
+        "requestId": "94308e5c-1acb-4876-8ab9-fdcc4c9736d4",
+        "latencyMs": 64.6,
+        "ranking": [
+          "car_dark",
+          "car_sport",
+          "landscape",
+          "cat_home",
+          "person_outdoors",
+          "bicycle_road",
+          "dog_golden",
+          "cat_portrait",
+          "coffee_beans",
+          "cycling"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "car_sport",
+          "car_dark"
+        ]
+      },
+      {
+        "query": "phong cảnh",
+        "round": 2,
+        "requestId": "58257256-dbd9-4d7e-a039-6e88f2e2ffae",
+        "latencyMs": 73.98,
+        "ranking": [
+          "mountains",
+          "landscape",
+          "plants",
+          "bicycle_city",
+          "coffee_beans",
+          "car_sport",
+          "dog_golden",
+          "flowers",
+          "food_table",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 2,
+        "requestId": "7171746c-7e46-48f6-aeda-f4e24b97637c",
+        "latencyMs": 58.92,
+        "ranking": [
+          "car_sport",
+          "landscape",
+          "coffee_cup",
+          "person_man",
+          "person_outdoors",
+          "person_woman",
+          "flowers",
+          "mountains",
+          "cat_portrait",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "landscape",
+          "car_sport",
+          "coffee_cup"
+        ]
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 2,
+        "requestId": "f52a8d76-9d46-4f2d-9fb7-1b0b9dd2c7e9",
+        "latencyMs": 46.86,
+        "ranking": [
+          "bicycle_city",
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "person_woman",
+          "food_table",
+          "food_salad",
+          "cat_portrait",
+          "cycling",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 2,
+        "requestId": "e6967f6c-4a83-4b89-bf91-8d5253df931e",
+        "latencyMs": 43.86,
+        "ranking": [
+          "cat_home",
+          "coffee_beans",
+          "bicycle_road",
+          "car_sport",
+          "cat_portrait",
+          "food_salad",
+          "flowers",
+          "dog_small",
+          "food_table",
+          "plants"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 2,
+        "requestId": "0fe050a1-71dc-428f-b06e-5498b49b2963",
+        "latencyMs": 45.04,
+        "ranking": [
+          "bicycle_city",
+          "bicycle_road",
+          "food_table",
+          "cat_home",
+          "dog_golden",
+          "cat_portrait",
+          "car_sport",
+          "dog_small",
+          "car_dark",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 2,
+        "requestId": "8f5992b9-408b-4d50-ae4c-4b213f3f9a36",
+        "latencyMs": 46.58,
+        "ranking": [
+          "bicycle_road",
+          "car_sport",
+          "cycling",
+          "flowers",
+          "landscape",
+          "person_woman",
+          "car_dark",
+          "food_salad",
+          "cat_home",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 2,
+        "requestId": "41421bf0-6e3b-4982-996f-843e31513d61",
+        "latencyMs": 48.75,
+        "ranking": [
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "cat_portrait",
+          "cycling",
+          "dog_golden",
+          "bicycle_city",
+          "mountains",
+          "flowers",
+          "food_table"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 2,
+        "requestId": "a5487c6b-6b1f-403e-8c95-bb86c805f40c",
+        "latencyMs": 47.31,
+        "ranking": [
+          "cat_home",
+          "bicycle_road",
+          "car_sport",
+          "dog_golden",
+          "person_outdoors",
+          "flowers",
+          "car_dark",
+          "mountains",
+          "person_woman",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "ô tô",
+        "round": 2,
+        "requestId": "c9a28400-576e-4482-87bf-edffa468fe94",
+        "latencyMs": 49.78,
+        "ranking": [
+          "car_dark",
+          "car_sport",
+          "landscape",
+          "cat_home",
+          "person_outdoors",
+          "bicycle_road",
+          "dog_golden",
+          "cat_portrait",
+          "coffee_beans",
+          "cycling"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "car_sport",
+          "car_dark"
+        ]
+      },
+      {
+        "query": "đồ ăn",
+        "round": 2,
+        "requestId": "f8f7c797-ca9e-42e4-8e14-e5af87a1b2a1",
+        "latencyMs": 48.43,
+        "ranking": [
+          "food_table",
+          "food_salad",
+          "coffee_beans",
+          "coffee_cup",
+          "cat_home",
+          "cat_portrait",
+          "flowers",
+          "dog_golden",
+          "car_sport",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 3,
+        "requestId": "4625ca70-4eca-4a43-be3c-4a6e48cf751c",
+        "latencyMs": 43.5,
+        "ranking": [
+          "car_sport",
+          "landscape",
+          "coffee_cup",
+          "person_man",
+          "person_outdoors",
+          "person_woman",
+          "flowers",
+          "mountains",
+          "cat_portrait",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "landscape",
+          "car_sport",
+          "coffee_cup"
+        ]
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 3,
+        "requestId": "97cb0b4d-d0f2-43d1-b6aa-af7131846928",
+        "latencyMs": 54.71,
+        "ranking": [
+          "bicycle_city",
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "person_woman",
+          "food_table",
+          "food_salad",
+          "cat_portrait",
+          "cycling",
+          "cat_home"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 3,
+        "requestId": "36b54320-c253-4d3f-9b1b-05416d79d036",
+        "latencyMs": 46.83,
+        "ranking": [
+          "cat_home",
+          "coffee_beans",
+          "bicycle_road",
+          "car_sport",
+          "cat_portrait",
+          "food_salad",
+          "flowers",
+          "dog_small",
+          "food_table",
+          "plants"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 3,
+        "requestId": "c1a6406f-bdf4-441e-9b41-68e329d6eb29",
+        "latencyMs": 44.95,
+        "ranking": [
+          "bicycle_city",
+          "bicycle_road",
+          "food_table",
+          "cat_home",
+          "dog_golden",
+          "cat_portrait",
+          "car_sport",
+          "dog_small",
+          "car_dark",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 3,
+        "requestId": "d02d85c7-e4fc-4dad-ad5d-a3d1ee8d80af",
+        "latencyMs": 41.31,
+        "ranking": [
+          "bicycle_road",
+          "car_sport",
+          "cycling",
+          "flowers",
+          "landscape",
+          "person_woman",
+          "car_dark",
+          "food_salad",
+          "cat_home",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 3,
+        "requestId": "f5887897-253f-47ac-9d0b-950795d8cae6",
+        "latencyMs": 45.49,
+        "ranking": [
+          "car_sport",
+          "bicycle_road",
+          "car_dark",
+          "cat_portrait",
+          "cycling",
+          "dog_golden",
+          "bicycle_city",
+          "mountains",
+          "flowers",
+          "food_table"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 3,
+        "requestId": "1851a1fb-8be4-47eb-b912-392f20fd24a6",
+        "latencyMs": 40.61,
+        "ranking": [
+          "cat_home",
+          "bicycle_road",
+          "car_sport",
+          "dog_golden",
+          "person_outdoors",
+          "flowers",
+          "car_dark",
+          "mountains",
+          "person_woman",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "ô tô",
+        "round": 3,
+        "requestId": "83333368-42d8-4ab0-bada-ae434d494034",
+        "latencyMs": 50.07,
+        "ranking": [
+          "car_dark",
+          "car_sport",
+          "landscape",
+          "cat_home",
+          "person_outdoors",
+          "bicycle_road",
+          "dog_golden",
+          "cat_portrait",
+          "coffee_beans",
+          "cycling"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "car_sport",
+          "car_dark"
+        ]
+      },
+      {
+        "query": "đồ ăn",
+        "round": 3,
+        "requestId": "4c18d370-f666-4d4a-943e-850ffbe72fa9",
+        "latencyMs": 54.04,
+        "ranking": [
+          "food_table",
+          "food_salad",
+          "coffee_beans",
+          "coffee_cup",
+          "cat_home",
+          "cat_portrait",
+          "flowers",
+          "dog_golden",
+          "car_sport",
+          "bicycle_city"
+        ],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "phong cảnh",
+        "round": 3,
+        "requestId": "8b419e23-b2a6-4e0d-b9b9-add273eb1aa0",
+        "latencyMs": 55.71,
+        "ranking": [
+          "mountains",
+          "landscape",
+          "plants",
+          "bicycle_city",
+          "coffee_beans",
+          "car_sport",
+          "dog_golden",
+          "flowers",
+          "food_table",
+          "food_salad"
+        ],
+        "metadata": [],
+        "descriptions": []
+      }
+    ],
+    "calibrated": [
+      {
+        "query": "ô tô",
+        "round": 0,
+        "requestId": "3d2c2841-c072-4ee1-b68d-38a4c1365d9e",
+        "latencyMs": 753.86,
+        "ranking": [
+          "car_dark",
+          "car_sport"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "car_sport",
+          "car_dark"
+        ]
+      },
+      {
+        "query": "đồ ăn",
+        "round": 0,
+        "requestId": "05c5c277-1bc2-4e12-a204-14f667264103",
+        "latencyMs": 87.06,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "phong cảnh",
+        "round": 0,
+        "requestId": "75ebf69f-08f9-4a0c-94c2-a0ceff6caa02",
+        "latencyMs": 75.28,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 0,
+        "requestId": "d46c78f9-f1b6-4711-aebe-2be05ac4b3e7",
+        "latencyMs": 64.83,
+        "ranking": [
+          "car_sport",
+          "landscape",
+          "coffee_cup"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "landscape",
+          "car_sport",
+          "coffee_cup"
+        ]
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 0,
+        "requestId": "df4217ed-ce41-45cf-b2e4-165414cd2f87",
+        "latencyMs": 68.92,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 0,
+        "requestId": "0b9b8a67-b009-4b85-95ed-b809e4e2e942",
+        "latencyMs": 63.42,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 0,
+        "requestId": "5ff35f5f-d044-40f9-810e-a551c1bb5b44",
+        "latencyMs": 68.31,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 0,
+        "requestId": "778ffaa3-8994-4e23-8b4c-274c3af8b0d6",
+        "latencyMs": 59.92,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 0,
+        "requestId": "bb5debf6-577d-4dd6-a53b-1e965a5eac0f",
+        "latencyMs": 64.24,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 0,
+        "requestId": "1f3e44dd-d769-422e-9c92-f933b263fb92",
+        "latencyMs": 61.28,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đồ ăn",
+        "round": 1,
+        "requestId": "bb0628ac-b5d4-4909-9638-aa5db0b25250",
+        "latencyMs": 46.35,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "phong cảnh",
+        "round": 1,
+        "requestId": "20185306-85c1-4b7d-88e5-b1a124544249",
+        "latencyMs": 53.33,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 1,
+        "requestId": "ee681c3d-5bf5-4ffa-a4c0-6e1d3df3b329",
+        "latencyMs": 49.96,
+        "ranking": [
+          "car_sport",
+          "landscape",
+          "coffee_cup"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "landscape",
+          "car_sport",
+          "coffee_cup"
+        ]
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 1,
+        "requestId": "7f9ad15b-d11d-40ae-9a30-cea5dfee03d0",
+        "latencyMs": 51.71,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 1,
+        "requestId": "2fe188f9-ae80-4628-a266-95667d852016",
+        "latencyMs": 46.05,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 1,
+        "requestId": "afd01f6f-ae06-4af3-bfb9-682a97d9c30a",
+        "latencyMs": 50.39,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 1,
+        "requestId": "a5d522fd-4555-4b84-950a-0d1dc8c72027",
+        "latencyMs": 48.52,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 1,
+        "requestId": "51ba9ea7-f9ee-457e-b290-31764df2c7b2",
+        "latencyMs": 54.08,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 1,
+        "requestId": "fe0a3e97-8218-4a92-a15d-337b4bd73a5d",
+        "latencyMs": 60.24,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "ô tô",
+        "round": 1,
+        "requestId": "507427d0-bc4a-4875-a049-d0e8c92b85a8",
+        "latencyMs": 61.53,
+        "ranking": [
+          "car_dark",
+          "car_sport"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "car_sport",
+          "car_dark"
+        ]
+      },
+      {
+        "query": "phong cảnh",
+        "round": 2,
+        "requestId": "f7af109a-3bef-47ba-aa35-b1708616fecf",
+        "latencyMs": 54.93,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 2,
+        "requestId": "6b753a13-08e6-41e2-bcce-9f2035aa5695",
+        "latencyMs": 57.48,
+        "ranking": [
+          "car_sport",
+          "landscape",
+          "coffee_cup"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "landscape",
+          "car_sport",
+          "coffee_cup"
+        ]
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 2,
+        "requestId": "1e5987f4-e4f1-4ff3-a509-8d64d4efd8a6",
+        "latencyMs": 53.07,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 2,
+        "requestId": "3a23317d-c901-4fd5-9c2d-fd9e0461da49",
+        "latencyMs": 51.56,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 2,
+        "requestId": "184c1000-4604-43d9-a448-ec748b246f5e",
+        "latencyMs": 40.5,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 2,
+        "requestId": "dababe78-ea80-4b1b-9df4-12c05315f366",
+        "latencyMs": 44.74,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 2,
+        "requestId": "f76b9520-ade7-42f6-a144-d63780f27dac",
+        "latencyMs": 40.28,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 2,
+        "requestId": "f70f8b33-af2c-4c25-b752-0ee238dd4890",
+        "latencyMs": 49.59,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "ô tô",
+        "round": 2,
+        "requestId": "cef14923-39b9-4b5d-8577-a712dbd66ace",
+        "latencyMs": 49.38,
+        "ranking": [
+          "car_dark",
+          "car_sport"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "car_sport",
+          "car_dark"
+        ]
+      },
+      {
+        "query": "đồ ăn",
+        "round": 2,
+        "requestId": "e1919198-3234-4e31-b5b3-11245a0d81cf",
+        "latencyMs": 49.46,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "chân dung",
+        "round": 3,
+        "requestId": "5fe6f948-6078-46cd-8667-b2521bac4bd9",
+        "latencyMs": 50.94,
+        "ranking": [
+          "car_sport",
+          "landscape",
+          "coffee_cup"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "landscape",
+          "car_sport",
+          "coffee_cup"
+        ]
+      },
+      {
+        "query": "tàu ngầm",
+        "round": 3,
+        "requestId": "4511fca3-0401-4905-831b-a1e94049cdd5",
+        "latencyMs": 49.39,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "bàn phím",
+        "round": 3,
+        "requestId": "310eb60f-35a6-4792-a748-5351cc646994",
+        "latencyMs": 47.49,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "con voi",
+        "round": 3,
+        "requestId": "665f53ee-9beb-4822-9347-861730fc7df2",
+        "latencyMs": 46.69,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đèn giao thông",
+        "round": 3,
+        "requestId": "c8414d42-1bc6-4620-ad5f-a91ef19c2f74",
+        "latencyMs": 49.61,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "trực thăng",
+        "round": 3,
+        "requestId": "1db2e800-afc5-43cf-a1bb-ea6d2cfda65f",
+        "latencyMs": 47.35,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "đàn violin",
+        "round": 3,
+        "requestId": "b6fc9128-d7e6-4f84-8983-d5450b67d326",
+        "latencyMs": 55.84,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "ô tô",
+        "round": 3,
+        "requestId": "0e528ee5-fd24-4fce-b2e7-cfed544146a9",
+        "latencyMs": 77.37,
+        "ranking": [
+          "car_dark",
+          "car_sport"
+        ],
+        "metadata": [],
+        "descriptions": [
+          "car_sport",
+          "car_dark"
+        ]
+      },
+      {
+        "query": "đồ ăn",
+        "round": 3,
+        "requestId": "84eaaf1e-ab39-4382-bbb8-d982e9e7d8c7",
+        "latencyMs": 62.2,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      },
+      {
+        "query": "phong cảnh",
+        "round": 3,
+        "requestId": "132d4831-9d8e-44cb-9e3e-ecfe91da532c",
+        "latencyMs": 59.74,
+        "ranking": [],
+        "metadata": [],
+        "descriptions": []
+      }
+    ]
+  }
+}

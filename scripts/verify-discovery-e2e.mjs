@@ -1,19 +1,22 @@
-// Disposable authenticated PostgreSQL/Neo4j; existing Redis/Kafka are used only
-// with UUID-scoped keys/topics created and removed by the integration suites.
+// Launch all dependencies in disposable, loopback-only test containers.
 import { randomBytes, randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { createServer } from "node:net";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(
   new URL("../user-service/package.json", import.meta.url),
 );
 const { Client } = require("pg");
+const { Kafka, logLevel } = require("kafkajs");
 const suffix = randomUUID().slice(0, 8);
 const pgName = `loccoc-discovery-pg-${suffix}`,
-  neoName = `loccoc-discovery-neo-${suffix}`;
+  neoName = `loccoc-discovery-neo-${suffix}`,
+  redisName = `loccoc-discovery-redis-${suffix}`,
+  kafkaName = `loccoc-discovery-kafka-${suffix}`;
 const pgPassword = randomBytes(24).toString("hex"),
   neoPassword = randomBytes(24).toString("hex");
 const env = {
@@ -29,6 +32,17 @@ function docker(args) {
   return r.stdout.trim();
 }
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const mappedPort = (name, port) => docker(["port", name, `${port}/tcp`]).split(":").at(-1);
+async function freePort() {
+  const server = createServer();
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close((error) => error ? reject(error) : resolve(port));
+    });
+  });
+}
 async function ready(check, label) {
   for (let i = 0; i < 90; i++) {
     try {
@@ -69,7 +83,7 @@ async function run() {
     "-e",
     "NEO4J_server_memory_heap_max__size=512m",
     "-e",
-    "NEO4J_server_memory_pagecache_size=128m",
+    "NEO4J_server_memory_pagecache_size=256m",
     "-e",
     "NEO4J_db_transaction_timeout=3s",
     "-p",
@@ -77,8 +91,27 @@ async function run() {
     "neo4j:5.26.33-community",
   ]);
   created.push(neoName);
-  const pgPort = docker(["port", pgName, "5432/tcp"]).split(":").at(-1);
-  const neoPort = docker(["port", neoName, "7474/tcp"]).split(":").at(-1);
+  docker(["run", "-d", "--rm", "--name", redisName,
+    "-p", "127.0.0.1::6379", "redis:7", "redis-server", "--save", "", "--appendonly", "no"]);
+  created.push(redisName);
+  const kafkaPort = await freePort();
+  const kafkaBroker = `127.0.0.1:${kafkaPort}`;
+  docker(["run", "-d", "--rm", "--name", kafkaName,
+    "-p", `${kafkaBroker}:9092`,
+    "-e", "KAFKA_NODE_ID=1",
+    "-e", "KAFKA_PROCESS_ROLES=broker,controller",
+    "-e", "KAFKA_CONTROLLER_QUORUM_VOTERS=1@127.0.0.1:29093",
+    "-e", "KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER",
+    "-e", "KAFKA_LISTENERS=CONTROLLER://:29093,PLAINTEXT://:9092",
+    "-e", `KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://${kafkaBroker}`,
+    "-e", "KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1",
+    "-e", "KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1",
+    "-e", "KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1",
+    "-e", "KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0",
+    "apache/kafka:4.3.1"]);
+  created.push(kafkaName);
+  const pgPort = mappedPort(pgName, 5432);
+  const neoPort = mappedPort(neoName, 7474);
   const dbUrl = `postgresql://postgres:${pgPassword}@127.0.0.1:${pgPort}/discovery_test`;
   const neoUrl = `http://127.0.0.1:${neoPort}`;
   await ready(async () => {
@@ -102,7 +135,17 @@ async function run() {
     });
     if (!r.ok || (await r.json()).errors.length) throw new Error("not ready");
   }, "Neo4j");
-  console.log("Disposable PostgreSQL and authenticated Neo4j are ready.");
+  await ready(async () => {
+    const admin = new Kafka({ brokers: [kafkaBroker], logLevel: logLevel.NOTHING,
+      retry: { retries: 0 }, connectionTimeout: 1000, requestTimeout: 2000 }).admin();
+    try {
+      await admin.connect();
+      await admin.listTopics();
+    } finally {
+      await admin.disconnect();
+    }
+  }, "Kafka");
+  console.log("Disposable PostgreSQL, Neo4j, Redis and Kafka are ready.");
   const testEnv = {
     ...process.env,
     NODE_ENV: "test",
@@ -111,12 +154,9 @@ async function run() {
     OUTBOX_TEST_DB_URL: dbUrl,
     DISCOVERY_TEST_NEO4J_URL: neoUrl,
     DISCOVERY_TEST_NEO4J_PASSWORD: neoPassword,
-    DISCOVERY_TEST_REDIS_URL:
-      process.env.DISCOVERY_TEST_REDIS_URL ?? "redis://127.0.0.1:6379/14",
-    DISCOVERY_TEST_KAFKA_BROKERS:
-      process.env.DISCOVERY_TEST_KAFKA_BROKERS ?? "127.0.0.1:9092",
-    SOCIAL_TEST_KAFKA_BROKERS:
-      process.env.SOCIAL_TEST_KAFKA_BROKERS ?? "127.0.0.1:9092",
+    DISCOVERY_TEST_REDIS_URL: `redis://127.0.0.1:${mappedPort(redisName, 6379)}/0`,
+    DISCOVERY_TEST_KAFKA_BROKERS: kafkaBroker,
+    SOCIAL_TEST_KAFKA_BROKERS: kafkaBroker,
   };
   const npmCli = path.join(
     path.dirname(process.execPath),

@@ -167,6 +167,27 @@ def create_app(settings=None, provider=None, vectors=None, redis=None, image_pro
             items = await app.state.vectors.search(owner, vector, body.limit, body)
         return {"items": items, "profileId": settings.EMBEDDING_PROFILE_ID}
 
+    async def read_jpeg(request):
+        if request.headers.get("content-type") != "image/jpeg" or request.headers.get("content-encoding"):
+            raise HTTPException(415)
+        data = bytearray()
+        async with asyncio.timeout(10):
+            async for chunk in request.stream():
+                if len(data) + len(chunk) > 2 * 1024 * 1024:
+                    raise HTTPException(413)
+                data.extend(chunk)
+        await asyncio.to_thread(check_image, bytes(data))
+        return bytes(data)
+
+    @app.put("/internal/assets/{asset}/{version}/description/v1")
+    async def describe(asset: UUID, version: int, request: Request):
+        actor(request, f"describe-v1:{asset}:{version}")
+        if not settings.SEMANTIC_SEARCH_ENABLED or not settings.IMAGE_DESCRIPTION_ENABLED:
+            raise SemanticError("SEMANTIC_DISABLED")
+        if not 1 <= version <= 2147483647:
+            raise HTTPException(400)
+        return await app.state.provider.describe(await read_jpeg(request))
+
     @app.put("/internal/assets/{asset}/{version}")
     async def index(asset: UUID, version: int, request: Request):
         owner = actor(request, f"index:{asset}:{version}")
@@ -182,16 +203,7 @@ def create_app(settings=None, provider=None, vectors=None, redis=None, image_pro
             )
         except ValueError:
             raise HTTPException(400, detail="Invalid asset metadata") from None
-        if request.headers.get("content-type") != "image/jpeg" or request.headers.get("content-encoding"):
-            raise HTTPException(415)
-        data = bytearray()
-        async with asyncio.timeout(10):
-            async for chunk in request.stream():
-                if len(data) + len(chunk) > 2 * 1024 * 1024:
-                    raise HTTPException(413)
-                data.extend(chunk)
-        await asyncio.to_thread(check_image, bytes(data))
-        vector = await app.state.provider.embed_image(bytes(data))
+        vector = await app.state.provider.embed_image(await read_jpeg(request))
         payload = metadata.model_dump(mode="json")
         if payload["place"]:
             payload["place"] = payload["place"].lower()

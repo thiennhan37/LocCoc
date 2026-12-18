@@ -25,10 +25,23 @@ describe('graph recommendation query stages', () => {
       .mockResolvedValueOnce([near])
       .mockResolvedValueOnce([far]);
     expect(await graph.candidates(randomUUID())).toEqual([near, far]);
-    expect(query.mock.calls[1]![0]).toContain('FRIEND*3]');
+    const statement = query.mock.calls[1]![0];
+    expect(statement).toContain('count(*) AS paths');
+    expect(statement).toContain('sum(paths) AS score');
+    expect(statement).toContain('NOT u.id IN $excluded');
     expect(query.mock.calls[1]![1]).toMatchObject({
       limit: 499,
       excluded: [near.id],
     });
+  });
+  it.each([1, 0, null])('aborts AA when the database returns invalid degree %s', async (minimumDegree) => {
+    const graph = new GraphClient(new ConfigService());
+    const query = vi.spyOn(graph, 'query').mockResolvedValue([
+      { id: randomUUID(), distance: 2, score: 0, minimumDegree },
+    ]);
+    await expect(graph.candidates(randomUUID(), undefined, 'aa_pool_v1')).rejects.toThrow(
+      'Invalid Adamic–Adar degree or score',
+    );
+    expect(query).toHaveBeenCalledTimes(1);
   });
 });

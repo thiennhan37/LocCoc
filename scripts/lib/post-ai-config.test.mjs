@@ -32,6 +32,12 @@ test('explicit Post flags and credentials override the local fallback', t => {
   assert.equal(env.POST_WORKER_ENABLED, 'false');
 });
 
+test('Post respects an explicit opt-out of image descriptions in AI', t => {
+  const root = fixture(t);
+  writeFileSync(join(root, 'ai-service/.env'), 'IMAGE_DESCRIPTION_ENABLED=false\n', {flag: 'a'});
+  assert.equal(postAiEnvironment(root, {}).IMAGE_DESCRIPTION_ENABLED, 'false');
+});
+
 test('process configuration wins and missing semantic credentials fail without echoing them', t => {
   const root = fixture(t);
   assert.equal(postAiEnvironment(root, { SEMANTIC_SEARCH_ENABLED: 'false' }).SEMANTIC_SEARCH_ENABLED, 'false');

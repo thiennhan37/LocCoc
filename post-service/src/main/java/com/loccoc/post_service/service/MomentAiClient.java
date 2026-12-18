@@ -20,7 +20,9 @@ public class MomentAiClient {
     public Unavailable(String reason) { super(reason);this.reason=reason; }
     public String reason() { return reason; }
   }
-  public record Hit(UUID assetId,int assetVersion) {}
+  public record Hit(UUID assetId,int assetVersion,Double score) {
+    public Hit(UUID id,int version) { this(id,version,null); }
+  }
   private static final Set<String> SAFE_REASONS=Set.of("SEMANTIC_DISABLED","SEMANTIC_UNAVAILABLE","SEMANTIC_CONFIGURATION_ERROR","QUERY_TRANSLATION_UNAVAILABLE","QUERY_TRANSLATION_CONFIGURATION_ERROR","PROVIDER_QUOTA_EXHAUSTED","PROVIDER_RATE_LIMITED","PROVIDER_TIMEOUT","PROVIDER_UNAVAILABLE","PROVIDER_CONFIGURATION_ERROR","QUOTA_UNAVAILABLE","OWNER_RATE_LIMITED","INDEX_UNAVAILABLE","INDEX_SCHEMA_MISMATCH");
   private final Environment env;
   private final JsonMapper json=JsonMapper.builder().build();
@@ -49,7 +51,7 @@ public class MomentAiClient {
     try {
       URI origin=URI.create(env.getProperty("post.ai-url","http://127.0.0.1:8087"));
       if(!Set.of("http","https").contains(origin.getScheme()) || origin.getHost()==null || origin.getUserInfo()!=null || origin.getQuery()!=null || origin.getFragment()!=null || !(origin.getPath().isEmpty() || origin.getPath().equals("/"))) throw unavailable();
-      var builder=HttpRequest.newBuilder(origin.resolve(path)).timeout(Duration.ofSeconds(op.equals("search")?10:12))
+      var builder=HttpRequest.newBuilder(origin.resolve(path)).timeout(Duration.ofSeconds(op.startsWith("describe-v1:")?25:op.equals("search")?10:12))
         .header("x-service-token",token).header("x-ai-actor",capability(owner,op,secret))
         .header("Content-Type",metadata==null?"application/json":"image/jpeg");
       if(metadata!=null) builder.header("x-ai-metadata",encode(json.writeValueAsBytes(metadata)));
@@ -71,7 +73,12 @@ public class MomentAiClient {
     if(!profile().equals(result.path("profileId").asText()) || !result.path("items").isArray() || result.path("items").size()>200) throw unavailable();
     var hits=new ArrayList<Hit>();
     for(var item:result.path("items")) {
-      try { int version=item.path("assetVersion").asInt();if(version>0) hits.add(new Hit(UUID.fromString(item.path("assetId").asText()),version)); }
+      try {
+        int version=item.path("assetVersion").asInt();
+        var node=item.path("score");
+        Double score=node.isNumber() && Double.isFinite(node.asDouble())?node.asDouble():null;
+        if(version>0) hits.add(new Hit(UUID.fromString(item.path("assetId").asText()),version,score));
+      }
       catch(IllegalArgumentException ignored) { }
     }
     return hits;
@@ -81,6 +88,12 @@ public class MomentAiClient {
     String asset=post.asset().toString();
     var result=call(post.getOwnerId(),"index:"+asset+":"+post.getAssetVersion(),"PUT","/internal/assets/"+asset+"/"+post.getAssetVersion(),jpeg,metadata);
     if(!profile().equals(result.path("profileId").asText()) || !"ready".equals(result.path("status").asText())) throw unavailable();
+  }
+  public VisualLabels describe(Post post,byte[] jpeg) {
+    String asset=post.asset().toString();
+    var result=call(post.getOwnerId(),"describe-v1:"+asset+":"+post.getAssetVersion(),"PUT",
+      "/internal/assets/"+asset+"/"+post.getAssetVersion()+"/description/v1",jpeg,Map.of());
+    return json.treeToValue(result,VisualLabels.class);
   }
   public void delete(Post post) {
     var result=call(post.getOwnerId(),"delete:"+post.asset(),"DELETE","/internal/assets/"+post.asset(),null,null);

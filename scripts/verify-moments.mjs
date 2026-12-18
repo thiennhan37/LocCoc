@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import net from "node:net";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
 
 // Only disposable containers named in this run are removed. No compose volumes,
 // repository .env files, production databases or existing collections are touched.
@@ -99,6 +100,12 @@ try {
     MOMENTS_ENABLED: "true",
     SEMANTIC_SEARCH_ENABLED: "true",
     IMAGE_ENHANCEMENT_ENABLED: "true",
+    IMAGE_DESCRIPTION_ENABLED: "true",
+    AI_OWNER_SEARCH_RPM: "1000",
+    MOMENT_PILOT_REPLAY: process.argv.some(arg => ["--pilot", "--challenge", "--coco", "--val2017"].includes(arg)) ? "1" : "0",
+    MOMENT_PILOT_CHALLENGE: process.argv.includes("--challenge") || process.argv.includes("--coco") ? "1" : "0",
+    MOMENT_PILOT_COCO: process.argv.includes("--coco") ? "1" : "0",
+    MOMENT_PILOT_VAL2017: process.argv.includes("--val2017") ? "1" : "0",
     GEMINI_API_KEY: "fixture-not-real",
     GEMINI_IMAGE_MODEL: "fixture-model",
     GEMINI_ENHANCEMENT_RPM: "30",
@@ -174,13 +181,34 @@ try {
     if (!r.ok) throw new Error();
   });
   // Validate the production SQL, twice, before Hibernate validate and concurrency tests.
-  for (const file of ["post-service/schema-postgresql.sql", "post-service/migrations/002-unified-moments.sql", "post-service/migrations/002-unified-moments.sql"]) {
+  for (const file of ["post-service/schema-postgresql.sql", "post-service/migrations/002-unified-moments.sql", "post-service/migrations/002-unified-moments.sql", "post-service/migrations/003-image-descriptions.sql"]) {
     execFileSync("docker", ["exec", "-i", `${prefix}-postgres`, "psql", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "moment_test"], {
       input: readFileSync(resolve(root, file)), stdio: ["pipe", "pipe", "pipe"], timeout: 30000,
     });
   }
+  const psql = (input, variables = []) => execFileSync("docker", [
+    "exec", "-i", `${prefix}-postgres`, "psql", "-Atq", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "moment_test", ...variables,
+  ], {input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 30000}).trim();
+  const backfill = readFileSync(resolve(root, "scripts/backfill-image-descriptions.sql"));
+  const [owner, other, album, eligible, wrongOwner, deleted] = Array.from({ length: 6 }, randomUUID);
+  psql(`INSERT INTO moments (id,owner_id,asset_id,media_key,media_type,album_id,state,deleted_at) VALUES
+    ('${eligible}','${owner}','${eligible}','/posts/media/${eligible}',0,'${album}','active',NULL),
+    ('${wrongOwner}','${other}','${wrongOwner}','/posts/media/${wrongOwner}',0,'${album}','active',NULL),
+    ('${deleted}','${owner}','${deleted}','/posts/media/${deleted}',0,'${album}','deleted',now());`);
+  const scope = ["-v", `owner=${owner}`, "-v", `album=${album}`];
+  const jobsForFixtures = "SELECT post_id FROM post_media_jobs WHERE operation='describe_image_v1';";
+  assert.equal(psql(backfill, scope), "1");
+  assert.equal(psql(jobsForFixtures), "");
+  assert.equal(psql(backfill, [...scope, "-v", "enqueue=1"]), "1");
+  assert.equal(psql(backfill, [...scope, "-v", "enqueue=1"]), "0");
+  assert.equal(psql(jobsForFixtures), eligible);
+  psql(`DELETE FROM post_media_jobs WHERE post_id='${eligible}';
+    DELETE FROM moments WHERE id IN ('${eligible}','${wrongOwner}','${deleted}');`);
+  console.log("PASS: description backfill preview, owner/album scope and repeat enqueue");
   await child(python,["-m","pytest","-q","integration/redis_contract.py"],env,resolve(root,"ai-service"));
   await child(process.execPath,["scripts/verify-unified-ai-gateway.mjs"],env);
+  if (env.MOMENT_PILOT_REPLAY === "1")
+    await child(process.execPath, ["evaluation/image_search/gateway.mjs"], {...env, PILOT_POSTGRES_CONTAINER: prefix+"-postgres"});
   if (process.platform === "win32") {
     await child("powershell.exe", ["-NoProfile", "-Command", "& mvn -B -q -f post-service/pom.xml '-Dtest=UnifiedMomentsTests,S3PhotoIntegrationTests,AiProtocolIntegrationTests' test; exit $LASTEXITCODE"],env);
   } else {

@@ -20,7 +20,11 @@ import {
 import { randomUUID } from 'node:crypto';
 import { isUUID } from 'class-validator';
 import { DataSource } from 'typeorm';
-import { GraphClient } from './graph.client.js';
+import {
+  GraphClient,
+  RECOMMENDATION_ALGORITHMS,
+  type RecommendationAlgorithm,
+} from './graph.client.js';
 
 export interface RecommendationCache {
   ids: string[];
@@ -29,20 +33,21 @@ export interface RecommendationCache {
 }
 export const PUBLISH_RECOMMENDATIONS = `
   if (redis.call('GET',KEYS[1]) or '0') ~= ARGV[1] then return 0 end
+  if redis.call('GET',KEYS[3]) ~= ARGV[4] then return 0 end
   redis.call('SET',KEYS[2],ARGV[2],'EX',ARGV[3]); return 1`;
 const UNLOCK = `if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) end return 0`;
 export const PRUNE_CANDIDATE = `
-  redis.call('INCR',KEYS[1])
-  local raw=redis.call('GET',KEYS[2]); if not raw then return 0 end
-  local ttl=redis.call('PTTL',KEYS[2]); if ttl<=0 then return 0 end
+  local function prune(key)
+  local raw=redis.call('GET',key); if not raw then return end
+  local ttl=redis.call('PTTL',key); if ttl<=0 then return end
   local ok,value=pcall(cjson.decode,raw)
   if not ok or type(value)~='table' or type(value.ids)~='table'
     or type(value.computedAt)~='number' or type(value.dataAsOf)~='number' then
-    redis.call('DEL',KEYS[2]);return 0
+    redis.call('DEL',key);return
   end
-  local kept={};local removed=0
+  local kept={}
   for _,id in ipairs(value.ids) do
-    if id~=ARGV[1] then table.insert(kept,id) else removed=removed+1 end
+    if id~=ARGV[1] then table.insert(kept,id) end
   end
   value.ids=kept
   local encoded=cjson.encode(value)
@@ -50,9 +55,18 @@ export const PRUNE_CANDIDATE = `
     value.ids=nil;encoded=cjson.encode(value)
     encoded=string.sub(encoded,1,-2)..',"ids":[]}'
   end
-  redis.call('SET',KEYS[2],encoded,'PX',ttl);return removed`;
+  redis.call('SET',key,encoded,'PX',ttl)
+  end
+  redis.call('INCR',KEYS[1])
+  for i=2,#KEYS do prune(KEYS[i]) end`;
+
+function recommendationKey(id: string, algorithm: RecommendationAlgorithm) {
+  return algorithm === 'cn_v1' ? `rec:${id}` : `rec:${algorithm}:${id}`;
+}
 
 export type ComputeResult = 'published' | 'locked' | 'stale' | 'unavailable';
+const MAX_REFRESH_BATCHES = 20;
+const REFRESH_CLAIM_BUDGET_MS = 1000;
 interface RefreshClaim {
   user_id: string;
   request_version: string;
@@ -83,6 +97,8 @@ export class DiscoveryRuntime implements OnModuleInit, OnModuleDestroy {
   private readonly groupId: string;
   readonly ttl: number;
   readonly lagBudget: number;
+  readonly algorithm: RecommendationAlgorithm;
+  readonly recommendationSession: string;
   constructor(
     private readonly config: ConfigService,
     private readonly graph: GraphClient,
@@ -93,6 +109,11 @@ export class DiscoveryRuntime implements OnModuleInit, OnModuleDestroy {
     this.ttl = this.number('DISCOVERY_CACHE_TTL_SECONDS', 600, 30, 3600);
     this.lagBudget =
       this.number('DISCOVERY_MAX_LAG_SECONDS', 30, 1, 600) * 1000;
+    this.algorithm = config.get<RecommendationAlgorithm>(
+      'DISCOVERY_RECOMMENDATION_ALGORITHM', 'cn_v1',
+    );
+    this.recommendationSession = this.algorithm === 'cn_v1'
+      ? '__recommendations' : `__recommendations:${this.algorithm}`;
   }
   private number(name: string, fallback: number, min: number, max: number) {
     const value = Number(this.config.get(name, fallback));
@@ -136,12 +157,13 @@ export class DiscoveryRuntime implements OnModuleInit, OnModuleDestroy {
   }
   async cache(id: string): Promise<RecommendationCache | null> {
     if (!this.redis) throw new Error('Recommendation cache unavailable');
-    const raw = await this.redis.get(`rec:${id}`);
+    const raw = await this.redis.get(recommendationKey(id, this.algorithm));
     if (!raw) return null;
     const value = JSON.parse(raw) as RecommendationCache;
     if (
       !Array.isArray(value.ids) ||
       value.ids.length > 500 ||
+      new Set(value.ids).size !== value.ids.length ||
       !value.ids.every((v) => typeof v === 'string' && isUUID(v)) ||
       !Number.isFinite(value.computedAt) ||
       !Number.isFinite(value.dataAsOf) ||
@@ -159,7 +181,9 @@ export class DiscoveryRuntime implements OnModuleInit, OnModuleDestroy {
     try {
       const multi = this.redis.multi();
       for (const id of new Set(ids))
-        multi.incr(`rec:gen:${id}`).del(`rec:${id}`);
+        multi.incr(`rec:gen:${id}`).del(
+          ...RECOMMENDATION_ALGORITHMS.map((algorithm) => recommendationKey(id, algorithm)),
+        );
       const results = await multi.exec();
       if (results?.some(([err]) => err)) throw new Error('Invalidation failed');
     } catch {
@@ -171,11 +195,14 @@ export class DiscoveryRuntime implements OnModuleInit, OnModuleDestroy {
   async pruneCandidate(viewerId: string, targetId: string) {
     if (!this.redis) return;
     try {
+      const keys = [
+        `rec:gen:${viewerId}`,
+        ...RECOMMENDATION_ALGORITHMS.map((algorithm) => recommendationKey(viewerId, algorithm)),
+      ];
       await this.redis.eval(
         PRUNE_CANDIDATE,
-        2,
-        `rec:gen:${viewerId}`,
-        `rec:${viewerId}`,
+        keys.length,
+        ...keys,
         targetId,
       );
     } catch {
@@ -485,15 +512,29 @@ export class DiscoveryRuntime implements OnModuleInit, OnModuleDestroy {
       [claim.user_id, claim.lease_token, claim.request_version],
     );
   }
+  private async refreshClaim(claim: RefreshClaim) {
+    let completed = false;
+    try {
+      const existing = await this.cache(claim.user_id);
+      if (
+        existing &&
+        claim.priority === 0 &&
+        Date.now() - existing.computedAt < Math.max(1, this.ttl - 60) * 1000
+      )
+        completed = true;
+      else
+        completed = (await this.compute(claim.user_id)) === 'published';
+    } catch (error) {
+      const code =
+        error instanceof Error && error.message.startsWith('Graph query failed (')
+          ? error.message
+          : 'dependency failure';
+      this.logger.warn(`Discovery refresh job retained for retry: ${code}`);
+    }
+    await this.finishRefresh(claim, completed);
+  }
   async refresh() {
-    if (
-      this.refreshBusy ||
-      this.stopping ||
-      !this.graphAvailable ||
-      !this.fresh ||
-      this.redis?.status !== 'ready'
-    )
-      return;
+    if (this.refreshBusy || this.stopping || !this.mutualAvailable) return;
     this.refreshBusy = true;
     try {
       if (Date.now() - this.refreshSweepAt > 60000) {
@@ -503,34 +544,19 @@ export class DiscoveryRuntime implements OnModuleInit, OnModuleDestroy {
           ON CONFLICT DO NOTHING`);
         this.refreshSweepAt = Date.now();
       }
-      const claims = await this.claimRefresh();
-      await Promise.all(
-        claims.map(async (claim) => {
-          let completed = false;
-          try {
-            const existing = await this.cache(claim.user_id);
-            if (
-              existing &&
-              claim.priority === 0 &&
-              Date.now() - existing.computedAt <
-                Math.max(1, this.ttl - 60) * 1000
-            )
-              completed = true;
-            else
-              completed = (await this.compute(claim.user_id)) === 'published';
-          } catch (error) {
-            const code =
-              error instanceof Error &&
-              error.message.startsWith('Graph query failed (')
-                ? error.message
-                : 'dependency failure';
-            this.logger.warn(
-              `Discovery refresh job retained for retry: ${code}`,
-            );
-          }
-          await this.finishRefresh(claim, completed);
-        }),
-      );
+      const deadline = performance.now() + REFRESH_CLAIM_BUDGET_MS;
+      for (let batch = 0; batch < MAX_REFRESH_BATCHES; batch++) {
+        if (this.stopping || !this.mutualAvailable || performance.now() >= deadline) break;
+        const claims = await this.claimRefresh();
+        if (!claims.length) break;
+        // An acknowledgement failure must not release the worker while
+        // sibling jobs still own leases and are computing.
+        const results = await Promise.allSettled(
+          claims.map((claim) => this.refreshClaim(claim)),
+        );
+        for (const result of results)
+          if (result.status === 'rejected') throw result.reason;
+      }
     } finally {
       this.refreshBusy = false;
     }
@@ -548,7 +574,7 @@ export class DiscoveryRuntime implements OnModuleInit, OnModuleDestroy {
         startedAt = Date.now();
       let candidates;
       try {
-        candidates = await this.graph.candidates(id);
+        candidates = await this.graph.candidates(id, undefined, this.algorithm);
       } catch (error) {
         this.markGraphFailure();
         throw error;
@@ -556,9 +582,10 @@ export class DiscoveryRuntime implements OnModuleInit, OnModuleDestroy {
       if (!this.fresh || Date.now() - startedAt > 10000) return 'stale';
       const published = await this.redis.eval(
         PUBLISH_RECOMMENDATIONS,
-        2,
+        3,
         `rec:gen:${id}`,
-        `rec:${id}`,
+        recommendationKey(id, this.algorithm),
+        lock,
         capturedGen,
         JSON.stringify({
           ids: candidates.map((c) => c.id),
@@ -566,6 +593,7 @@ export class DiscoveryRuntime implements OnModuleInit, OnModuleDestroy {
           dataAsOf,
         }),
         String(this.ttl),
+        token,
       );
       return Number(published) === 1 ? 'published' : 'stale';
     } finally {

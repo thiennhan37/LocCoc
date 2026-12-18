@@ -1,0 +1,73 @@
+classes	english	vietnamese	alternate
+16	dog	Tìm giúp mình mấy tấm có cún với	Còn hình nào thấy chó không
+23	giraffe	Có tấm nào chụp hươu cao cổ không?	Cho xem lại ảnh mấy con hươu cao cổ
+3	motorcycle	Tìm lại hình có xe máy	Ảnh chụp mô tô đâu rồi nhỉ
+4	airplane	Cho mình xem ảnh có máy bay nhé	Lục giúp mấy hình có máy bay
+20	elephant	Mình nhớ có tấm chụp một con voi	Có ảnh nào thấy voi không ta
+15	cat	Có ảnh nào thấy mèo không nhỉ?	Cho mình tìm lại hình mấy bé mèo
+5	bus	Tìm hình có xe buýt	Cho xem mấy tấm chụp xe bus
+2	car	Ảnh nào có ô tô con vậy	Mở lại hình có xe hơi
+74	clock	Đồng hồ treo hay để bàn đều được	Cho xem ảnh có đồng hồ chỉ giờ
+41	cup	Lục lại mấy ảnh có cái cốc uống nước	Anh có tấm nào thấy cái ly không
+45	bowl	Tìm giúp hình nào có cái bát	Cho xem ảnh có cái tô
+58	potted plant	Tấm nào chụp cả chậu cây cảnh thế	Mình cần tìm hình có cây trồng trong chậu
+26	handbag	Tìm cho mình mấy ảnh thấy túi xách	Túi đeo tay có trong tấm nào nhỉ
+56	chair	Mình muốn tìm hình có ghế đơn	Mở ảnh có cái ghế ngồi
+77	teddy bear	Trong album có tấm nào chụp gấu bông không	Kiếm hộ hình con gấu nhồi bông
+39	bottle	Tấm nào thấy chai nước hoặc chai lọ	Tìm hình có cái chai trong đó
+25	umbrella	Ai chụp hình có cái ô che mưa ấy nhỉ	Ảnh có cây dù đâu rồi
+55	cake	Mở lại tấm có bánh kem cho mình	Chụp được bánh ngọt ở ảnh nào vậy
+67	cell phone	Tìm tấm nào có điện thoại di động	Mình muốn xem hình thấy chiếc smartphone
+1	bicycle	Cho mình xem hình có xe đạp	Chiếc xe đạp xuất hiện ở ảnh nào
+6	train	Kiếm giúp ảnh tàu hỏa với	Mình muốn xem lại hình xe lửa
+24	backpack	Ảnh nào có cái ba lô vậy	Tìm hộ mấy hình có balo
+9	traffic light	Chỗ nào có ảnh đèn giao thông nhỉ	Tìm hình có đèn xanh đèn đỏ
+29	frisbee	Tấm nào thấy đĩa ném ngoài trời vậy	Cho mình xem ảnh có đĩa bay ném tay
+1,16	bicycle|dog	Tìm ảnh có cả xe đạp lẫn chó	Hình nào có cún với xe đạp chung khung
+7,2	truck|car	Xe tải và ô tô con cùng xuất hiện trong hình nào?	Tìm hộ tấm có xe hơi lẫn xe tải
+0,4	person|airplane	Tấm nào có cả người và máy bay vậy?	Ảnh thấy máy bay mà có người trong khung
+0,26	person|handbag	Cho xem ảnh thấy người với túi xách	Cần tìm hình có cả túi xách lẫn người
+41,60	cup|dining table	Ảnh nào vừa thấy cái cốc vừa có bàn ăn	Tấm chụp chung bàn ăn với cái ly đâu nhỉ
+57,65	couch|remote control	Mình nhớ có ảnh thấy ghế sofa với điều khiển	Tìm hình có cả remote lẫn ghế dài
+69,72	oven|refrigerator	Ảnh nào có tủ lạnh và cả lò nướng	Cho xem hình có lò nướng với tủ lạnh
+0,5	person|bus	Cho xem ảnh xe buýt có cả người	Tấm nào thấy người với xe bus vậy
+0,24	person|backpack	Tìm lại ảnh có người với ba lô	Có hình nào có cả balo lẫn người không
+45,50	bowl|broccoli	Chụp bông cải xanh với cái bát ở tấm nào nhỉ	Tìm hình có cả tô lẫn súp lơ xanh
+41,43	cup|knife	Lục ảnh có chiếc cốc và con dao	Hình nào có cả dao lẫn ly
+42,60	fork|dining table	Cho mình ảnh có bàn ăn và nĩa	Kiếm tấm có dĩa ăn với cả bàn ăn
+39,45	bottle|bowl	Ảnh nào có cả chai và bát thế	Tìm tấm vừa thấy tô vừa thấy chai
+0,67	person|cell phone	Có ảnh chụp người cùng với điện thoại không	Mở hình thấy smartphone và cả người
+0,3	person|motorcycle	Kiếm ảnh có người với xe máy	Tấm nào có cả xe mô tô lẫn người
+0,16	person|dog	Có hình nào có cả cún và người không	Tìm tấm có người với chó trong cùng khung
+0,1	person|bicycle	Chụp chung người và xe đạp ở ảnh nào	Mở hình có xe đạp và cả người
+0,23	person|giraffe	Ảnh nào thấy cả người lẫn hươu cao cổ	Tìm tấm có hươu cao cổ với người
+0,20	person|elephant	Mình cần tấm có voi và người	Tìm hình chụp chung người với voi
+0,15	person|cat	Cho mình ảnh có cả người và mèo	Tấm nào chụp mèo mà còn thấy người
+16,29	dog|frisbee	Có tấm nào có cả cún lẫn đĩa ném không	Tìm hình chó với đĩa bay ném tay
+5,4	bus|airplane	Tìm ảnh vừa thấy máy bay vừa thấy xe buýt	Chụp xe bus với máy bay chung hình nào ấy nhỉ
+5,1	bus|bicycle	Mở ảnh có xe đạp và xe buýt	Hình nào có cả xe bus lẫn xe đạp
+2,16	car|dog	Mình tìm ảnh có chó cùng với ô tô con	Có tấm nào thấy cả xe hơi và cún không
+10	fire hydrant	Tìm giúp ảnh có trụ cứu hỏa	Mình cần hình chụp trụ nước chữa cháy
+12	parking meter	Ảnh nào thấy máy tính tiền đỗ xe	Cho xem hình có đồng hồ thu phí đậu xe
+18	sheep	Mở hình chụp cừu nhé	Có ảnh nào thấy con cừu không
+19	cow	Tìm hình mấy con bò với	Bò xuất hiện trong tấm nào nhỉ
+37	surfboard	Mình đang kiếm ảnh có ván lướt sóng	Cho xem tấm thấy cái ván lướt sóng
+47	apple	Tìm ảnh có trái táo	Có hình nào thấy quả táo không ta
+66	keyboard	Mở lại hình có bàn phím máy tính	Bàn phím xuất hiện trong tấm nào
+70	toaster	Tìm tấm có máy nướng bánh mì	Cho mình ảnh thấy cái máy làm bánh mì nướng lát
+15,16	cat|dog	Chó với mèo có chụp chung tấm nào không	Tìm ảnh vừa có mèo vừa có cún
+16,4	dog|airplane	Tìm hình máy bay với chó cùng khung	Ảnh nào thấy cún lẫn máy bay
+3,1	motorcycle|bicycle	Cần tấm có cả xe máy và xe đạp	Có hình nào vừa thấy xe đạp vừa thấy mô tô không
+5,16	bus|dog	Mở hình xe buýt có cả chó	Tìm ảnh có cún với xe bus
+23,20	giraffe|elephant	Hươu cao cổ với voi cùng ở tấm nào vậy	Tìm ảnh có cả voi lẫn hươu cao cổ
+23,24	giraffe|backpack	Cho xem ảnh có hươu cao cổ và ba lô	Hình nào thấy balo với cả hươu cao cổ
+0,8	person|boat	Ảnh có thuyền mà thấy cả người nữa	Tìm tấm có người với thuyền
+2,3	car|motorcycle	Tìm ảnh chụp cả xe hơi lẫn xe máy	Hình nào có mô tô với ô tô con chung khung
+26,16	handbag|dog	Ảnh nào có túi xách và chó	Cần tấm vừa có cún vừa có túi xách
+2,1	car|bicycle	Tìm ảnh có cả ô tô con với xe đạp	Cho xem hình xe đạp và xe hơi cùng xuất hiện
+57,16	couch|dog	Có tấm nào thấy ghế sofa cùng với cún không	Tìm ảnh có chó và ghế dài
+16,56	dog|chair	Mình muốn tìm tấm có chó với cái ghế đơn	Hình nào thấy cả ghế ngồi lẫn cún
+67,15	cell phone|cat	Có hình nào có cả điện thoại với mèo không	Tìm ảnh chụp chung mèo với smartphone
+15,4	cat|airplane	Cho xem ảnh có cả máy bay và mèo	Tấm nào thấy mèo lẫn máy bay
+55,15	cake|cat	Kiếm ảnh có mèo với bánh kem	Có hình nào thấy cả bánh ngọt và mèo không
+0,75	person|vase	Mình nhớ có tấm thấy người và lọ hoa	Tìm hình có cả bình hoa lẫn người

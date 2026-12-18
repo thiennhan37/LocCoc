@@ -1,0 +1,6329 @@
+{
+  "date": "2026-12-16",
+  "base": "3930c03 plus working tree",
+  "source_sha256": {
+    "user-service/test/discovery-cold-burst.ts": "9e56e5e30608bcbed52f384606005e194c1f6618c26e75758e51965e359a894e",
+    "user-service/test/discovery-paired.ts": "2c5986ed2be9065cfced37374711b4f192472baf07039f6465ae0e4ee94aff43",
+    "user-service/test/social.postgres.e2e-spec.ts": "f92ad59fb80520de11638fa445d6509976b725e5805d61fa5512194adca37f33",
+    "user-service/src/discovery/discovery.runtime.ts": "0e35535a7f7bc5c6856cf1a5f06893678d17d5d5c276736452476e4631167449",
+    "user-service/src/discovery/discovery.service.ts": "731f32562a7d81bd8acebd1a54fee5ca2572f5620c95c0809c72f31178701a22",
+    "user-service/src/discovery/discovery.repository.ts": "137669b9f67a4e1115ce4acb3a9b3c52fdb410816c7ea4cfb4f2becc38483cbd",
+    "user-service/src/discovery/graph.client.ts": "5f560473bda458b7536ffcfac59dc30037b5bd91c598e4823ea0428422f0f20d",
+    "MobileApp/lib/features/users/presentation/friends_screen.dart": "87c8c85f60319bff397a691c8d5b89c4608569a518fa972138346c451b4aca36"
+  },
+  "fixture": {
+    "seed": 3101,
+    "profiles": 55,
+    "edges": 202,
+    "distinct_viewers": 50,
+    "sha256": "7bccfba8ce8502ffd411a5595119eebe6064cd1f629a820ad395a865e565bdc1"
+  },
+  "baseline": "2026-12-16-discovery-latency-audit.json",
+  "quantiles": "nearest rank; null ready quantiles for incomplete cohorts",
+  "settings": {
+    "max_batches": 20,
+    "batch_size": 3,
+    "claim_window_ms": 1000,
+    "scheduler_ms": 2000
+  },
+  "cold": [
+    {
+      "order": "B0 then B2",
+      "before": {
+        "ready": 21,
+        "attempts": 183,
+        "first_ready_by_attempt": [
+          0,
+          6,
+          5,
+          10
+        ],
+        "cache_p50_ms": 18463.909200000002,
+        "cache_p95_ms": 34525.9142,
+        "cache_max_ms": 36895.358,
+        "ready_p50_ms": null,
+        "ready_p95_ms": null
+      },
+      "after": {
+        "ready": 50,
+        "attempts": 144,
+        "first_ready_by_attempt": [
+          0,
+          6,
+          44,
+          0
+        ],
+        "cache_p50_ms": 4510.206700000001,
+        "cache_p95_ms": 4770.397500000001,
+        "cache_max_ms": 5285.658799999999,
+        "ready_p50_ms": 6998.618499999999,
+        "ready_p95_ms": 7122.3022
+      },
+      "p95_reduction_pct": 86.18313921431225,
+      "met_target": true,
+      "algorithm": "cn_v1",
+      "retryDelaysMs": [
+        2000,
+        4000,
+        8000
+      ],
+      "cachePollMs": 250,
+      "observationLimitMs": 75000,
+      "samples": [
+        {
+          "actor": 0,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 403.4333000000006,
+              "httpMs": 403.07780000000093
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2823.376900000001,
+              "httpMs": 390.1944000000003
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7110.3961,
+              "httpMs": 275.21640000000116
+            }
+          ]
+        },
+        {
+          "actor": 1,
+          "cacheObservedMs": 3214.5581,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 388.52269999999953,
+              "httpMs": 381.16729999999916
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2754.9251000000004,
+              "httpMs": 354.9361000000008
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7024.283799999999,
+              "httpMs": 260.66460000000006
+            }
+          ]
+        },
+        {
+          "actor": 2,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 392.14630000000034,
+              "httpMs": 384.27800000000025
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2752.0252999999993,
+              "httpMs": 348.316499999999
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7023.427900000001,
+              "httpMs": 268.91100000000006
+            }
+          ]
+        },
+        {
+          "actor": 3,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 368.7608999999993,
+              "httpMs": 360.5740999999998
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2695.7430000000004,
+              "httpMs": 324.15300000000025
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6789.547100000002,
+              "httpMs": 93.29479999999967
+            }
+          ]
+        },
+        {
+          "actor": 4,
+          "cacheObservedMs": 2961.898800000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 394.485200000001,
+              "httpMs": 386.10469999999987
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2789.2204,
+              "httpMs": 364.22329999999965
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7092.609600000002,
+              "httpMs": 294.1342000000004
+            }
+          ]
+        },
+        {
+          "actor": 5,
+          "cacheObservedMs": 4510.206700000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 394.1782000000003,
+              "httpMs": 385.6265999999996
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2788.8701999999994,
+              "httpMs": 365.08759999999893
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7070.717200000001,
+              "httpMs": 272.72999999999956
+            }
+          ]
+        },
+        {
+          "actor": 6,
+          "cacheObservedMs": 3469.0656,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 386.5745999999999,
+              "httpMs": 377.8073999999997
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2755.9830999999995,
+              "httpMs": 357.1970000000001
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7027.406300000001,
+              "httpMs": 263.20630000000165
+            }
+          ]
+        },
+        {
+          "actor": 7,
+          "cacheObservedMs": 2710.6898999999994,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 383.2633000000005,
+              "httpMs": 374.3057000000008
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3490.9989000000005,
+              "httpMs": 1093.4753
+            }
+          ]
+        },
+        {
+          "actor": 8,
+          "cacheObservedMs": 3469.0656,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 399.71050000000105,
+              "httpMs": 390.58430000000044
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2789.9596,
+              "httpMs": 361.5463
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7089.9913,
+              "httpMs": 290.47969999999987
+            }
+          ]
+        },
+        {
+          "actor": 9,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 318.83020000000033,
+              "httpMs": 309.5089000000007
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2451.7693,
+              "httpMs": 121.29439999999886
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6487.1770000000015,
+              "httpMs": 34.21900000000096
+            }
+          ]
+        },
+        {
+          "actor": 10,
+          "cacheObservedMs": 3469.0656,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 322.7484000000004,
+              "httpMs": 313.190700000001
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2508.987500000001,
+              "httpMs": 177.41840000000047
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6550.923199999999,
+              "httpMs": 35.29620000000068
+            }
+          ]
+        },
+        {
+          "actor": 11,
+          "cacheObservedMs": 1875.4827000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 401.27720000000045,
+              "httpMs": 391.54479999999967
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3488.4483999999993,
+              "httpMs": 1058.2181999999993
+            }
+          ]
+        },
+        {
+          "actor": 12,
+          "cacheObservedMs": 3469.0656,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 375.66120000000046,
+              "httpMs": 365.77579999999944
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2721.1540000000005,
+              "httpMs": 341.72010000000046
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6970.384400000001,
+              "httpMs": 248.97940000000017
+            }
+          ]
+        },
+        {
+          "actor": 13,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 377.58649999999943,
+              "httpMs": 367.5553
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2721.5545999999995,
+              "httpMs": 339.34850000000006
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6953.9544000000005,
+              "httpMs": 229.72460000000137
+            }
+          ]
+        },
+        {
+          "actor": 14,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 379.4333000000006,
+              "httpMs": 369.2577000000001
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2723.9135000000006,
+              "httpMs": 330.39160000000084
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6998.618499999999,
+              "httpMs": 267.4545999999973
+            }
+          ]
+        },
+        {
+          "actor": 15,
+          "cacheObservedMs": 4510.206700000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 382.07780000000093,
+              "httpMs": 371.6621000000014
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2726.2096,
+              "httpMs": 330.1257000000005
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6966.1932,
+              "httpMs": 233.05219999999827
+            }
+          ]
+        },
+        {
+          "actor": 16,
+          "cacheObservedMs": 4510.206700000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 381.113800000001,
+              "httpMs": 370.51520000000164
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2725.6494999999995,
+              "httpMs": 330.8349999999991
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6979.039900000002,
+              "httpMs": 246.70120000000315
+            }
+          ]
+        },
+        {
+          "actor": 17,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 399.21590000000106,
+              "httpMs": 388.4720000000016
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2788.1532000000007,
+              "httpMs": 360.8093000000008
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7065.4407999999985,
+              "httpMs": 269.4496999999974
+            }
+          ]
+        },
+        {
+          "actor": 18,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 395.78280000000086,
+              "httpMs": 384.89340000000084
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2788.5568000000003,
+              "httpMs": 362.0781999999999
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7103.907499999999,
+              "httpMs": 306.58480000000054
+            }
+          ]
+        },
+        {
+          "actor": 19,
+          "cacheObservedMs": 3214.5581,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 389.9321,
+              "httpMs": 378.84050000000025
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2735.4519999999993,
+              "httpMs": 334.2656999999999
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6997.424700000001,
+              "httpMs": 256.33530000000246
+            }
+          ]
+        },
+        {
+          "actor": 20,
+          "cacheObservedMs": 4510.206700000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 414.10410000000047,
+              "httpMs": 402.85280000000057
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2790.3187,
+              "httpMs": 341.4318999999996
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7106.4095,
+              "httpMs": 306.22299999999814
+            }
+          ]
+        },
+        {
+          "actor": 21,
+          "cacheObservedMs": 3469.0656,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 413.6255000000001,
+              "httpMs": 402.2366999999995
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2789.591700000001,
+              "httpMs": 341.40710000000036
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7080.4118,
+              "httpMs": 281.5054999999993
+            }
+          ]
+        },
+        {
+          "actor": 22,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 390.47409999999945,
+              "httpMs": 378.9543999999987
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2751.514800000001,
+              "httpMs": 349.09929999999986
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7014.450699999999,
+              "httpMs": 260.40420000000086
+            }
+          ]
+        },
+        {
+          "actor": 23,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 345.2397000000001,
+              "httpMs": 333.59000000000015
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2561.5661,
+              "httpMs": 216.08539999999994
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6592.518900000001,
+              "httpMs": 30.32679999999891
+            }
+          ]
+        },
+        {
+          "actor": 24,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 359.2523000000001,
+              "httpMs": 347.47249999999985
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2656.2852000000003,
+              "httpMs": 296.9213
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6743.5116,
+              "httpMs": 74.18019999999888
+            }
+          ]
+        },
+        {
+          "actor": 25,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 350.3289999999997,
+              "httpMs": 338.4215000000004
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2657.1743000000006,
+              "httpMs": 306.0064000000002
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6779.228300000001,
+              "httpMs": 108.62830000000031
+            }
+          ]
+        },
+        {
+          "actor": 26,
+          "cacheObservedMs": 3214.5581,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 401.02490000000034,
+              "httpMs": 388.96160000000054
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2796.4951,
+              "httpMs": 367.01850000000013
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7100.2883999999995,
+              "httpMs": 292.6778999999988
+            }
+          ]
+        },
+        {
+          "actor": 27,
+          "cacheObservedMs": 4510.206700000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 359.60159999999996,
+              "httpMs": 347.3806000000004
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2656.5321000000004,
+              "httpMs": 295.90780000000086
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6745.079200000002,
+              "httpMs": 74.95220000000336
+            }
+          ]
+        },
+        {
+          "actor": 28,
+          "cacheObservedMs": 4510.206700000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 366.1107000000011,
+              "httpMs": 353.70690000000104
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2657.4272,
+              "httpMs": 289.66549999999916
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6778.2335,
+              "httpMs": 107.14679999999862
+            }
+          ]
+        },
+        {
+          "actor": 29,
+          "cacheObservedMs": 4510.206700000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 374.64769999999953,
+              "httpMs": 362.09929999999986
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2721.990600000001,
+              "httpMs": 344.08170000000064
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6979.9414000000015,
+              "httpMs": 251.62950000000274
+            }
+          ]
+        },
+        {
+          "actor": 30,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 372.20930000000044,
+              "httpMs": 359.53139999999985
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2693.9308,
+              "httpMs": 319.91419999999925
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6787.0954,
+              "httpMs": 93.54780000000028
+            }
+          ]
+        },
+        {
+          "actor": 31,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 376.59979999999996,
+              "httpMs": 363.7963
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2723.4642999999996,
+              "httpMs": 342.71829999999864
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6979.497799999999,
+              "httpMs": 249.61069999999745
+            }
+          ]
+        },
+        {
+          "actor": 32,
+          "cacheObservedMs": 4510.206700000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 402.28740000000107,
+              "httpMs": 389.34390000000167
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2823.7849000000006,
+              "httpMs": 391.66049999999996
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7108.377999999999,
+              "httpMs": 272.5802999999978
+            }
+          ]
+        },
+        {
+          "actor": 33,
+          "cacheObservedMs": 1875.4827000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 404.65079999999944,
+              "httpMs": 391.5626999999986
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3486.5077,
+              "httpMs": 1052.5776999999998
+            }
+          ]
+        },
+        {
+          "actor": 34,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 405.27900000000045,
+              "httpMs": 392.02620000000024
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2736.1723,
+              "httpMs": 301.3644999999997
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6995.850800000002,
+              "httpMs": 253.58280000000013
+            }
+          ]
+        },
+        {
+          "actor": 35,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 407.3814000000002,
+              "httpMs": 393.98199999999997
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2749.055400000001,
+              "httpMs": 313.1719000000012
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6997.9,
+              "httpMs": 244.43079999999827
+            }
+          ]
+        },
+        {
+          "actor": 36,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 407.84729999999945,
+              "httpMs": 394.29829999999856
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2754.0764,
+              "httpMs": 317.1175000000003
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7023.926700000002,
+              "httpMs": 261.0392000000029
+            }
+          ]
+        },
+        {
+          "actor": 37,
+          "cacheObservedMs": 2961.898800000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 408.47149999999965,
+              "httpMs": 394.79359999999906
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2764.6355999999996,
+              "httpMs": 325.41519999999946
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7077.1438,
+              "httpMs": 301.6758000000009
+            }
+          ]
+        },
+        {
+          "actor": 38,
+          "cacheObservedMs": 2961.898800000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 408.3057000000008,
+              "httpMs": 394.5011000000013
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2760.247300000001,
+              "httpMs": 322.21140000000014
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7024.849899999999,
+              "httpMs": 259.62019999999757
+            }
+          ]
+        },
+        {
+          "actor": 39,
+          "cacheObservedMs": 1875.4827000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 409.20880000000034,
+              "httpMs": 395.27560000000085
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3453.076000000001,
+              "httpMs": 1012.7516000000014
+            }
+          ]
+        },
+        {
+          "actor": 40,
+          "cacheObservedMs": 4510.206700000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 409.71980000000076,
+              "httpMs": 395.66300000000047
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2770.2070999999996,
+              "httpMs": 328.85949999999866
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7032.730600000001,
+              "httpMs": 256.5084999999999
+            }
+          ]
+        },
+        {
+          "actor": 41,
+          "cacheObservedMs": 4510.206700000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 412.6772000000001,
+              "httpMs": 398.4387000000006
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2820.8174,
+              "httpMs": 376.6353999999992
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7105.788500000001,
+              "httpMs": 284.78440000000046
+            }
+          ]
+        },
+        {
+          "actor": 42,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 412.8652999999995,
+              "httpMs": 398.46929999999884
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2827.0861000000004,
+              "httpMs": 382.13950000000114
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7123.0002,
+              "httpMs": 285.7537000000011
+            }
+          ]
+        },
+        {
+          "actor": 43,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 413.02150000000074,
+              "httpMs": 398.4892
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2825.992,
+              "httpMs": 380.0061999999998
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7117.991400000001,
+              "httpMs": 281.2396000000008
+            }
+          ]
+        },
+        {
+          "actor": 44,
+          "cacheObservedMs": 4770.397500000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 413.20540000000074,
+              "httpMs": 398.47050000000127
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2827.5421000000006,
+              "httpMs": 380.7453000000005
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7123.722500000002,
+              "httpMs": 285.9184000000023
+            }
+          ]
+        },
+        {
+          "actor": 45,
+          "cacheObservedMs": 2710.6898999999994,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 413.3791000000001,
+              "httpMs": 398.47839999999997
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3487.8178000000007,
+              "httpMs": 1040.3437000000013
+            }
+          ]
+        },
+        {
+          "actor": 46,
+          "cacheObservedMs": 2710.6898999999994,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 410.2572999999993,
+              "httpMs": 395.21599999999853
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3483.035600000001,
+              "httpMs": 1040.9203000000016
+            }
+          ]
+        },
+        {
+          "actor": 47,
+          "cacheObservedMs": 5285.658799999999,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 411.0048000000006,
+              "httpMs": 395.7466000000004
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2821.4097,
+              "httpMs": 378.67039999999906
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7112.1409,
+              "httpMs": 277.9948000000004
+            }
+          ]
+        },
+        {
+          "actor": 48,
+          "cacheObservedMs": 3469.0656,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 411.2042000000001,
+              "httpMs": 395.78930000000037
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2825.5733999999993,
+              "httpMs": 382.1800999999996
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7115.3097,
+              "httpMs": 279.02230000000054
+            }
+          ]
+        },
+        {
+          "actor": 49,
+          "cacheObservedMs": 3214.5581,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 402.08500000000095,
+              "httpMs": 386.53480000000127
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2830.6636,
+              "httpMs": 399.6890000000003
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7122.3022,
+              "httpMs": 284.02449999999953
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": "B0 then B2",
+      "before": {
+        "ready": 19,
+        "attempts": 188,
+        "first_ready_by_attempt": [
+          0,
+          3,
+          6,
+          10
+        ],
+        "cache_p50_ms": 19370.375799999994,
+        "cache_p95_ms": 35356.9546,
+        "cache_max_ms": 37472.2212,
+        "ready_p50_ms": null,
+        "ready_p95_ms": null
+      },
+      "after": {
+        "ready": 50,
+        "attempts": 101,
+        "first_ready_by_attempt": [
+          0,
+          49,
+          1,
+          0
+        ],
+        "cache_p50_ms": 1830.381699999998,
+        "cache_p95_ms": 2082.2687000000005,
+        "cache_max_ms": 3402.0246000000006,
+        "ready_p50_ms": 2864.2978999999978,
+        "ready_p95_ms": 2899.133099999999
+      },
+      "p95_reduction_pct": 94.11072383479542,
+      "met_target": true,
+      "algorithm": "aa_pool_v1",
+      "retryDelaysMs": [
+        2000,
+        4000,
+        8000
+      ],
+      "cachePollMs": 250,
+      "observationLimitMs": 75000,
+      "samples": [
+        {
+          "actor": 0,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 275.5639999999985,
+              "httpMs": 275.41419999999925
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2858.015299999999,
+              "httpMs": 579.6716000000015
+            }
+          ]
+        },
+        {
+          "actor": 1,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 293.02690000000075,
+              "httpMs": 292.4220999999998
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2868.4483,
+              "httpMs": 569.4874000000018
+            }
+          ]
+        },
+        {
+          "actor": 2,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 299.46310000000085,
+              "httpMs": 298.62950000000274
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2898.1728000000003,
+              "httpMs": 585.7750000000015
+            }
+          ]
+        },
+        {
+          "actor": 3,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 253.42039999999906,
+              "httpMs": 252.42829999999958
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2732.4346000000005,
+              "httpMs": 465.26680000000124
+            }
+          ]
+        },
+        {
+          "actor": 4,
+          "cacheObservedMs": 1575.1408999999985,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 259.7573000000011,
+              "httpMs": 258.57610000000204
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2864.2978999999978,
+              "httpMs": 592.2752999999975
+            }
+          ]
+        },
+        {
+          "actor": 5,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 262.0658000000003,
+              "httpMs": 260.7302000000018
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2745.468499999999,
+              "httpMs": 473.0105000000003
+            }
+          ]
+        },
+        {
+          "actor": 6,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 262.96259999999893,
+              "httpMs": 261.46900000000096
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2761.359199999999,
+              "httpMs": 488.46359999999913
+            }
+          ]
+        },
+        {
+          "actor": 7,
+          "cacheObservedMs": 1575.1408999999985,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 264.0730000000003,
+              "httpMs": 262.4256000000023
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2744.9321999999993,
+              "httpMs": 471.1363999999994
+            }
+          ]
+        },
+        {
+          "actor": 8,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 263.84850000000006,
+              "httpMs": 262.0607000000018
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2721.6038999999982,
+              "httpMs": 448.27520000000004
+            }
+          ]
+        },
+        {
+          "actor": 9,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 272.48319999999876,
+              "httpMs": 270.5005999999994
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2730.5973999999987,
+              "httpMs": 453.6928999999982
+            }
+          ]
+        },
+        {
+          "actor": 10,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 273.8862999999983,
+              "httpMs": 271.74549999999726
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2877.493699999999,
+              "httpMs": 600.0090999999993
+            }
+          ]
+        },
+        {
+          "actor": 11,
+          "cacheObservedMs": 1575.1408999999985,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 275.1955999999991,
+              "httpMs": 272.90999999999985
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2883.0689999999995,
+              "httpMs": 605.134399999999
+            }
+          ]
+        },
+        {
+          "actor": 12,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 255.72199999999793,
+              "httpMs": 253.27729999999792
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2792.402399999999,
+              "httpMs": 523.3132000000005
+            }
+          ]
+        },
+        {
+          "actor": 13,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 254.7567999999992,
+              "httpMs": 252.16249999999854
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2791.5783999999985,
+              "httpMs": 523.0650999999998
+            }
+          ]
+        },
+        {
+          "actor": 14,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 255.9533999999985,
+              "httpMs": 253.22339999999895
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2766.5420999999988,
+              "httpMs": 496.9333000000006
+            }
+          ]
+        },
+        {
+          "actor": 15,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 256.3878999999979,
+              "httpMs": 253.47249999999985
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2780.808799999999,
+              "httpMs": 510.6830000000009
+            }
+          ]
+        },
+        {
+          "actor": 16,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 258.9879000000001,
+              "httpMs": 255.89719999999943
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2778.2994,
+              "httpMs": 507.15639999999985
+            }
+          ]
+        },
+        {
+          "actor": 17,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 258.3178000000007,
+              "httpMs": 255.09080000000176
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2756.640599999999,
+              "httpMs": 485.931700000001
+            }
+          ]
+        },
+        {
+          "actor": 18,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 259.3011000000006,
+              "httpMs": 255.93120000000272
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2731.1647999999986,
+              "httpMs": 459.5697
+            }
+          ]
+        },
+        {
+          "actor": 19,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 300.207699999999,
+              "httpMs": 296.67069999999876
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2884.785,
+              "httpMs": 571.9537999999993
+            }
+          ]
+        },
+        {
+          "actor": 20,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 300.3905999999988,
+              "httpMs": 296.6849000000002
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2832.441500000001,
+              "httpMs": 519.1880000000019
+            }
+          ]
+        },
+        {
+          "actor": 21,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 301.0197999999982,
+              "httpMs": 297.10019999999713
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2859.846300000001,
+              "httpMs": 545.7166000000034
+            }
+          ]
+        },
+        {
+          "actor": 22,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 300.84500000000116,
+              "httpMs": 296.6791000000012
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2862.2929000000004,
+              "httpMs": 548.6271000000015
+            }
+          ]
+        },
+        {
+          "actor": 23,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 301.48709999999846,
+              "httpMs": 297.0771999999997
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2860.991900000001,
+              "httpMs": 546.4451000000008
+            }
+          ]
+        },
+        {
+          "actor": 24,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 301.9503999999979,
+              "httpMs": 297.34019999999873
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2897.5018999999993,
+              "httpMs": 582.4739000000009
+            }
+          ]
+        },
+        {
+          "actor": 25,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 304.2488000000012,
+              "httpMs": 299.46600000000035
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2896.8224999999984,
+              "httpMs": 581.3338999999978
+            }
+          ]
+        },
+        {
+          "actor": 26,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 304.4542999999976,
+              "httpMs": 299.5159999999996
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2897.8431999999993,
+              "httpMs": 581.8810999999987
+            }
+          ]
+        },
+        {
+          "actor": 27,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 304.636599999998,
+              "httpMs": 299.48119999999835
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2889.273699999998,
+              "httpMs": 572.6184999999969
+            }
+          ]
+        },
+        {
+          "actor": 28,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 305.1165000000001,
+              "httpMs": 299.7965000000004
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2890.2579000000005,
+              "httpMs": 572.0830000000024
+            }
+          ]
+        },
+        {
+          "actor": 29,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 304.8029999999999,
+              "httpMs": 299.33460000000196
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2834.6777,
+              "httpMs": 517.4501999999993
+            }
+          ]
+        },
+        {
+          "actor": 30,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 304.96259999999893,
+              "httpMs": 299.34409999999843
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2894.3813999999984,
+              "httpMs": 576.6469999999972
+            }
+          ]
+        },
+        {
+          "actor": 31,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 305.29609999999957,
+              "httpMs": 299.53389999999854
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2807.2697000000007,
+              "httpMs": 488.67109999999957
+            }
+          ]
+        },
+        {
+          "actor": 32,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 307.6856999999982,
+              "httpMs": 301.7739999999976
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2898.4933999999994,
+              "httpMs": 579.4572000000007
+            }
+          ]
+        },
+        {
+          "actor": 33,
+          "cacheObservedMs": 1575.1408999999985,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 275.80029999999897,
+              "httpMs": 269.7583999999988
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2891.3767000000007,
+              "httpMs": 612.6110000000008
+            }
+          ]
+        },
+        {
+          "actor": 34,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 276.5861999999979,
+              "httpMs": 270.3828999999969
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2835.5943000000007,
+              "httpMs": 556.4066999999995
+            }
+          ]
+        },
+        {
+          "actor": 35,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 276.8652000000002,
+              "httpMs": 270.4953999999998
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2898.8451999999997,
+              "httpMs": 619.249200000002
+            }
+          ]
+        },
+        {
+          "actor": 36,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 277.490600000001,
+              "httpMs": 270.96730000000025
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2861.319599999999,
+              "httpMs": 581.3130999999994
+            }
+          ]
+        },
+        {
+          "actor": 37,
+          "cacheObservedMs": 1575.1408999999985,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 286.80349999999817,
+              "httpMs": 280.10719999999856
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2897.2129999999997,
+              "httpMs": 609.9625999999989
+            }
+          ]
+        },
+        {
+          "actor": 38,
+          "cacheObservedMs": 1575.1408999999985,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 289.4246999999996,
+              "httpMs": 282.5722999999998
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2899.133099999999,
+              "httpMs": 603.1226999999999
+            }
+          ]
+        },
+        {
+          "actor": 39,
+          "cacheObservedMs": 1575.1408999999985,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 289.72609999999986,
+              "httpMs": 282.6006000000016
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3033.7259999999987,
+              "httpMs": 736.7708999999995
+            }
+          ]
+        },
+        {
+          "actor": 40,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 292.1324999999997,
+              "httpMs": 284.84730000000127
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2868.8486999999986,
+              "httpMs": 571.1489999999976
+            }
+          ]
+        },
+        {
+          "actor": 41,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 293.4375,
+              "httpMs": 286.0012999999999
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2886.6054000000004,
+              "httpMs": 586.9079999999994
+            }
+          ]
+        },
+        {
+          "actor": 42,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 293.6215999999986,
+              "httpMs": 286.05189999999857
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2895.278299999998,
+              "httpMs": 594.8141999999971
+            }
+          ]
+        },
+        {
+          "actor": 43,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 294.7560999999987,
+              "httpMs": 287.03459999999905
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2891.0642000000007,
+              "httpMs": 589.6200000000026
+            }
+          ]
+        },
+        {
+          "actor": 44,
+          "cacheObservedMs": 2082.2687000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 294.5684999999976,
+              "httpMs": 286.6995999999999
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2810.0576,
+              "httpMs": 509.12980000000243
+            }
+          ]
+        },
+        {
+          "actor": 45,
+          "cacheObservedMs": 1575.1408999999985,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 296.98639999999796,
+              "httpMs": 288.97959999999875
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2858.6157999999996,
+              "httpMs": 547.3564000000006
+            }
+          ]
+        },
+        {
+          "actor": 46,
+          "cacheObservedMs": 1575.1408999999985,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 298.97390000000087,
+              "httpMs": 290.8129000000008
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2892.6723999999995,
+              "httpMs": 580.7674000000006
+            }
+          ]
+        },
+        {
+          "actor": 47,
+          "cacheObservedMs": 3402.0246000000006,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 292.33550000000105,
+              "httpMs": 284.02280000000246
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2563.5905999999995,
+              "httpMs": 265.27950000000055
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6609.490299999998,
+              "httpMs": 31.637199999997392
+            }
+          ]
+        },
+        {
+          "actor": 48,
+          "cacheObservedMs": 1830.381699999998,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 309.1435999999994,
+              "httpMs": 300.6942999999992
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2891.6679000000004,
+              "httpMs": 571.7049000000006
+            }
+          ]
+        },
+        {
+          "actor": 49,
+          "cacheObservedMs": 1575.1408999999985,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 307.96559999999954,
+              "httpMs": 299.3554000000004
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2882.7556000000004,
+              "httpMs": 563.2250999999997
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": "B2 then B0",
+      "before": {
+        "ready": 18,
+        "attempts": 188,
+        "first_ready_by_attempt": [
+          0,
+          3,
+          6,
+          9
+        ],
+        "cache_p50_ms": 21260.5153,
+        "cache_p95_ms": 37253.6297,
+        "cache_max_ms": 39598.8178,
+        "ready_p50_ms": null,
+        "ready_p95_ms": null
+      },
+      "after": {
+        "ready": 50,
+        "attempts": 150,
+        "first_ready_by_attempt": [
+          0,
+          0,
+          50,
+          0
+        ],
+        "cache_p50_ms": 6096.650100000001,
+        "cache_p95_ms": 6360.0208,
+        "cache_max_ms": 6888.9989000000005,
+        "ready_p50_ms": 8413.581499999998,
+        "ready_p95_ms": 8530.964000000002
+      },
+      "p95_reduction_pct": 82.92778220211922,
+      "met_target": true,
+      "algorithm": "aa_pool_v1",
+      "retryDelaysMs": [
+        2000,
+        4000,
+        8000
+      ],
+      "cachePollMs": 250,
+      "observationLimitMs": 75000,
+      "samples": [
+        {
+          "actor": 0,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1631.6141000000007,
+              "httpMs": 1631.1057
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 3908.0736000000015,
+              "httpMs": 272.40490000000136
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8280.8372,
+              "httpMs": 364.8349999999991
+            }
+          ]
+        },
+        {
+          "actor": 1,
+          "cacheObservedMs": 5842.2474999999995,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1733.0452999999998,
+              "httpMs": 1723.4822999999997
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4068.5412000000015,
+              "httpMs": 320.9194000000025
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8393.4743,
+              "httpMs": 325.5695000000014
+            }
+          ]
+        },
+        {
+          "actor": 2,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1731.7513000000017,
+              "httpMs": 1721.7520000000022
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4051.682200000001,
+              "httpMs": 317.27140000000145
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8367.7898,
+              "httpMs": 314.2250000000022
+            }
+          ]
+        },
+        {
+          "actor": 3,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1735.6720000000005,
+              "httpMs": 1725.2314999999999
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4068.959099999998,
+              "httpMs": 320.0763999999981
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8413.581499999998,
+              "httpMs": 341.42349999999715
+            }
+          ]
+        },
+        {
+          "actor": 4,
+          "cacheObservedMs": 5842.2474999999995,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1790.455899999999,
+              "httpMs": 1779.7410999999993
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4093.8654000000006,
+              "httpMs": 296.5735999999997
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8460.0061,
+              "httpMs": 358.5195999999996
+            }
+          ]
+        },
+        {
+          "actor": 5,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1727.4931000000015,
+              "httpMs": 1716.502800000002
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4051.2758999999987,
+              "httpMs": 319.1432999999997
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8335.331,
+              "httpMs": 284.5711999999985
+            }
+          ]
+        },
+        {
+          "actor": 6,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1691.7113999999983,
+              "httpMs": 1680.3742999999977
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4016.6404999999995,
+              "httpMs": 310.48070000000007
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8311.981099999999,
+              "httpMs": 288.41699999999764
+            }
+          ]
+        },
+        {
+          "actor": 7,
+          "cacheObservedMs": 5842.2474999999995,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1744.813400000001,
+              "httpMs": 1732.9722000000002
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4071.3527999999988,
+              "httpMs": 317.36819999999716
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8393.1716,
+              "httpMs": 318.20260000000053
+            }
+          ]
+        },
+        {
+          "actor": 8,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1747.0382000000009,
+              "httpMs": 1734.7488000000012
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4073.054900000001,
+              "httpMs": 317.7985000000008
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8409.719899999998,
+              "httpMs": 328.66100000000006
+            }
+          ]
+        },
+        {
+          "actor": 9,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1730.5614000000005,
+              "httpMs": 1717.8413
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4051.9835000000003,
+              "httpMs": 318.70520000000033
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8368.227400000002,
+              "httpMs": 313.64680000000226
+            }
+          ]
+        },
+        {
+          "actor": 10,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1739.8599000000013,
+              "httpMs": 1726.6874000000007
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4069.6367999999984,
+              "httpMs": 318.5320999999967
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8414.156,
+              "httpMs": 340.52330000000075
+            }
+          ]
+        },
+        {
+          "actor": 11,
+          "cacheObservedMs": 4552.154199999999,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1766.7875000000004,
+              "httpMs": 1753.1944000000003
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4103.490500000002,
+              "httpMs": 311.1947
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8478.688100000001,
+              "httpMs": 366.8581000000013
+            }
+          ]
+        },
+        {
+          "actor": 12,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1760.514799999999,
+              "httpMs": 1746.5331999999999
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4091.0185,
+              "httpMs": 320.95010000000184
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8450.353099999998,
+              "httpMs": 351.0023999999976
+            }
+          ]
+        },
+        {
+          "actor": 13,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1759.0179000000007,
+              "httpMs": 1744.6888
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4088.2840000000015,
+              "httpMs": 319.4150000000009
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8428.8189,
+              "httpMs": 340.6039000000019
+            }
+          ]
+        },
+        {
+          "actor": 14,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1767.4992000000002,
+              "httpMs": 1752.7772000000004
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4089.676700000002,
+              "httpMs": 295.89010000000053
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8457.9995,
+              "httpMs": 360.35039999999935
+            }
+          ]
+        },
+        {
+          "actor": 15,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1830.7021000000004,
+              "httpMs": 1815.5856999999996
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4114.164900000002,
+              "httpMs": 273.1631000000016
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8522.7868,
+              "httpMs": 388.3283999999985
+            }
+          ]
+        },
+        {
+          "actor": 16,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1683.1819999999989,
+              "httpMs": 1667.5702999999994
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4013.8827,
+              "httpMs": 310.3650000000016
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8311.087000000001,
+              "httpMs": 289.08550000000105
+            }
+          ]
+        },
+        {
+          "actor": 17,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1607.8804,
+              "httpMs": 1591.9624999999996
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 3801.6947999999993,
+              "httpMs": 188.49949999999808
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8317.1013,
+              "httpMs": 513.3325000000004
+            }
+          ]
+        },
+        {
+          "actor": 18,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1656.7421999999988,
+              "httpMs": 1640.5086999999985
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 3908.6633999999995,
+              "httpMs": 250.95520000000033
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8261.070699999998,
+              "httpMs": 343.98799999999756
+            }
+          ]
+        },
+        {
+          "actor": 19,
+          "cacheObservedMs": 5842.2474999999995,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1687.0775000000012,
+              "httpMs": 1670.4966000000004
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4017.6753999999983,
+              "httpMs": 312.8295999999973
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8325.5038,
+              "httpMs": 301.1346000000012
+            }
+          ]
+        },
+        {
+          "actor": 20,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1632.1443999999992,
+              "httpMs": 1615.2401999999984
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 3906.1463999999996,
+              "httpMs": 263.2622999999985
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8278.0954,
+              "httpMs": 365.29049999999916
+            }
+          ]
+        },
+        {
+          "actor": 21,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1614.4287999999997,
+              "httpMs": 1597.2127999999993
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 3824.498300000001,
+              "httpMs": 209.52080000000205
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8278.3772,
+              "httpMs": 443.6664000000019
+            }
+          ]
+        },
+        {
+          "actor": 22,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1736.4696999999996,
+              "httpMs": 1718.9211999999989
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4069.2739999999994,
+              "httpMs": 319.2314000000006
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8405.2681,
+              "httpMs": 332.2999999999993
+            }
+          ]
+        },
+        {
+          "actor": 23,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1657.3694999999989,
+              "httpMs": 1639.5176999999985
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 3907.7747,
+              "httpMs": 244.0059000000001
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8264.6219,
+              "httpMs": 349.6104000000014
+            }
+          ]
+        },
+        {
+          "actor": 24,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1638.848100000001,
+              "httpMs": 1620.716800000002
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 3907.3426000000018,
+              "httpMs": 255.8084000000017
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8262.5241,
+              "httpMs": 348.53800000000047
+            }
+          ]
+        },
+        {
+          "actor": 25,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1677.6704000000009,
+              "httpMs": 1659.0728000000017
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4015.9047999999984,
+              "httpMs": 336.0678999999982
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8324.955899999999,
+              "httpMs": 302.03180000000066
+            }
+          ]
+        },
+        {
+          "actor": 26,
+          "cacheObservedMs": 5842.2474999999995,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1631.0049000000017,
+              "httpMs": 1612.0411000000022
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 3854.3035,
+              "httpMs": 221.28359999999884
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8334.265099999999,
+              "httpMs": 467.5723999999973
+            }
+          ]
+        },
+        {
+          "actor": 27,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1627.9296000000013,
+              "httpMs": 1608.6450000000004
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 3853.867199999999,
+              "httpMs": 225.67669999999998
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8289.898899999998,
+              "httpMs": 424.1346999999987
+            }
+          ]
+        },
+        {
+          "actor": 28,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1629.4454999999998,
+              "httpMs": 1609.7742999999991
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 3909.9725000000017,
+              "httpMs": 278.3022000000019
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8273.288999999999,
+              "httpMs": 355.0040999999983
+            }
+          ]
+        },
+        {
+          "actor": 29,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1708.6252000000004,
+              "httpMs": 1688.6365000000005
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4033.9503999999997,
+              "httpMs": 316.1990000000005
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8283.992800000002,
+              "httpMs": 250.07130000000325
+            }
+          ]
+        },
+        {
+          "actor": 30,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1742.4652000000006,
+              "httpMs": 1722.232
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4069.9826999999987,
+              "httpMs": 317.20969999999943
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8392.217999999999,
+              "httpMs": 318.0098999999973
+            }
+          ]
+        },
+        {
+          "actor": 31,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1606.8799000000017,
+              "httpMs": 1586.4414000000015
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 3740.763000000001,
+              "httpMs": 129.3510000000024
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8282.059599999999,
+              "httpMs": 539.1914999999972
+            }
+          ]
+        },
+        {
+          "actor": 32,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1838.0107999999982,
+              "httpMs": 1817.3545999999988
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4120.313400000001,
+              "httpMs": 275.3675000000003
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8514.651800000001,
+              "httpMs": 375.0017000000007
+            }
+          ]
+        },
+        {
+          "actor": 33,
+          "cacheObservedMs": 4552.154199999999,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1804.437,
+              "httpMs": 1783.5305000000008
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4105.478300000001,
+              "httpMs": 285.2416000000012
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8511.7619,
+              "httpMs": 398.1892999999982
+            }
+          ]
+        },
+        {
+          "actor": 34,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1811.1846999999998,
+              "httpMs": 1790.0223999999998
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4106.545800000002,
+              "httpMs": 285.34000000000015
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8518.044100000001,
+              "httpMs": 403.8253000000004
+            }
+          ]
+        },
+        {
+          "actor": 35,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1802.6540000000005,
+              "httpMs": 1781.0907000000007
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4104.950299999999,
+              "httpMs": 285.5239999999976
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8502.7207,
+              "httpMs": 389.97450000000026
+            }
+          ]
+        },
+        {
+          "actor": 36,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1816.4295000000002,
+              "httpMs": 1792.7448000000004
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4106.973499999998,
+              "httpMs": 284.3985999999968
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8517.506,
+              "httpMs": 402.6974999999984
+            }
+          ]
+        },
+        {
+          "actor": 37,
+          "cacheObservedMs": 5842.2474999999995,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1837.0235000000011,
+              "httpMs": 1813.001400000001
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4117.281300000001,
+              "httpMs": 273.9206000000013
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8495.5774,
+              "httpMs": 359.8862000000008
+            }
+          ]
+        },
+        {
+          "actor": 38,
+          "cacheObservedMs": 5842.2474999999995,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1812.496000000001,
+              "httpMs": 1788.2223000000013
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4109.630800000001,
+              "httpMs": 287.7260000000024
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8461.132199999998,
+              "httpMs": 345.6281999999992
+            }
+          ]
+        },
+        {
+          "actor": 39,
+          "cacheObservedMs": 4552.154199999999,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1836.5935000000009,
+              "httpMs": 1812.0591000000004
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4117.739200000002,
+              "httpMs": 275.5769
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8796.1647,
+              "httpMs": 659.2561999999998
+            }
+          ]
+        },
+        {
+          "actor": 40,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1840.4750000000004,
+              "httpMs": 1815.6394
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4137.1589,
+              "httpMs": 288.83410000000003
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8521.3388,
+              "httpMs": 352.04739999999947
+            }
+          ]
+        },
+        {
+          "actor": 41,
+          "cacheObservedMs": 6096.650100000001,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1837.3608000000004,
+              "httpMs": 1812.2520999999997
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4118.149200000002,
+              "httpMs": 273.9298000000017
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8503.8804,
+              "httpMs": 365.59110000000146
+            }
+          ]
+        },
+        {
+          "actor": 42,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1838.4325999999983,
+              "httpMs": 1813.1218999999983
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4129.113299999999,
+              "httpMs": 283.45910000000003
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8526.7113,
+              "httpMs": 385.1218000000008
+            }
+          ]
+        },
+        {
+          "actor": 43,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1839.3648999999987,
+              "httpMs": 1813.8441999999995
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4135.286900000001,
+              "httpMs": 287.82420000000275
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8529.0545,
+              "httpMs": 362.14660000000003
+            }
+          ]
+        },
+        {
+          "actor": 44,
+          "cacheObservedMs": 6360.0208,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1850.2693999999992,
+              "httpMs": 1824.5846999999994
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4135.570300000001,
+              "httpMs": 263.58260000000155
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8531.2263,
+              "httpMs": 363.0018000000018
+            }
+          ]
+        },
+        {
+          "actor": 45,
+          "cacheObservedMs": 5842.2474999999995,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1851.194300000001,
+              "httpMs": 1825.3616000000002
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4134.8948,
+              "httpMs": 261.6124000000018
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8520.8103,
+              "httpMs": 354.938900000001
+            }
+          ]
+        },
+        {
+          "actor": 46,
+          "cacheObservedMs": 5842.2474999999995,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1773.7893999999997,
+              "httpMs": 1747.8099000000002
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4092.5035000000007,
+              "httpMs": 297.57120000000214
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8481.170199999999,
+              "httpMs": 380.8091999999997
+            }
+          ]
+        },
+        {
+          "actor": 47,
+          "cacheObservedMs": 6888.9989000000005,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1774.4901999999984,
+              "httpMs": 1748.3688999999977
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4093.4453999999987,
+              "httpMs": 297.3024000000005
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8478.1429,
+              "httpMs": 377.20490000000063
+            }
+          ]
+        },
+        {
+          "actor": 48,
+          "cacheObservedMs": 5842.2474999999995,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1838.8010999999988,
+              "httpMs": 1812.4916999999987
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4129.6016,
+              "httpMs": 282.9932000000008
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8530.3088,
+              "httpMs": 387.3159999999989
+            }
+          ]
+        },
+        {
+          "actor": 49,
+          "cacheObservedMs": 5842.2474999999995,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 1852.0326000000005,
+              "httpMs": 1825.5560999999998
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 4143.106300000001,
+              "httpMs": 268.9914000000026
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 8530.964000000002,
+              "httpMs": 360.5978000000032
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": "B2 then B0",
+      "before": {
+        "ready": 19,
+        "attempts": 188,
+        "first_ready_by_attempt": [
+          0,
+          3,
+          6,
+          10
+        ],
+        "cache_p50_ms": 19402.8041,
+        "cache_p95_ms": 35426.319500000005,
+        "cache_max_ms": 37521.419400000006,
+        "ready_p50_ms": null,
+        "ready_p95_ms": null
+      },
+      "after": {
+        "ready": 50,
+        "attempts": 132,
+        "first_ready_by_attempt": [
+          0,
+          18,
+          32,
+          0
+        ],
+        "cache_p50_ms": 3196.7403999999988,
+        "cache_p95_ms": 4491.597599999997,
+        "cache_max_ms": 4491.597599999997,
+        "ready_p50_ms": 6770.290100000002,
+        "ready_p95_ms": 7041.228599999999
+      },
+      "p95_reduction_pct": 87.32129765836952,
+      "met_target": true,
+      "algorithm": "cn_v1",
+      "retryDelaysMs": [
+        2000,
+        4000,
+        8000
+      ],
+      "cachePollMs": 250,
+      "observationLimitMs": 75000,
+      "samples": [
+        {
+          "actor": 0,
+          "cacheObservedMs": 3456.8765999999996,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 520.3839000000007,
+              "httpMs": 520.2491999999984
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2836.9448999999986,
+              "httpMs": 304.8654999999999
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6984.568300000003,
+              "httpMs": 139.83280000000377
+            }
+          ]
+        },
+        {
+          "actor": 1,
+          "cacheObservedMs": 2399.0913000000037,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 493.1647000000012,
+              "httpMs": 492.4972999999991
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2970.2480000000032,
+              "httpMs": 466.3171000000002
+            }
+          ]
+        },
+        {
+          "actor": 2,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 520.8327000000027,
+              "httpMs": 519.7957000000024
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2837.2570000000014,
+              "httpMs": 304.043700000002
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6997.087600000003,
+              "httpMs": 151.49700000000303
+            }
+          ]
+        },
+        {
+          "actor": 3,
+          "cacheObservedMs": 3456.8765999999996,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 518.7394999999997,
+              "httpMs": 517.4467999999979
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2816.9808999999987,
+              "httpMs": 297.504399999998
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6955.539000000001,
+              "httpMs": 134.79349999999977
+            }
+          ]
+        },
+        {
+          "actor": 4,
+          "cacheObservedMs": 2399.0913000000037,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 421.3127999999997,
+              "httpMs": 419.833499999997
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2990.7657,
+              "httpMs": 551.8248000000021
+            }
+          ]
+        },
+        {
+          "actor": 5,
+          "cacheObservedMs": 2943.8083000000006,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 426.47490000000107,
+              "httpMs": 424.8287999999993
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2594.527100000003,
+              "httpMs": 152.92429999999877
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6636.7366,
+              "httpMs": 33.97239999999874
+            }
+          ]
+        },
+        {
+          "actor": 6,
+          "cacheObservedMs": 2685.496900000002,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 472.47490000000107,
+              "httpMs": 470.65580000000045
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3032.021700000001,
+              "httpMs": 556.8297999999995
+            }
+          ]
+        },
+        {
+          "actor": 7,
+          "cacheObservedMs": 2399.0913000000037,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 426.06830000000264,
+              "httpMs": 424.03930000000037
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2966.7852999999996,
+              "httpMs": 526.1002999999982
+            }
+          ]
+        },
+        {
+          "actor": 8,
+          "cacheObservedMs": 2685.496900000002,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 430.8922999999995,
+              "httpMs": 428.7078999999976
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3032.9704999999994,
+              "httpMs": 587.0656999999992
+            }
+          ]
+        },
+        {
+          "actor": 9,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 427.63660000000164,
+              "httpMs": 425.2615000000005
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2603.8812999999973,
+              "httpMs": 160.42179999999644
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6640.523300000004,
+              "httpMs": 35.313700000006065
+            }
+          ]
+        },
+        {
+          "actor": 10,
+          "cacheObservedMs": 2685.496900000002,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 469.46610000000146,
+              "httpMs": 466.77950000000055
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2712.8318000000036,
+              "httpMs": 239.2528999999995
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6761.807700000001,
+              "httpMs": 48.78689999999915
+            }
+          ]
+        },
+        {
+          "actor": 11,
+          "cacheObservedMs": 1608.6394000000037,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 434.3496000000014,
+              "httpMs": 431.22130000000107
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3043.4658999999992,
+              "httpMs": 596.3387000000002
+            }
+          ]
+        },
+        {
+          "actor": 12,
+          "cacheObservedMs": 2685.496900000002,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 501.0336000000025,
+              "httpMs": 497.4913000000015
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3011.6009000000013,
+              "httpMs": 506.72589999999764
+            }
+          ]
+        },
+        {
+          "actor": 13,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 523.3395999999993,
+              "httpMs": 519.4231999999975
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2840.630699999998,
+              "httpMs": 305.2867999999944
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7017.985799999999,
+              "httpMs": 171.01789999999892
+            }
+          ]
+        },
+        {
+          "actor": 14,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 554.5481,
+              "httpMs": 550.2838999999985
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2871.134200000004,
+              "httpMs": 283.4131000000052
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7040.8377999999975,
+              "httpMs": 165.74989999999525
+            }
+          ]
+        },
+        {
+          "actor": 15,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 560.8150999999998,
+              "httpMs": 556.2656999999999
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2872.8002000000015,
+              "httpMs": 282.64710000000196
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7044.1564000000035,
+              "httpMs": 167.87800000000425
+            }
+          ]
+        },
+        {
+          "actor": 16,
+          "cacheObservedMs": 2943.8083000000006,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 560.5146000000022,
+              "httpMs": 555.6858000000029
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2872.4229000000014,
+              "httpMs": 283.0541000000012
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7038.871900000002,
+              "httpMs": 163.23660000000382
+            }
+          ]
+        },
+        {
+          "actor": 17,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 561.7875000000022,
+              "httpMs": 556.6951000000008
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2876.0157,
+              "httpMs": 285.15610000000015
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7042.857800000002,
+              "httpMs": 157.6808000000019
+            }
+          ]
+        },
+        {
+          "actor": 18,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 562.7139000000025,
+              "httpMs": 557.3622000000032
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2874.6533999999992,
+              "httpMs": 282.28600000000006
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7037.457400000003,
+              "httpMs": 159.83350000000064
+            }
+          ]
+        },
+        {
+          "actor": 19,
+          "cacheObservedMs": 2685.496900000002,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 562.3362000000016,
+              "httpMs": 556.7173000000003
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3047.581000000002,
+              "httpMs": 455.87600000000384
+            }
+          ]
+        },
+        {
+          "actor": 20,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 467.16389999999956,
+              "httpMs": 461.28369999999995
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2686.044700000002,
+              "httpMs": 217.53340000000026
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6729.0517999999975,
+              "httpMs": 31.570699999996577
+            }
+          ]
+        },
+        {
+          "actor": 21,
+          "cacheObservedMs": 2685.496900000002,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 429.10729999999967,
+              "httpMs": 422.96039999999994
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2982.9140000000007,
+              "httpMs": 538.4225000000006
+            }
+          ]
+        },
+        {
+          "actor": 22,
+          "cacheObservedMs": 3456.8765999999996,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 470.32180000000153,
+              "httpMs": 464.01420000000144
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2713.9243000000024,
+              "httpMs": 239.651300000005
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6770.290100000002,
+              "httpMs": 55.87989999999991
+            }
+          ]
+        },
+        {
+          "actor": 23,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 474.97060000000056,
+              "httpMs": 468.5211999999992
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2741.9865000000027,
+              "httpMs": 257.9196000000011
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6808.663799999998,
+              "httpMs": 65.7777999999962
+            }
+          ]
+        },
+        {
+          "actor": 24,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 474.6059000000023,
+              "httpMs": 468.0040000000008
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2740.5723000000035,
+              "httpMs": 257.17260000000533
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6807.979000000003,
+              "httpMs": 67.12690000000293
+            }
+          ]
+        },
+        {
+          "actor": 25,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 474.09159999999974,
+              "httpMs": 467.3426999999974
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2738.1502,
+              "httpMs": 262.5282999999981
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6796.134999999998,
+              "httpMs": 57.81269999999495
+            }
+          ]
+        },
+        {
+          "actor": 26,
+          "cacheObservedMs": 2685.496900000002,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 488.8627000000015,
+              "httpMs": 481.97650000000067
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3041.822799999998,
+              "httpMs": 549.5450999999957
+            }
+          ]
+        },
+        {
+          "actor": 27,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 489.4763000000021,
+              "httpMs": 482.43840000000273
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2760.4376999999986,
+              "httpMs": 267.50219999999536
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6828.264599999999,
+              "httpMs": 64.80219999999827
+            }
+          ]
+        },
+        {
+          "actor": 28,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 490.1238000000012,
+              "httpMs": 482.9435999999987
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2762.4468000000015,
+              "httpMs": 268.94600000000355
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6826.0286000000015,
+              "httpMs": 61.77240000000165
+            }
+          ]
+        },
+        {
+          "actor": 29,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 491.89940000000206,
+              "httpMs": 482.08000000000175
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2762.7235000000037,
+              "httpMs": 268.30940000000555
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6860.810800000003,
+              "httpMs": 95.89770000000135
+            }
+          ]
+        },
+        {
+          "actor": 30,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 471.59389999999985,
+              "httpMs": 461.4423999999999
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2714.1490000000013,
+              "httpMs": 239.39280000000144
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6766.569800000001,
+              "httpMs": 51.41690000000381
+            }
+          ]
+        },
+        {
+          "actor": 31,
+          "cacheObservedMs": 3456.8765999999996,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 426.81890000000203,
+              "httpMs": 416.5083000000013
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2594.7500000000036,
+              "httpMs": 152.27550000000338
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6639.978899999998,
+              "httpMs": 36.27929999999469
+            }
+          ]
+        },
+        {
+          "actor": 32,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 554.1006000000016,
+              "httpMs": 543.6576999999997
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2863.4255999999987,
+              "httpMs": 301.41769999999815
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7035.802,
+              "httpMs": 171.49639999999636
+            }
+          ]
+        },
+        {
+          "actor": 33,
+          "cacheObservedMs": 1608.6394000000037,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 552.6057000000001,
+              "httpMs": 542.0148999999983
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2977.1176000000014,
+              "httpMs": 415.8139999999985
+            }
+          ]
+        },
+        {
+          "actor": 34,
+          "cacheObservedMs": 3456.8765999999996,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 527.3774000000012,
+              "httpMs": 516.6513999999988
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2841.463599999999,
+              "httpMs": 304.8387999999977
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7020.849200000001,
+              "httpMs": 173.27640000000247
+            }
+          ]
+        },
+        {
+          "actor": 35,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 523.8168000000005,
+              "httpMs": 512.9657999999981
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2842.024999999998,
+              "httpMs": 305.90819999999803
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7016.5016,
+              "httpMs": 167.77960000000166
+            }
+          ]
+        },
+        {
+          "actor": 36,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 519.9547999999995,
+              "httpMs": 508.97919999999795
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2818.0813000000016,
+              "httpMs": 297.9061999999976
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6954.621999999999,
+              "httpMs": 132.64869999999792
+            }
+          ]
+        },
+        {
+          "actor": 37,
+          "cacheObservedMs": 2399.0913000000037,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 521.3058000000019,
+              "httpMs": 510.1835000000028
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 2968.245200000001,
+              "httpMs": 434.0873999999967
+            }
+          ]
+        },
+        {
+          "actor": 38,
+          "cacheObservedMs": 2399.0913000000037,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 552.1404000000002,
+              "httpMs": 540.8250000000007
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3045.447900000003,
+              "httpMs": 485.39450000000215
+            }
+          ]
+        },
+        {
+          "actor": 39,
+          "cacheObservedMs": 1608.6394000000037,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 552.4157000000014,
+              "httpMs": 540.9585000000006
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3184.5977999999996,
+              "httpMs": 623.9138999999996
+            }
+          ]
+        },
+        {
+          "actor": 40,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 521.8594000000012,
+              "httpMs": 510.26780000000144
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2837.4837000000007,
+              "httpMs": 302.69260000000213
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 6997.733700000001,
+              "httpMs": 151.42960000000312
+            }
+          ]
+        },
+        {
+          "actor": 41,
+          "cacheObservedMs": 3196.7403999999988,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 540.7312999999995,
+              "httpMs": 529.0161999999982
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2857.707599999998,
+              "httpMs": 303.68709999999555
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7033.668800000003,
+              "httpMs": 174.6203999999998
+            }
+          ]
+        },
+        {
+          "actor": 42,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 544.7286999999997,
+              "httpMs": 532.8925999999992
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2870.8753000000033,
+              "httpMs": 313.8055999999997
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7036.922300000002,
+              "httpMs": 162.47980000000098
+            }
+          ]
+        },
+        {
+          "actor": 43,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 542.8892000000014,
+              "httpMs": 530.9344000000019
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2863.885100000003,
+              "httpMs": 308.78310000000056
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7041.228599999999,
+              "httpMs": 176.09010000000126
+            }
+          ]
+        },
+        {
+          "actor": 44,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 546.1461000000018,
+              "httpMs": 534.0730000000003
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2873.5300000000025,
+              "httpMs": 314.85310000000027
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7039.7536999999975,
+              "httpMs": 162.82079999999405
+            }
+          ]
+        },
+        {
+          "actor": 45,
+          "cacheObservedMs": 2399.0913000000037,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 543.4421000000002,
+              "httpMs": 531.214899999999
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3004.6942000000017,
+              "httpMs": 448.89770000000135
+            }
+          ]
+        },
+        {
+          "actor": 46,
+          "cacheObservedMs": 2399.0913000000037,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 545.8221000000012,
+              "httpMs": 533.4724999999999
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3045.993200000001,
+              "httpMs": 488.01900000000023
+            }
+          ]
+        },
+        {
+          "actor": 47,
+          "cacheObservedMs": 4491.597599999997,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 550.1942999999992,
+              "httpMs": 537.7226999999984
+            },
+            {
+              "state": "preparing",
+              "elapsedMs": 2855.7585999999974,
+              "httpMs": 296.3894
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 7030.870200000001,
+              "httpMs": 172.79260000000068
+            }
+          ]
+        },
+        {
+          "actor": 48,
+          "cacheObservedMs": 2685.496900000002,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 554.9027999999998,
+              "httpMs": 542.2524999999987
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3037.373199999998,
+              "httpMs": 448.81989999999496
+            }
+          ]
+        },
+        {
+          "actor": 49,
+          "cacheObservedMs": 2399.0913000000037,
+          "responses": [
+            {
+              "state": "preparing",
+              "elapsedMs": 563.0508000000009,
+              "httpMs": 550.2037999999993
+            },
+            {
+              "state": "ready",
+              "elapsedMs": 3046.496900000002,
+              "httpMs": 453.51510000000417
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "warm": [
+    {
+      "variant": "B0",
+      "concurrency": 1,
+      "limit": 10,
+      "before_p95_ms": 53.215400000000955,
+      "after_p95_ms": 29.43279999999504,
+      "change_pct": -44.69119841249993
+    },
+    {
+      "variant": "B2",
+      "concurrency": 1,
+      "limit": 10,
+      "before_p95_ms": 64.23599999999715,
+      "after_p95_ms": 29.255800000006275,
+      "change_pct": -54.455756896432575
+    },
+    {
+      "variant": "B0",
+      "concurrency": 1,
+      "limit": 20,
+      "before_p95_ms": 47.177199999998265,
+      "after_p95_ms": 26.395799999998417,
+      "change_pct": -44.049668059996385
+    },
+    {
+      "variant": "B2",
+      "concurrency": 1,
+      "limit": 20,
+      "before_p95_ms": 57.50499999999738,
+      "after_p95_ms": 27.939500000000407,
+      "change_pct": -51.41379010520532
+    },
+    {
+      "variant": "B0",
+      "concurrency": 10,
+      "limit": 20,
+      "before_p95_ms": 182.74679999999353,
+      "after_p95_ms": 105.97539999999572,
+      "change_pct": -42.009709609142554
+    },
+    {
+      "variant": "B2",
+      "concurrency": 10,
+      "limit": 20,
+      "before_p95_ms": 149.4378999999899,
+      "after_p95_ms": 114.50559999999678,
+      "change_pct": -23.37579690292455
+    },
+    {
+      "variant": "B0",
+      "concurrency": 25,
+      "limit": 20,
+      "before_p95_ms": 418.45040000000154,
+      "after_p95_ms": 246.71790000000328,
+      "change_pct": -41.04010893525197
+    },
+    {
+      "variant": "B2",
+      "concurrency": 25,
+      "limit": 20,
+      "before_p95_ms": 350.9829999999929,
+      "after_p95_ms": 224.24710000000778,
+      "change_pct": -36.10884287842651
+    },
+    {
+      "variant": "B0",
+      "concurrency": 50,
+      "limit": 20,
+      "before_p95_ms": 550.3645000000106,
+      "after_p95_ms": 428.30319999999483,
+      "change_pct": -22.17826549496078
+    },
+    {
+      "variant": "B2",
+      "concurrency": 50,
+      "limit": 20,
+      "before_p95_ms": 587.9214000000065,
+      "after_p95_ms": 375.8307999999961,
+      "change_pct": -36.0746521558848
+    }
+  ],
+  "warm_paired_after": {
+    "order": "AB/BA alternating; one gateway; active RPS excludes ticks and validation",
+    "publish": {
+      "B0": {
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 13.954299999997602,
+        "p95_ms": 20.52520000000368
+      },
+      "B2": {
+        "attempts": 50,
+        "successes": 50,
+        "errors": 0,
+        "p50_ms": 14.231499999994412,
+        "p95_ms": 34.369200000001
+      }
+    },
+    "measurements": [
+      {
+        "variant": "B0",
+        "concurrency": 1,
+        "distinctViewers": 1,
+        "limit": 10,
+        "warmupWaves": 10,
+        "rounds": 200,
+        "attempts": 200,
+        "successes": 200,
+        "errors": 0,
+        "p50_ms": 20.622300000002724,
+        "p95_ms": 29.43279999999504,
+        "p99_ms": 38.018199999998615,
+        "active_rps": 44.417918063777016,
+        "active_ms": 4502.687399999973,
+        "samples_ms": [
+          24.47019999999611,
+          22.256900000000314,
+          22.254699999997683,
+          21.279300000001967,
+          20.400300000001153,
+          21.275400000005902,
+          21.197999999996682,
+          19.97520000000077,
+          19.948199999998906,
+          22.070700000003853,
+          28.851300000002084,
+          21.123100000004342,
+          21.353699999999662,
+          26.25920000000042,
+          27.967499999998836,
+          23.5653999999995,
+          22.631999999997788,
+          26.2074999999968,
+          29.34440000000177,
+          29.43279999999504,
+          25.149499999999534,
+          22.19709999999759,
+          21.73189999999886,
+          21.87000000000262,
+          20.25890000000072,
+          21.096799999999348,
+          20.744699999995646,
+          21.42540000000008,
+          20.610999999997148,
+          22.43109999999433,
+          20.709399999999732,
+          26.886899999997695,
+          25.0338999999949,
+          22.809300000000803,
+          21.451900000000023,
+          27.424099999996542,
+          21.85580000000482,
+          25.40740000000369,
+          25.01039999999921,
+          21.023000000001048,
+          20.769000000000233,
+          19.694900000002235,
+          19.718199999995704,
+          19.894000000000233,
+          19.48830000000453,
+          20.26829999999609,
+          19.329299999997602,
+          21.656499999997322,
+          20.111599999996542,
+          20.622300000002724,
+          20.405500000000757,
+          20.787799999998242,
+          20.448499999998603,
+          20.74109999999928,
+          20.801000000006752,
+          20.251400000001013,
+          20.494599999998172,
+          21.775000000001455,
+          30.743099999999686,
+          22.073600000003353,
+          20.8096000000005,
+          23.062200000000303,
+          21.01299999999901,
+          20.527200000004086,
+          24.375899999999092,
+          32.63960000000225,
+          37.192599999994854,
+          21.85109999999986,
+          23.408400000000256,
+          23.767299999999523,
+          25.301299999999173,
+          23.79950000000099,
+          24.259299999997893,
+          27.89220000000205,
+          26.508499999996275,
+          26.004399999997986,
+          25.424200000001292,
+          28.301899999998568,
+          30.845000000001164,
+          25.7413000000015,
+          28.46809999999823,
+          23.817900000001828,
+          26.445800000001327,
+          27.74840000000404,
+          31.548499999997148,
+          25.729099999996834,
+          26.37720000000263,
+          24.45730000000185,
+          23.56470000000263,
+          23.23189999999886,
+          22.792700000005425,
+          25.0963999999949,
+          27.774100000002363,
+          57.15009999999893,
+          38.018199999998615,
+          72.09010000000126,
+          28.94940000000497,
+          27.43640000000596,
+          28.003899999996065,
+          21.931900000003225,
+          20.433300000004238,
+          24.44659999999567,
+          21.80109999999695,
+          19.86119999999937,
+          22.95289999999659,
+          20.660900000002584,
+          19.645900000003166,
+          20.39440000000468,
+          21.395300000003772,
+          20.028200000000652,
+          20.05920000000333,
+          20.130700000001525,
+          20.562299999997776,
+          19.8804999999993,
+          19.84769999999844,
+          20.40389999999752,
+          20.669699999998556,
+          20.107800000005227,
+          19.897299999996903,
+          20.670799999999872,
+          19.55080000000453,
+          19.8125,
+          19.773600000000442,
+          20.305200000002515,
+          20.093699999997625,
+          20.048900000001595,
+          20.121500000001106,
+          30.52100000000064,
+          34.20370000000548,
+          19.558699999994133,
+          19.325199999999313,
+          20.152600000001257,
+          19.38509999999951,
+          19.726299999994808,
+          19.510000000002037,
+          20.297200000000885,
+          21.26380000000063,
+          19.4487999999983,
+          19.228800000004412,
+          19.64390000000276,
+          19.375700000004144,
+          19.416900000003807,
+          20.24079999999958,
+          19.670700000002398,
+          19.977599999998347,
+          20.0995000000039,
+          19.86739999999554,
+          19.552199999998265,
+          19.905500000000757,
+          20.250499999994645,
+          19.4320000000007,
+          19.334399999999732,
+          19.493399999999383,
+          19.54099999999744,
+          19.20089999999618,
+          21.96689999999944,
+          20.59769999999844,
+          22.51339999999618,
+          20.308799999998882,
+          19.29160000000411,
+          22.676899999998568,
+          19.630199999999604,
+          19.328099999998813,
+          20.242700000002515,
+          20.62290000000212,
+          19.36119999999937,
+          19.570200000001932,
+          19.531499999997322,
+          19.236799999998766,
+          19.241000000001804,
+          19.951500000002852,
+          19.503899999996065,
+          19.706599999997707,
+          19.456700000002456,
+          19.159899999998743,
+          19.816800000000512,
+          20.829299999997602,
+          20.27850000000035,
+          19.5428000000029,
+          20.062200000000303,
+          19.530299999998533,
+          19.325299999996787,
+          20.967499999998836,
+          19.660000000003492,
+          19.191399999996065,
+          19.291799999999057,
+          23.186900000000605,
+          19.584600000001956,
+          19.43540000000212,
+          19.367200000000594,
+          19.187799999999697,
+          19.577499999999418,
+          19.525900000000547,
+          20.15520000000106,
+          21.875400000004447,
+          19.313099999999395,
+          19.215100000001257,
+          19.586300000002666,
+          19.635300000001735,
+          20.143399999993562
+        ]
+      },
+      {
+        "variant": "B2",
+        "concurrency": 1,
+        "distinctViewers": 1,
+        "limit": 10,
+        "warmupWaves": 10,
+        "rounds": 200,
+        "attempts": 200,
+        "successes": 200,
+        "errors": 0,
+        "p50_ms": 20.647600000003877,
+        "p95_ms": 29.255800000006275,
+        "p99_ms": 76.23270000000048,
+        "active_rps": 43.34806119835904,
+        "active_ms": 4613.81650000003,
+        "samples_ms": [
+          24.187999999994645,
+          23.97769999999582,
+          22.0708999999988,
+          20.94720000000234,
+          20.994299999998475,
+          20.498700000003737,
+          21.25449999999546,
+          20.59179999999469,
+          22.13669999999547,
+          99.45850000000064,
+          20.511200000000827,
+          20.612099999998463,
+          20.31420000000071,
+          22.22479999999632,
+          28.145799999998417,
+          27.45509999999922,
+          22.303200000002107,
+          23.972499999996217,
+          28.48479999999836,
+          29.000800000001618,
+          23.05500000000029,
+          22.218199999995704,
+          21.023999999997613,
+          20.514500000004773,
+          20.47060000000056,
+          19.9603000000061,
+          20.49500000000262,
+          22.27440000000206,
+          22.321300000003248,
+          21.628199999999197,
+          21.152799999996205,
+          25.01879999999801,
+          24.321799999997893,
+          21.069799999997485,
+          20.373200000001816,
+          21.751400000001013,
+          21.877699999997276,
+          22.31529999999475,
+          24.080500000003667,
+          29.255800000006275,
+          20.29500000000553,
+          19.316399999996065,
+          20.388899999998102,
+          20.184500000003027,
+          20.488799999999173,
+          20.030299999998533,
+          19.88680000000022,
+          20.160000000003492,
+          20.322399999997288,
+          21.338199999998324,
+          20.819900000002235,
+          20.943899999998393,
+          20.58129999999801,
+          20.808499999999185,
+          21.3949999999968,
+          20.110599999999977,
+          20.105499999997846,
+          20.66889999999694,
+          21.531499999997322,
+          20.848600000004808,
+          23.248899999998685,
+          22.319900000002235,
+          22.383700000005774,
+          20.738900000003923,
+          24.50510000000213,
+          31.961599999995087,
+          25.01550000000134,
+          23.08350000000064,
+          25.201500000002852,
+          25.84889999999723,
+          26.074800000002142,
+          22.3041000000012,
+          28.837800000001153,
+          25.975400000002992,
+          25.95679999999993,
+          24.829200000000128,
+          26.26079999999638,
+          27.42160000000149,
+          29.193599999998696,
+          31.561700000005658,
+          24.280500000000757,
+          25.313099999999395,
+          26.736400000001595,
+          25.202499999999418,
+          27.963999999999942,
+          26.088000000003376,
+          25.901400000002468,
+          25.620699999999488,
+          23.988299999997253,
+          23.70900000000256,
+          22.48830000000453,
+          21.363499999999476,
+          34.008600000001024,
+          35.07600000000093,
+          76.23270000000048,
+          99.8269999999975,
+          31.18789999999717,
+          30.862300000000687,
+          35.687599999997474,
+          24.063900000001013,
+          19.980900000002293,
+          23.036099999997532,
+          21.478299999995215,
+          19.857100000001083,
+          20.639400000000023,
+          20.737499999995634,
+          20.31659999999829,
+          19.191899999997986,
+          24.329900000004272,
+          20.257400000002235,
+          20.301500000001397,
+          21.572000000000116,
+          19.967900000003283,
+          20.214599999999336,
+          21.419300000001385,
+          20.48569999999745,
+          21.71469999999681,
+          20.763899999998102,
+          19.4033000000054,
+          19.872699999999895,
+          19.85910000000149,
+          19.45839999999589,
+          20.289000000004307,
+          20.43959999999788,
+          20.48279999999795,
+          20.47389999999723,
+          20.242299999998068,
+          20.297700000002806,
+          23.86670000000595,
+          19.495100000000093,
+          20.303700000004028,
+          19.344800000006217,
+          24.563899999993737,
+          20.144200000002456,
+          20.258999999998196,
+          20.84599999999773,
+          21.936099999998987,
+          22.31090000000404,
+          19.900000000001455,
+          19.262900000001537,
+          20.528100000003178,
+          21.504899999999907,
+          19.889900000001944,
+          20.646199999995588,
+          20.249100000000908,
+          19.602500000000873,
+          20.332000000002154,
+          20.70010000000184,
+          19.68189999999595,
+          19.889100000000326,
+          23.26650000000518,
+          20.296399999999267,
+          20.168999999994412,
+          19.876299999996263,
+          19.283199999998033,
+          20.007599999997183,
+          23.431100000001607,
+          25.659299999999348,
+          20.04649999999674,
+          19.46379999999772,
+          20.647600000003877,
+          22.473799999999756,
+          19.971299999997427,
+          19.297200000000885,
+          19.62920000000304,
+          20.447800000001735,
+          19.516499999997905,
+          19.304999999993015,
+          20.235000000000582,
+          19.21940000000177,
+          19.642299999999523,
+          20.042999999997846,
+          19.049599999998463,
+          19.34880000000703,
+          19.79269999999815,
+          19.33419999999751,
+          19.63169999999809,
+          19.99199999999837,
+          19.585299999998824,
+          19.181600000003527,
+          20.539399999994203,
+          24.192199999997683,
+          19.655500000000757,
+          19.429300000003423,
+          21.219099999994796,
+          19.05789999999979,
+          19.44930000000022,
+          19.96129999999539,
+          19.482100000001083,
+          19.208099999996193,
+          20.032100000003993,
+          19.438300000001618,
+          20.006500000003143,
+          20.10870000000432,
+          21.13709999999992,
+          19.420700000002398,
+          19.412100000001374,
+          19.418999999994412,
+          19.092699999993783,
+          19.66599999999744
+        ]
+      },
+      {
+        "variant": "B0",
+        "concurrency": 1,
+        "distinctViewers": 1,
+        "limit": 20,
+        "warmupWaves": 10,
+        "rounds": 200,
+        "attempts": 200,
+        "successes": 200,
+        "errors": 0,
+        "p50_ms": 21.38220000000001,
+        "p95_ms": 26.395799999998417,
+        "p99_ms": 31.660499999998137,
+        "active_rps": 44.81060584588839,
+        "active_ms": 4463.229100000019,
+        "samples_ms": [
+          21.546599999994214,
+          22.578700000005483,
+          20.650300000001153,
+          22.022900000003574,
+          21.230400000000373,
+          21.77010000000155,
+          21.167099999998754,
+          21.03240000000369,
+          21.141800000004878,
+          21.466300000000047,
+          21.431700000001,
+          21.715500000005704,
+          21.180500000002212,
+          21.110599999999977,
+          26.395799999998417,
+          22.68029999999999,
+          21.001400000001013,
+          21.439800000000105,
+          21.36830000000191,
+          20.858299999999872,
+          22.48139999999694,
+          21.335100000003877,
+          21.426399999996647,
+          21.268499999998312,
+          21.545200000000477,
+          21.414899999996123,
+          22.38230000000476,
+          21.06029999999737,
+          20.676100000004226,
+          21.123099999997066,
+          20.894599999999627,
+          21.64379999999801,
+          21.43579999999929,
+          21.015400000003865,
+          22.840000000003783,
+          21.334399999999732,
+          20.72769999999582,
+          21.373599999998987,
+          21.18760000000475,
+          21.208800000000338,
+          20.96140000000014,
+          21.848400000002584,
+          22.68619999999646,
+          20.844199999999546,
+          21.429700000000594,
+          21.619000000006054,
+          21.013199999993958,
+          21.62329999999929,
+          26.60740000000078,
+          24.29649999999674,
+          23.573000000003958,
+          23.729800000000978,
+          23.14600000000064,
+          25.70470000000205,
+          24.21259999999893,
+          26.051100000004226,
+          22.344700000001467,
+          21.970900000000256,
+          25.569400000000314,
+          21.247199999997974,
+          29.85059999999794,
+          31.099600000001374,
+          36.131900000000314,
+          21.919000000001688,
+          20.77629999999772,
+          21.07209999999759,
+          21.529999999998836,
+          21.12260000000242,
+          20.306700000001,
+          20.77889999999752,
+          21.182400000005146,
+          21.379500000002736,
+          21.65230000000156,
+          20.926800000001094,
+          20.983699999997043,
+          21.157600000005914,
+          20.86579999999958,
+          21.164499999998952,
+          20.875099999997474,
+          21.195199999994657,
+          20.919600000001083,
+          20.853699999999662,
+          20.82900000000518,
+          20.84870000000228,
+          22.698000000003958,
+          21.197500000002037,
+          20.720699999998033,
+          21.091099999997823,
+          21.682600000000093,
+          21.631299999993644,
+          20.89259999999922,
+          21.125400000004447,
+          20.95889999999781,
+          22.76299999999901,
+          21.108000000000175,
+          20.602899999998044,
+          20.963199999998324,
+          21.83849999999802,
+          22.8608000000022,
+          21.832699999999022,
+          21.38220000000001,
+          20.97070000000531,
+          20.936600000000908,
+          23.742200000000594,
+          22.68959999999788,
+          22.312099999995553,
+          22.497400000000198,
+          21.689600000005157,
+          20.985499999995227,
+          22.315999999998894,
+          24.221300000004703,
+          23.55159999999887,
+          24.400900000000547,
+          23.210500000001048,
+          22.947500000002037,
+          29.41820000000007,
+          34.24749999999767,
+          25.39770000000135,
+          24.703499999995984,
+          26.053699999996752,
+          25.128100000001723,
+          26.526700000002165,
+          24.96780000000581,
+          26.145799999998417,
+          25.294400000006135,
+          26.01659999999538,
+          24.49760000000242,
+          28.85990000000311,
+          26.056700000001,
+          25.040200000003097,
+          24.45259999999689,
+          22.91240000000107,
+          24.665099999998347,
+          22.683399999994435,
+          24.16479999999865,
+          23.55069999999978,
+          31.660499999998137,
+          23.36479999999574,
+          20.49829999999929,
+          20.46860000000015,
+          21.614699999998265,
+          21.204100000002654,
+          20.588400000000547,
+          20.3637000000017,
+          22.51079999999638,
+          22.070200000001932,
+          20.94000000000233,
+          20.72729999999865,
+          21.38969999999972,
+          22.06369999999879,
+          21.906000000002678,
+          20.63390000000072,
+          20.79859999999462,
+          31.22019999999611,
+          21.474699999998847,
+          21.647799999998824,
+          21.782499999993888,
+          20.758600000001024,
+          23.964899999999034,
+          22.578499999995984,
+          21.401099999995495,
+          20.658500000005006,
+          20.701600000000326,
+          22.62000000000262,
+          23.256499999995867,
+          21.12079999999696,
+          20.45579999999609,
+          20.732700000000477,
+          20.554700000000594,
+          21.005000000004657,
+          20.792499999995925,
+          20.74109999999928,
+          20.456700000002456,
+          21.187599999997474,
+          23.855299999995623,
+          20.98059999999532,
+          20.620600000002014,
+          20.497999999999593,
+          22.087099999997008,
+          20.57800000000134,
+          20.404499999996915,
+          21.305399999997462,
+          20.93329999999696,
+          21.019500000002154,
+          20.919999999998254,
+          20.66150000000198,
+          21.150500000003376,
+          20.38180000000284,
+          20.368399999999383,
+          20.818200000001525,
+          20.70339999999851,
+          20.729699999996228,
+          21.56500000000233,
+          20.69310000000405,
+          20.515999999995984,
+          21.01980000000185,
+          21.556100000001607,
+          20.353900000001886,
+          21.243900000001304,
+          20.751299999996263
+        ]
+      },
+      {
+        "variant": "B2",
+        "concurrency": 1,
+        "distinctViewers": 1,
+        "limit": 20,
+        "warmupWaves": 10,
+        "rounds": 200,
+        "attempts": 200,
+        "successes": 200,
+        "errors": 0,
+        "p50_ms": 21.502300000000105,
+        "p95_ms": 27.939500000000407,
+        "p99_ms": 34.84769999999844,
+        "active_rps": 44.15064252209284,
+        "active_ms": 4529.945400000026,
+        "samples_ms": [
+          26.06459999999788,
+          21.10809999999765,
+          21.782399999996414,
+          23.441800000000512,
+          22.02209999999468,
+          21.39539999999397,
+          22.739300000001094,
+          22.116699999998673,
+          21.344599999996717,
+          21.237200000003213,
+          21.184300000000803,
+          21.561600000000908,
+          21.416500000006636,
+          20.982899999995425,
+          25.131600000000617,
+          21.793400000002293,
+          21.18000000000029,
+          21.612999999997555,
+          21.728699999999662,
+          26.00220000000263,
+          21.502300000000105,
+          20.793299999997544,
+          22.305200000002515,
+          22.420500000000175,
+          21.461999999999534,
+          21.20839999999589,
+          21.59270000000106,
+          21.019000000000233,
+          21.269200000002456,
+          21.311900000000605,
+          22.957000000002154,
+          21.73519999999553,
+          21.417900000000373,
+          20.886399999995774,
+          25.9545999999973,
+          21.139100000000326,
+          21.877000000000407,
+          21.656300000002375,
+          21.632700000001932,
+          21.578800000002957,
+          21.09219999999914,
+          24.121800000000803,
+          23.828800000002957,
+          21.57770000000164,
+          20.812200000000303,
+          22.13539999999921,
+          22.19829999999638,
+          21.680599999999686,
+          23.782899999998335,
+          23.48019999999815,
+          23.44550000000163,
+          25.949500000002445,
+          22.924699999995937,
+          23.455699999998615,
+          29.288899999999558,
+          26.440099999999802,
+          22.6137000000017,
+          21.917900000000373,
+          21.012299999994866,
+          21.200299999996787,
+          31.840600000003178,
+          37.15260000000126,
+          24.891499999997905,
+          22.110099999998056,
+          21.877700000004552,
+          23.27270000000135,
+          21.56420000000071,
+          21.01980000000185,
+          21.195200000001932,
+          20.569000000003143,
+          23.452600000004168,
+          21.112400000005437,
+          20.46490000000631,
+          21.114500000003318,
+          25.52780000000348,
+          20.702400000001944,
+          20.39089999999851,
+          21.199099999997998,
+          23.318300000006275,
+          20.80449999999837,
+          21.032200000001467,
+          21.592499999998836,
+          20.894099999997707,
+          21.157399999996414,
+          22.269000000000233,
+          21.288899999999558,
+          21.106499999994412,
+          21.360599999999977,
+          21.793400000002293,
+          20.888700000003155,
+          21.05059999999503,
+          20.665100000005623,
+          20.652600000001257,
+          21.128700000001118,
+          24.97660000000178,
+          21.66820000000007,
+          20.694100000000617,
+          20.504100000005565,
+          22.72830000000249,
+          20.936399999998685,
+          21.42319999999745,
+          21.369800000000396,
+          20.590400000000955,
+          22.42439999999624,
+          24.35009999999602,
+          26.279900000001362,
+          29.508600000001024,
+          24.04269999999815,
+          22.399199999999837,
+          20.89390000000276,
+          24.050100000000384,
+          22.979599999998754,
+          24.594499999999243,
+          23.422300000005635,
+          25.518800000005285,
+          33.400500000003376,
+          35.56450000000041,
+          34.84769999999844,
+          28.044699999998556,
+          24.033799999997427,
+          25.118500000004133,
+          26.779199999997218,
+          25.03269999999611,
+          24.73779999999533,
+          24.323599999996077,
+          26.25199999999313,
+          24.099199999996927,
+          22.870699999999488,
+          24.166299999997136,
+          27.541700000001583,
+          23.839599999999336,
+          22.864699999998265,
+          27.939500000000407,
+          22.402399999999034,
+          29.564800000000105,
+          31.962699999996403,
+          26.681700000001,
+          25.833599999998114,
+          20.835299999998824,
+          20.99250000000029,
+          21.316899999997986,
+          20.45690000000468,
+          20.98490000000311,
+          21.186600000000908,
+          21.197299999999814,
+          20.939299999998184,
+          20.338400000000547,
+          21.672500000000582,
+          21.095099999998638,
+          20.609400000001187,
+          21.19470000000001,
+          20.72939999999653,
+          21.037100000001374,
+          21.22309999999561,
+          20.6336999999985,
+          24.378600000003644,
+          22.183499999999185,
+          20.756000000001222,
+          21.235599999999977,
+          24.414199999999255,
+          21.40860000000248,
+          21.04239999999845,
+          23.696600000002945,
+          21.46600000000035,
+          20.964399999997113,
+          22.760600000001432,
+          21.0054999999993,
+          20.730499999997846,
+          20.888200000001234,
+          20.7586999999985,
+          21.335500000001048,
+          21.65230000000156,
+          20.343300000000454,
+          20.82940000000235,
+          20.501100000001315,
+          25.688900000001013,
+          21.20270000000164,
+          20.318500000001222,
+          22.583400000003166,
+          20.42670000000362,
+          20.841300000000047,
+          20.492599999997765,
+          20.521200000002864,
+          20.962699999996403,
+          21.00170000000071,
+          20.416599999996834,
+          20.730100000000675,
+          20.608899999999267,
+          20.81180000000313,
+          20.746500000001106,
+          20.569600000002538,
+          22.103200000005018,
+          21.55250000000524,
+          20.507100000002538,
+          20.74239999999554,
+          25.565599999994447,
+          21.38539999999921,
+          21.096199999999953,
+          20.339399999997113,
+          20.709600000001956
+        ]
+      },
+      {
+        "variant": "B0",
+        "concurrency": 10,
+        "distinctViewers": 50,
+        "limit": 20,
+        "warmupWaves": 1,
+        "rounds": 20,
+        "attempts": 200,
+        "successes": 200,
+        "errors": 0,
+        "p50_ms": 75.35770000000048,
+        "p95_ms": 105.97539999999572,
+        "p99_ms": 128.6377000000066,
+        "active_rps": 117.83150671913782,
+        "active_ms": 1697.338899999966,
+        "samples_ms": [
+          75.15260000000126,
+          76.14400000000023,
+          74.25009999999747,
+          75.1362999999983,
+          65.52620000000024,
+          67.34960000000137,
+          74.30170000000362,
+          75.8076000000001,
+          75.95990000000165,
+          75.66859999999724,
+          62.532899999998335,
+          63.56169999999838,
+          63.09569999999803,
+          82.3608000000022,
+          82.53160000000207,
+          80.05240000000049,
+          76.34259999999631,
+          82.00080000000162,
+          82.27870000000257,
+          82.01780000000144,
+          62.96340000000055,
+          60.875499999994645,
+          66.38489999999729,
+          67.36680000000342,
+          63.69020000000455,
+          61.855600000002596,
+          59.81869999999617,
+          66.52690000000439,
+          65.36030000000028,
+          66.33750000000146,
+          91.11420000000362,
+          87.14749999999913,
+          91.90249999999651,
+          91.9233000000022,
+          86.97550000000047,
+          92.02889999999752,
+          85.63200000000506,
+          88.72599999999511,
+          86.51759999999922,
+          86.03929999999673,
+          65.00469999999768,
+          78.94340000000375,
+          75.58390000000509,
+          65.96319999999832,
+          66.87379999999393,
+          75.96330000000307,
+          78.45219999999972,
+          78.51600000000326,
+          77.67420000000129,
+          76.31180000000313,
+          99.71510000000126,
+          83.37480000000505,
+          93.85059999999794,
+          101.22999999999593,
+          87.72639999999956,
+          90.27889999999752,
+          112.18289999999979,
+          111.18379999999888,
+          101.13730000000214,
+          105.97539999999572,
+          94.46310000000085,
+          91.92239999999583,
+          94.92349999999715,
+          94.5650999999998,
+          76.8611000000019,
+          89.27509999999893,
+          93.08340000000317,
+          84.86609999999928,
+          88.5034999999989,
+          76.69920000000275,
+          78.42759999999544,
+          84.880799999999,
+          75.13100000000122,
+          78.04000000000087,
+          76.12060000000201,
+          85.5998000000036,
+          77.82579999999871,
+          88.82940000000235,
+          84.42139999999927,
+          88.8836999999985,
+          63.694400000000314,
+          60.07159999999567,
+          69.89839999999822,
+          76.20180000000255,
+          74.51570000000356,
+          73.32179999999789,
+          75.35770000000048,
+          75.40329999999813,
+          74.5772999999972,
+          75.34580000000278,
+          85.1420999999973,
+          89.04370000000199,
+          82.91779999999562,
+          76.89020000000164,
+          72.37250000000495,
+          86.55719999999565,
+          85.2074999999968,
+          88.21319999999832,
+          84.70230000000447,
+          89.90280000000348,
+          73.91320000000269,
+          71.67729999999574,
+          77.02960000000166,
+          77.68449999999575,
+          70.8582000000024,
+          70.87329999999929,
+          75.7789000000048,
+          72.93619999999646,
+          76.51989999999932,
+          73.65129999999772,
+          69.02429999999731,
+          71.3295999999973,
+          67.44479999999749,
+          65.32329999999638,
+          70.44840000000113,
+          72.03830000000016,
+          72.7497000000003,
+          71.92139999999927,
+          71.93379999999888,
+          73.88249999999971,
+          57.53839999999764,
+          68.5260999999955,
+          68.55179999999382,
+          70.03580000000511,
+          69.74239999999554,
+          57.67459999999846,
+          69.26849999999831,
+          68.4210000000021,
+          69.83589999999822,
+          68.28229999999894,
+          66.56849999999395,
+          82.38749999999709,
+          88.69510000000446,
+          75.04370000000199,
+          85.04159999999683,
+          85.44340000000375,
+          73.86270000000513,
+          83.40340000000288,
+          78.93469999999797,
+          64.62110000000393,
+          95.83839999999327,
+          129.98099999999977,
+          126.45919999999751,
+          106.75799999999435,
+          128.6377000000066,
+          127.29329999999754,
+          98.61379999999917,
+          128.86820000000444,
+          127.20040000000154,
+          114.7548999999999,
+          63.837500000001455,
+          77.51030000000173,
+          83.90909999999712,
+          77.37109999999666,
+          78.00369999999384,
+          82.75820000000385,
+          82.19740000000456,
+          82.62900000000081,
+          81.69519999999466,
+          82.97179999999935,
+          72.05040000000008,
+          70.36490000000049,
+          70.36680000000342,
+          72.56109999999899,
+          64.55139999999665,
+          74.83200000000215,
+          74.51610000000073,
+          73.41139999999723,
+          60.231400000004214,
+          71.85950000000594,
+          59.80859999999666,
+          61.45880000000034,
+          64.56710000000021,
+          63.280699999995704,
+          67.66600000000471,
+          66.02790000000095,
+          68.50530000000435,
+          71.75720000000001,
+          66.87070000000676,
+          71.13450000000012,
+          68.7525999999998,
+          53.567699999999604,
+          75.62909999999829,
+          76.25220000000263,
+          67.74599999999919,
+          74.65140000000247,
+          75.85869999999704,
+          73.19430000000284,
+          74.72519999999349,
+          74.94719999999506,
+          60.392100000004575,
+          70.59109999999782,
+          71.61389999999665,
+          69.1024000000034,
+          68.78820000000269,
+          68.98660000000382,
+          60.557999999997264,
+          62.69260000000213,
+          68.91920000000391,
+          68.60959999999614
+        ]
+      },
+      {
+        "variant": "B2",
+        "concurrency": 10,
+        "distinctViewers": 50,
+        "limit": 20,
+        "warmupWaves": 1,
+        "rounds": 20,
+        "attempts": 200,
+        "successes": 200,
+        "errors": 0,
+        "p50_ms": 75.06180000000313,
+        "p95_ms": 114.50559999999678,
+        "p99_ms": 130.99169999999867,
+        "active_rps": 107.82883143469145,
+        "active_ms": 1854.791500000014,
+        "samples_ms": [
+          70.95590000000084,
+          68.10749999999825,
+          76.56910000000062,
+          80.18210000000545,
+          75.6102000000028,
+          75.67190000000119,
+          76.85829999999987,
+          76.89329999999609,
+          76.38990000000194,
+          60.06169999999838,
+          75.90380000000005,
+          74.20200000000477,
+          74.99270000000251,
+          65.09530000000086,
+          72.53889999999956,
+          75.52829999999813,
+          74.62140000000363,
+          73.89340000000084,
+          72.75339999999414,
+          74.37590000000637,
+          58.79389999999694,
+          63.65429999999469,
+          54.15219999999681,
+          60.03519999999844,
+          60.418299999997544,
+          57.70029999999679,
+          62.07940000000235,
+          63.438600000001315,
+          62.90529999999853,
+          64.9256000000023,
+          61.76280000000406,
+          69.05319999999483,
+          63.81439999999566,
+          64.94520000000193,
+          64.08519999999407,
+          67.18770000000222,
+          66.84990000000107,
+          60.89749999999913,
+          68.3472000000038,
+          229.2520000000004,
+          76.295100000003,
+          79.42949999999837,
+          64.87139999999636,
+          76.2896000000037,
+          77.90600000000268,
+          77.57290000000648,
+          78.204899999997,
+          75.76380000000063,
+          76.51060000000143,
+          77.90479999999661,
+          90.52010000000155,
+          119.35099999999511,
+          125.9426999999996,
+          130.99169999999867,
+          122.3718000000008,
+          129.06580000000395,
+          109.21899999999732,
+          130.2422000000006,
+          133.94950000000244,
+          128.31650000000081,
+          71.90499999999884,
+          90.98660000000382,
+          69.94690000000264,
+          64.5940000000046,
+          88.38490000000456,
+          72.24779999999737,
+          89.23420000000624,
+          84.86220000000321,
+          89.19810000000143,
+          77.46379999999772,
+          92.18759999999747,
+          97.12670000000071,
+          98.2609999999986,
+          82.39009999999689,
+          98.04179999999906,
+          92.26879999999801,
+          94.96099999999569,
+          95.77089999999589,
+          95.97980000000098,
+          94.16349999999511,
+          73.3975999999966,
+          74.04750000000058,
+          71.70500000000175,
+          69.28220000000147,
+          63.68999999999505,
+          67.88709999999992,
+          72.90869999999995,
+          72.94569999999658,
+          70.92569999999978,
+          65.75170000000071,
+          85.85199999999895,
+          70.7664999999979,
+          85.57489999999962,
+          82.47340000000258,
+          89.6310999999987,
+          83.8018000000011,
+          83.05740000000515,
+          69.28369999999995,
+          84.26619999999821,
+          86.81420000000071,
+          59.11200000000099,
+          60.494800000000396,
+          74.17489999999816,
+          67.92819999999483,
+          76.19999999999709,
+          67.90429999999469,
+          76.87449999999808,
+          75.56790000000183,
+          74.93769999999495,
+          75.93480000000272,
+          75.21679999999469,
+          67.7806000000055,
+          69.78439999999682,
+          76.21310000000085,
+          77.72760000000562,
+          74.54989999999816,
+          65.62489999999525,
+          75.29959999999846,
+          78.90480000000389,
+          78.46759999999631,
+          80.73889999999665,
+          81.08079999999609,
+          62.256900000000314,
+          68.42260000000533,
+          81.46210000000428,
+          70.51829999999609,
+          80.46590000000288,
+          80.85919999999896,
+          72.04360000000452,
+          79.41219999999885,
+          69.38950000000477,
+          90.90510000000359,
+          90.17690000000584,
+          90.26589999999851,
+          80.93019999999524,
+          92.02900000000227,
+          87.89009999999689,
+          91.48690000000352,
+          91.0376000000033,
+          85.1186000000016,
+          82.12299999999959,
+          105.71630000000005,
+          107.74730000000272,
+          88.73059999999532,
+          114.3173999999999,
+          114.50559999999678,
+          115.08710000000428,
+          112.96579999999813,
+          112.2554999999993,
+          106.33410000000003,
+          72.26260000000184,
+          73.9722000000038,
+          57.17149999999674,
+          72.6021000000037,
+          75.32259999999951,
+          70.16649999999936,
+          76.04680000000371,
+          75.06180000000313,
+          73.11729999999807,
+          70.54879999999685,
+          86.87159999999858,
+          79.15679999999702,
+          75.48010000000068,
+          80.755799999999,
+          83.70110000000568,
+          81.5705999999991,
+          80.65159999999742,
+          84.40370000000257,
+          84.93420000000333,
+          83.22570000000269,
+          63.57600000000093,
+          64.20479999999952,
+          67.07469999999739,
+          68.50340000000142,
+          68.13110000000597,
+          69.58320000000094,
+          69.09509999999864,
+          67.49070000000211,
+          68.65000000000146,
+          61.02969999999914,
+          73.85029999999824,
+          64.51959999999963,
+          70.74070000000211,
+          72.20360000000073,
+          72.22950000000128,
+          63.6333999999988,
+          60.620600000002014,
+          70.9297000000006,
+          72.3917999999976,
+          72.67990000000282,
+          65.95629999999801,
+          61.731699999996636,
+          64.4426999999996,
+          56.10659999999916,
+          67.23210000000108,
+          69.61760000000504,
+          68.86530000000494,
+          68.539300000004,
+          69.77880000000005,
+          68.5760999999984
+        ]
+      },
+      {
+        "variant": "B0",
+        "concurrency": 25,
+        "distinctViewers": 50,
+        "limit": 20,
+        "warmupWaves": 1,
+        "rounds": 8,
+        "attempts": 200,
+        "successes": 200,
+        "errors": 0,
+        "p50_ms": 183.16189999999915,
+        "p95_ms": 246.71790000000328,
+        "p99_ms": 249.14300000001094,
+        "active_rps": 121.78088221602637,
+        "active_ms": 1642.2939000000115,
+        "samples_ms": [
+          152.53139999999985,
+          128.16800000000512,
+          159.92029999999795,
+          141.13720000000467,
+          154.56549999999697,
+          157.0925999999963,
+          170.27040000000125,
+          161.20829999999842,
+          167.96450000000186,
+          169.18479999999545,
+          166.78280000000086,
+          171.66909999999916,
+          171.32440000000497,
+          161.12129999999888,
+          171.40469999999914,
+          172.01090000000113,
+          172.51209999999992,
+          172.54460000000108,
+          173.54210000000603,
+          173.56839999999647,
+          171.40250000000378,
+          173.4294000000009,
+          173.42669999999634,
+          173.41419999999925,
+          166.76499999999942,
+          144.3116000000009,
+          133.72159999999712,
+          144.3876999999993,
+          157.86379999999917,
+          154.99079999999958,
+          168.78369999999995,
+          150.95180000000255,
+          191.49919999999838,
+          196.63229999999749,
+          203.699099999998,
+          204.0833999999959,
+          197.95500000000175,
+          200.40009999999893,
+          197.98489999999583,
+          179.05309999999736,
+          156.04959999999846,
+          166.534799999994,
+          195.26870000000054,
+          185.47439999999915,
+          185.63240000000224,
+          190.83259999999427,
+          195.56909999999334,
+          194.5086999999985,
+          202.02419999999984,
+          195.76529999999912,
+          196.9890000000014,
+          185.58069999999861,
+          191.5072,
+          196.03480000000127,
+          193.5329000000056,
+          192.0873999999967,
+          196.2256999999954,
+          198.50400000000081,
+          197.6785000000018,
+          197.68650000000343,
+          197.70810000000347,
+          196.13900000000285,
+          197.58490000000165,
+          195.99990000000253,
+          165.6915999999983,
+          141.6996999999974,
+          167.32170000000042,
+          177.72170000000187,
+          184.77170000000478,
+          185.9614999999976,
+          138.74460000000545,
+          178.64279999999417,
+          174.4487999999983,
+          191.16519999999582,
+          189.11330000000453,
+          155.62709999999788,
+          139.8324000000066,
+          183.86809999999969,
+          197.88490000000456,
+          188.93269999999757,
+          184.33239999999932,
+          188.7641999999978,
+          186.05850000000646,
+          197.5769999999975,
+          198.64180000000488,
+          180.12200000000303,
+          182.21050000000105,
+          197.67489999999816,
+          197.70190000000002,
+          194.97499999999854,
+          197.92540000000008,
+          197.44280000000435,
+          195.35680000000139,
+          163.93439999999828,
+          171.63469999999506,
+          156.53839999999764,
+          159.33230000000185,
+          174.50400000000081,
+          180.16999999999825,
+          171.636599999998,
+          126.03199999999924,
+          114.60510000000068,
+          166.08619999999792,
+          118.67290000000503,
+          177.00250000000233,
+          173.7502999999997,
+          129.98099999999977,
+          174.90120000000024,
+          177.2309000000023,
+          183.16189999999915,
+          181.23680000000604,
+          181.443299999999,
+          182.91849999999977,
+          180.39199999999983,
+          181.7551999999996,
+          181.44380000000092,
+          182.53089999999793,
+          159.6091000000015,
+          173.15739999999641,
+          180.46809999999823,
+          177.90299999999843,
+          179.8698000000004,
+          176.0161999999982,
+          175.68130000000383,
+          172.13060000000405,
+          135.45840000000317,
+          167.36609999999928,
+          133.09249999999884,
+          133.6510999999955,
+          187.2693999999974,
+          191.24109999999928,
+          183.19280000000435,
+          190.07510000000184,
+          185.32949999999983,
+          191.88520000000426,
+          191.93450000000303,
+          191.95210000000225,
+          182.7202000000034,
+          175.94970000000467,
+          178.53620000000228,
+          165.55780000000232,
+          165.10959999999614,
+          176.6820000000007,
+          164.68420000000333,
+          183.57620000000315,
+          180.34919999999693,
+          184.69549999999435,
+          187.9386999999988,
+          176.17429999999877,
+          188.00080000000162,
+          127.0109999999986,
+          212.62459999999555,
+          167.03369999999995,
+          170.1189000000013,
+          211.27090000000317,
+          224.0980999999956,
+          216.60979999999836,
+          203.02620000000024,
+          206.75340000000142,
+          182.9303999999902,
+          191.66890000000421,
+          214.32350000000588,
+          217.86130000000412,
+          217.38239999999496,
+          220.40159999999014,
+          222.56620000000112,
+          222.0879000000059,
+          222.80649999999878,
+          220.41909999999916,
+          146.85959999999614,
+          209.106200000002,
+          150.78289999999834,
+          179.55800000000454,
+          176.74730000000272,
+          185.825499999999,
+          246.71790000000328,
+          182.0011999999988,
+          194.54170000000158,
+          227.93450000000303,
+          236.96869999999763,
+          237.8078999999998,
+          246.954899999997,
+          227.52909999999974,
+          200.0859999999957,
+          239.69550000000163,
+          220.0743999999977,
+          199.28200000000652,
+          248.31140000000596,
+          217.23159999999916,
+          249.94280000000435,
+          246.52799999999115,
+          250.16800000000512,
+          248.62290000000212,
+          246.7381999999925,
+          237.97960000000603,
+          248.0298999999941,
+          249.14300000001094,
+          246.3396000000066,
+          248.95699999999488,
+          249.11389999999665
+        ]
+      },
+      {
+        "variant": "B2",
+        "concurrency": 25,
+        "distinctViewers": 50,
+        "limit": 20,
+        "warmupWaves": 1,
+        "rounds": 8,
+        "attempts": 200,
+        "successes": 200,
+        "errors": 0,
+        "p50_ms": 180.40890000000218,
+        "p95_ms": 224.24710000000778,
+        "p99_ms": 233.50729999999749,
+        "active_rps": 124.38674226395456,
+        "active_ms": 1607.8883999999816,
+        "samples_ms": [
+          147.0795999999973,
+          157.16120000000228,
+          158.72960000000603,
+          140.81269999999495,
+          156.43649999999616,
+          145.74359999999433,
+          159.29669999999896,
+          177.39229999999952,
+          176.91380000000208,
+          178.78919999999925,
+          175.7887999999948,
+          179.0975000000035,
+          178.5498000000007,
+          178.56760000000213,
+          168.61219999999594,
+          168.66310000000522,
+          170.76540000000386,
+          177.35639999999694,
+          174.03839999999764,
+          177.2574999999997,
+          170.37780000000203,
+          175.2638999999981,
+          168.38190000000031,
+          173.51230000000214,
+          174.12339999999676,
+          134.08840000000055,
+          220.95070000000123,
+          176.01870000000054,
+          197.27460000000428,
+          210.72149999999965,
+          195.96869999999763,
+          206.49349999999686,
+          217.43330000000424,
+          216.47060000000056,
+          194.03209999999672,
+          215.10399999999936,
+          192.77019999999902,
+          214.60369999999966,
+          219.00630000000092,
+          213.49489999999787,
+          214.58879999999772,
+          218.9472999999998,
+          165.47209999999905,
+          136.04290000000037,
+          185.66309999999794,
+          177.89700000000448,
+          174.8252999999968,
+          165.41440000000148,
+          194.36850000000413,
+          187.2465000000011,
+          137.69670000000042,
+          190.82940000000235,
+          148.12889999999607,
+          133.0170999999973,
+          190.5752999999968,
+          173.80659999999625,
+          188.57820000000356,
+          195.62890000000334,
+          194.38310000000638,
+          191.09240000000136,
+          183.6446999999971,
+          193.49150000000373,
+          191.2341000000015,
+          195.9780000000028,
+          196.36549999999988,
+          181.77909999999974,
+          193.66990000000078,
+          195.1999000000069,
+          193.51610000000073,
+          194.39949999999953,
+          181.89440000000468,
+          170.12710000000516,
+          169.66330000000016,
+          143.08209999999963,
+          159.42259999999806,
+          132.8228999999992,
+          142.40089999999327,
+          141.1232999999993,
+          186.68900000000576,
+          189.54869999999937,
+          191.60570000000007,
+          188.80469999999332,
+          189.52769999999873,
+          187.31000000000495,
+          189.43450000000303,
+          191.53130000000237,
+          144.15389999999752,
+          163.26910000000498,
+          180.40890000000218,
+          190.0645000000004,
+          175.29709999999614,
+          183.03740000000107,
+          147.71669999999722,
+          160.86119999999937,
+          161.0833000000057,
+          153.99720000000525,
+          173.0037999999986,
+          168.43639999999868,
+          188.5576000000001,
+          187.93100000000413,
+          177.33870000000024,
+          170.1093000000037,
+          176.69620000000577,
+          179.2059999999983,
+          175.82649999999558,
+          176.83860000000277,
+          178.96590000000288,
+          181.76510000000417,
+          181.79780000000028,
+          183.64670000000478,
+          184.02479999999923,
+          183.71860000000015,
+          182.0865000000049,
+          182.0578999999998,
+          181.59470000000147,
+          182.94539999999688,
+          134.63840000000346,
+          153.0957999999955,
+          127.6397999999972,
+          149.33110000000306,
+          142.1131000000023,
+          161.99990000000253,
+          157.2508999999991,
+          141.31749999999738,
+          165.17540000000008,
+          141.35280000000057,
+          140.68499999999767,
+          131.92839999999705,
+          140.94989999999962,
+          139.10220000000118,
+          169.16860000000452,
+          157.19020000000455,
+          166.51519999999437,
+          166.18960000000516,
+          165.53629999999976,
+          168.5668000000005,
+          166.07449999999517,
+          171.24469999999565,
+          169.79819999999745,
+          171.18930000000546,
+          169.12170000000333,
+          169.08140000000276,
+          168.17599999999948,
+          170.17339999999967,
+          170.2554999999993,
+          170.27330000000075,
+          159.4331999999995,
+          161.00400000000081,
+          161.61359999999695,
+          153.49079999999958,
+          187.29809999999998,
+          154.69379999999364,
+          191.75680000000284,
+          211.11770000000251,
+          212.1298000000097,
+          204.33260000000882,
+          207.34739999999874,
+          211.2783000000054,
+          208.51429999999527,
+          209.95750000000407,
+          209.46540000000095,
+          180.4268000000011,
+          150.11079999999492,
+          184.2774999999965,
+          181.8703999999998,
+          192.78070000000298,
+          200.27300000000105,
+          200.41639999998733,
+          200.08689999999478,
+          210.84930000000168,
+          208.50870000000577,
+          210.8341000000073,
+          211.11740000000282,
+          211.01499999999942,
+          209.98309999999765,
+          205.87429999999586,
+          236.85439999999653,
+          217.71349999999802,
+          208.33809999999357,
+          231.87750000000233,
+          213.04929999999877,
+          212.6351999999897,
+          231.80119999998715,
+          232.4435999999987,
+          218.45609999999579,
+          177.48690000000352,
+          146.63610000000335,
+          211.51380000000063,
+          179.0121999999974,
+          183.81879999999364,
+          190.82150000000547,
+          177.78660000000673,
+          217.25939999999537,
+          224.24710000000778,
+          233.2173999999941,
+          230.98140000000421,
+          233.9643999999971,
+          232.94589999999152,
+          233.50729999999749,
+          233.1771000000008
+        ]
+      },
+      {
+        "variant": "B0",
+        "concurrency": 50,
+        "distinctViewers": 50,
+        "limit": 20,
+        "warmupWaves": 1,
+        "rounds": 4,
+        "attempts": 200,
+        "successes": 200,
+        "errors": 0,
+        "p50_ms": 328.23769999999786,
+        "p95_ms": 428.30319999999483,
+        "p99_ms": 432.5028999999922,
+        "active_rps": 131.30759848841123,
+        "active_ms": 1523.1411000000226,
+        "samples_ms": [
+          373.97669999999925,
+          343.67570000000705,
+          352.6895000000077,
+          334.4232000000047,
+          396.1189000000013,
+          355.46280000000843,
+          410.5703000000067,
+          417.0320999999967,
+          412.67209999999614,
+          233.83430000000226,
+          232.3680000000022,
+          265.2091999999975,
+          242.10340000000724,
+          247.77410000000964,
+          259.0259000000078,
+          274.4121000000014,
+          277.41049999999814,
+          377.6036999999924,
+          399.5935999999929,
+          433.22619999999006,
+          425.33030000000144,
+          427.2835999999952,
+          433.69490000000224,
+          347.79869999999937,
+          378.1218999999983,
+          255.70019999999204,
+          280.940499999997,
+          333.4366000000009,
+          376.1849000000075,
+          275.0176999999967,
+          334.43399999999383,
+          279.9146000000037,
+          376.7503999999899,
+          425.268699999986,
+          419.4586999999883,
+          428.30319999999483,
+          432.5028999999922,
+          428.39710000000196,
+          419.2402000000002,
+          420.65899999999965,
+          408.30059999998775,
+          425.0613999999914,
+          431.50070000000414,
+          429.55190000000584,
+          426.8773999999976,
+          430.59159999999974,
+          430.8020000000106,
+          428.03589999998803,
+          430.36320000000705,
+          428.5877000000037,
+          302.3781999999919,
+          301.60599999999977,
+          303.87110000000393,
+          209.17759999999544,
+          233.9207000000024,
+          213.94019999999728,
+          230.55079999999725,
+          231.60719999999856,
+          227.6710000000021,
+          262.31320000000414,
+          257.60759999998845,
+          255.189200000008,
+          258.1548000000039,
+          286.3804999999993,
+          281.77330000000075,
+          261.7356999999902,
+          330.4945000000007,
+          278.8335000000079,
+          339.0784999999887,
+          350.3277999999991,
+          338.94310000000405,
+          298.6460000000079,
+          354.86879999999655,
+          312.11939999999595,
+          360.39710000000196,
+          337.82489999999234,
+          339.59649999999965,
+          353.8551999999909,
+          327.2014999999956,
+          354.14109999999346,
+          361.56690000000526,
+          354.2292000000016,
+          358.0766000000003,
+          356.2045000000071,
+          355.8332999999984,
+          357.4609999999957,
+          362.4207000000024,
+          361.716499999995,
+          361.9912999999942,
+          364.6198000000004,
+          359.9331999999995,
+          363.0097000000096,
+          362.726800000004,
+          363.6609999999928,
+          362.7453000000096,
+          363.560799999992,
+          361.40439999999944,
+          363.40009999999893,
+          363.4872000000032,
+          361.58980000000156,
+          236.114699999991,
+          269.43069999999716,
+          300.1667999999918,
+          295.3816999999981,
+          280.48429999999644,
+          298.55160000000615,
+          288.2597999999998,
+          298.4630000000034,
+          284.34700000000885,
+          236.0405000000028,
+          236.0613000000012,
+          226.0387999999948,
+          226.41730000000098,
+          243.32360000000335,
+          221.265699999989,
+          262.71809999999823,
+          264.1786999999895,
+          324.4861000000092,
+          315.4472999999998,
+          330.21050000000105,
+          300.4235000000044,
+          326.382500000007,
+          345.7135000000126,
+          333.83009999999194,
+          329.67849999999453,
+          351.71190000000934,
+          349.34969999999157,
+          351.008600000001,
+          360.70900000000256,
+          340.8468000000139,
+          359.4351000000024,
+          332.2402000000002,
+          361.2526000000071,
+          357.82050000000163,
+          358.22359999999753,
+          361.09649999999965,
+          364.4967999999935,
+          363.79379999999946,
+          365.75,
+          367.3746000000101,
+          363.5375000000058,
+          364.5198999999993,
+          366.15230000000156,
+          363.66359999999986,
+          364.5034999999916,
+          366.8663000000088,
+          365.79730000000563,
+          366.0936000000074,
+          365.7542000000103,
+          366.6091999999917,
+          200.69000000000233,
+          197.30040000000736,
+          207.60599999999977,
+          211.52909999999974,
+          233.91040000000794,
+          217.34010000000126,
+          224.68480000000272,
+          245.21830000000773,
+          240.46340000000782,
+          231.07209999999031,
+          257.04120000000694,
+          299.0783000000083,
+          294.3834000000061,
+          284.27159999999276,
+          298.85080000000016,
+          300.1568000000116,
+          302.89160000000265,
+          312.31720000000496,
+          307.2780000000057,
+          313.68870000001334,
+          316.1554000000033,
+          318.1250999999902,
+          311.699099999998,
+          321.00689999999304,
+          313.0240999999951,
+          320.29439999999886,
+          322.0752999999968,
+          270.4829000000027,
+          260.7360999999946,
+          245.01059999999416,
+          281.4991000000009,
+          266.1947999999975,
+          320.2396000000008,
+          322.6402999999991,
+          322.6692999999941,
+          326.4600000000064,
+          326.927199999991,
+          325.5838999999978,
+          326.2350999999908,
+          330.5366999999969,
+          327.53340000000026,
+          328.2130000000034,
+          326.51380000000063,
+          328.23769999999786,
+          328.8208000000013,
+          325.5819000000047,
+          327.652700000006,
+          328.0396000000037,
+          328.02739999999176,
+          328.24229999999807
+        ]
+      },
+      {
+        "variant": "B2",
+        "concurrency": 50,
+        "distinctViewers": 50,
+        "limit": 20,
+        "warmupWaves": 1,
+        "rounds": 4,
+        "attempts": 200,
+        "successes": 200,
+        "errors": 0,
+        "p50_ms": 341.43559999999707,
+        "p95_ms": 375.8307999999961,
+        "p99_ms": 386.9409000000014,
+        "active_rps": 131.9146789048296,
+        "active_ms": 1516.1315000000177,
+        "samples_ms": [
+          340.8990999999951,
+          329.6281999999919,
+          329.127999999997,
+          342.37170000000333,
+          359.94469999999274,
+          356.81479999999283,
+          354.06750000000466,
+          246.023199999996,
+          232.65730000000622,
+          251.53949999999895,
+          239.41169999999693,
+          248.10620000000927,
+          252.25900000000547,
+          271.2554999999993,
+          279.905700000003,
+          280.9942999999912,
+          287.8374999999942,
+          286.31380000000354,
+          295.49899999999616,
+          315.229800000001,
+          288.0994000000064,
+          308.63980000000447,
+          294.6999999999971,
+          358.8915999999881,
+          356.71779999999853,
+          345.39770000000135,
+          357.57970000000205,
+          358.6579000000056,
+          361.24830000000657,
+          357.7097999999969,
+          366.94779999999446,
+          316.4206000000122,
+          366.03519999999844,
+          367.53919999999925,
+          366.582699999999,
+          366.855899999995,
+          367.4207000000024,
+          367.40869999999995,
+          369.3103000000119,
+          371.787599999996,
+          370.1490000000049,
+          369.87729999999283,
+          367.33980000000156,
+          369.97669999999925,
+          369.1298000000097,
+          369.86990000000515,
+          369.0280999999959,
+          369.28600000000733,
+          370.2589000000007,
+          370.29899999999907,
+          280.2424000000028,
+          291.8325999999943,
+          295.3836999999912,
+          278.0685000000085,
+          313.6368000000075,
+          214.3978000000061,
+          213.2051000000065,
+          203.8966000000073,
+          211.66330000000016,
+          203.89250000000175,
+          226.00999999999476,
+          239.66240000000107,
+          226.09590000000026,
+          238.6408999999985,
+          244.12660000000324,
+          255.86630000000878,
+          253.92020000000775,
+          329.4802999999956,
+          245.02210000000196,
+          291.7008999999962,
+          268.7518999999884,
+          291.14139999999315,
+          327.2537000000011,
+          317.41419999999925,
+          332.78800000000047,
+          327.1716000000015,
+          335.2402999999904,
+          358.3481999999931,
+          326.1454999999987,
+          345.01260000000184,
+          370.2682000000059,
+          375.9571999999898,
+          350.1226000000024,
+          364.3993000000046,
+          388.1676999999909,
+          342.07820000000356,
+          360.4439999999886,
+          378.706600000005,
+          364.6166000000085,
+          387.62690000000293,
+          373.41479999999865,
+          359.56609999999637,
+          340.61530000000494,
+          378.10689999999886,
+          378.0677999999898,
+          365.92420000000857,
+          386.5396999999939,
+          383.86789999999746,
+          386.9409000000014,
+          384.8723000000027,
+          282.3871000000072,
+          286.9301000000123,
+          330.3912999999884,
+          290.7445999999909,
+          312.89370000000054,
+          324.8008000000118,
+          311.1993000000075,
+          312.7908999999927,
+          338.92720000000554,
+          321.295100000003,
+          353.99460000000545,
+          343.42619999998715,
+          324.52440000000934,
+          350.7329000000027,
+          353.1667000000016,
+          256.2101999999868,
+          241.14449999999488,
+          264.61350000000675,
+          239.7097999999969,
+          266.3673000000126,
+          247.10929999999644,
+          273.39070000000356,
+          252.08230000000913,
+          338.96149999999034,
+          335.042300000001,
+          359.34850000000733,
+          360.5881999999983,
+          367.366200000004,
+          356.44520000000193,
+          363.13490000000456,
+          361.90770000001066,
+          274.7188000000024,
+          364.21719999999914,
+          370.56350000000384,
+          367.0072999999975,
+          369.2630000000063,
+          370.5584999999992,
+          372.5633999999991,
+          371.82880000000296,
+          375.8307999999961,
+          373.93769999999495,
+          371.5540999999939,
+          373.50650000000314,
+          374.58099999999104,
+          372.45550000001094,
+          374.46800000000803,
+          372.70640000001004,
+          371.5558000000019,
+          374.1609999999928,
+          374.1777000000002,
+          288.5929000000033,
+          259.0020999999979,
+          276.12339999999676,
+          261.09859999999753,
+          289.3600000000006,
+          211.23470000000088,
+          214.63610000000335,
+          202.76449999999022,
+          211.1975999999995,
+          217.68949999999313,
+          236.1649000000034,
+          252.53949999999895,
+          241.40759999999136,
+          293.09219999999914,
+          311.9426999999996,
+          292.4585999999981,
+          310.72039999999106,
+          314.26570000000356,
+          317.58379999999306,
+          328.43159999999625,
+          319.754099999991,
+          326.5271000000066,
+          317.22020000001066,
+          339.6773000000103,
+          347.15840000000026,
+          334.26789999999164,
+          346.22589999999036,
+          341.94370000000345,
+          350.57429999999295,
+          226.4591999999975,
+          237.6710999999923,
+          253.02709999999206,
+          341.43559999999707,
+          347.5203000000038,
+          347.19130000000587,
+          350.69800000000396,
+          347.911500000002,
+          350.5645000000077,
+          346.3929999999964,
+          354.10319999999774,
+          350.21940000000177,
+          351.9854999999952,
+          351.64019999999437,
+          352.441599999991,
+          353.31260000000475,
+          351.616399999999,
+          351.64010000000417,
+          352.607600000003,
+          351.5265999999974,
+          351.67780000000494
+        ]
+      }
+    ]
+  }
+}

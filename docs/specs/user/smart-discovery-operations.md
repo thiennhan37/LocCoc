@@ -63,7 +63,7 @@ unavailable; do not bypass final PostgreSQL checks to make a status turn green.
 | `GET /users/search?username=an&page=1&limit=20` | Preserved legacy username-prefix mode |
 | `GET /users/search?q=Nguyen%20Dang&limit=20&cursor=...` | NFC/unaccent name + username search; q and username are mutually exclusive; limit 1–50; first request omits cursor |
 | `GET /users/recommendations?limit=20&cursor=...` | `state`: ready, cold_start, preparing or maintenance; data, hasMore, nextCursor |
-| `POST /users/recommendations/:id/dismiss` | Authenticated idempotent one-way 90-day feedback; 204; active duplicate dismiss does not extend expiry |
+| `POST /users/recommendations/:id/dismiss` | Authenticated one-way feedback for 14 days. Returns 204. A repeat during the active period keeps the original expiry. |
 | `GET/PATCH /users/me/privacy` | Boolean recommendable and mutualVisibility; caller ownership only |
 | `GET /users/profiles/:id/mutual-friends?limit=20&cursor=...` | Available/hidden/unavailable state, nullable count, safe data, hasMore, nextCursor, optional partial |
 
@@ -133,7 +133,10 @@ refreshes that peer. Zero/hidden/unavailable mutual chips are all omitted.
   priority 1; misses, direct mutations and applied graph events request priority 2.
   Upserts raise priority and request revision without moving the first queue time,
   so repeated on-demand requests retain their position ahead of idle sweep jobs.
-- Each refresh pass claims up to three jobs with a short SKIP LOCKED UPDATE/SELECT,
+- Each refresh pass starts up to 20 batches within one second after the sweep.
+  The worker immediately checks for more work after each batch until the queue
+  is empty, the budget is reached, a dependency becomes unavailable or shutdown
+  starts. A batch claims up to three jobs with a short SKIP LOCKED UPDATE/SELECT,
   gives them 30-second token leases and computes concurrently outside any open
   PostgreSQL transaction. Only a matching lease/revision is acknowledged after a
   successful publication (or a valid periodic cache hit). Locked, rejected or
@@ -180,6 +183,24 @@ live data to disable a UI. Text search remains available, suggestions report
 maintenance (or cold-start guidance for users without friends), and mutual
 evidence is unavailable. Existing notification consumers are unaffected.
 
+### Recommendation ranking rollout and rollback
+
+`DISCOVERY_RECOMMENDATION_ALGORITHM` accepts `cn_v1`, `aa_pool_v1` and
+`aa_retrieve_v1`. Apply a ranking change consistently across UserService
+replicas. They share refresh leases and generation counters. Start recommendation
+pagination again on version changes because the stored cursor session is scoped
+to the algorithm. Watch preparation rate, queue age, timeout counts, p95 and
+graph freshness against the baseline. Use `cn_v1` for rollback and let the
+unused versioned Redis keys expire through the existing TTL. Current PostgreSQL
+eligibility applies throughout. See the [ranking spec](adamic-adar-recommendations.md)
+and [evaluation](../../reports/2026-12-13-adamic-adar.md).
+
+Apply UserService migration `1797120000000` with the 14-day dismissal policy.
+It caps active `DISMISS` feedback at 14 days from `created_at`, so an older
+dismissal can become eligible with the next read of a recommendation that
+contains the candidate. Deploy the policy consistently across UserService
+replicas so new writes all use 14 days.
+
 ## Verification
 
 `test/discovery.postgres.e2e-spec.ts` uses a disposable PostgreSQL database with a
@@ -189,10 +210,11 @@ UUID-scoped Redis keys. Optional inputs: `DISCOVERY_TEST_DB_URL`,
 `DISCOVERY_TEST_REDIS_URL`, `DISCOVERY_TEST_KAFKA_BROKERS`.
 The Neo4j test instance must be disposable; do not point it at a production graph.
 Run `node scripts/verify-discovery-e2e.mjs` from the repository root. It starts
-UUID-named disposable postgres:17 and authenticated neo4j:5.26.33-community
-containers with generated process-only credentials and random loopback ports,
+UUID-named disposable `postgres:17`, `neo4j:5.26.33-community`, `redis:7` and
+`apache/kafka:4.3.1` containers with generated process-only credentials for
+PostgreSQL/Neo4j and separate loopback ports,
 sets every integration-test environment variable, invokes
-`npm --prefix user-service run test:e2e`, then removes both containers even on a
+`npm --prefix user-service run test:e2e`, then removes the test containers even on a
 failed test. It does not read/write live .env or business tables. Existing
 PostgreSQL/Gateway and notification-outbox tests remain separate within the run.
 Flutter tests cover Vietnamese q/cursor behavior, cold-start QR, maintenance,
@@ -202,8 +224,9 @@ canonical queries and tab retention. Authenticated Gateway tests cover both real
 search branches, actual mutual evidence, preparing/ready/maintenance, and
 send/dismiss preserving remaining candidates. Queue tests cover concurrent
 claims, lease replacement, newer request revisions and Redis-lock skips.
-iOS/device interaction and workload benchmarks
-remain separate deployment verification.
+For AA equivalence and workload measurements, generate and pass the fixture
+using the [evaluation README](../../../evaluation/friend_recommendation/README.md).
+iOS/device interaction remains separate deployment verification.
 
 References: [Neo4j release notes](https://neo4j.com/release-notes/),
 [HTTP transactions](https://neo4j.com/docs/http-api/current/query/),

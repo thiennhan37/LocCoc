@@ -110,9 +110,7 @@ export class DiscoveryService {
     };
   }
   async recommendations(id: string, dto: DiscoveryPageDto) {
-    await this.social.ready(id);
-    const summary = await this.social.summary(id);
-    if (!summary.friendCount)
+    if (!(await this.social.hasRecommendationFriends(id)))
       return {
         data: [],
         hasMore: false,
@@ -141,25 +139,17 @@ export class DiscoveryService {
       await this.repo.enqueue(id);
       return { data: [], hasMore: false, nextCursor: null, state: 'preparing' };
     }
-    const cursor =
-      dto.cursor ??
-      (await this.repo.createSession(
-        id,
-        '__recommendations',
-        cache.ids,
-        false,
-      ));
-    const page = await this.repo.page(
-      id,
-      '__recommendations',
-      cursor,
-      dto.limit,
-      true,
-    );
+    const page = dto.cursor !== undefined && dto.cursor !== null
+      ? await this.repo.page(
+          id, this.runtime.recommendationSession, dto.cursor, dto.limit, true,
+        )
+      : await this.repo.firstRecommendationPage(
+          id, this.runtime.recommendationSession, cache.ids, dto.limit,
+        );
     if (page.data.length < dto.limit) await this.repo.enqueue(id, 1);
     return {
       ...page,
-      data: await this.enrich(id, page.data, this.runtime.mutualAvailable),
+      data: await this.enrich(id, page.data, this.runtime.mutualAvailable, true),
       state: 'ready',
     };
   }
@@ -167,7 +157,9 @@ export class DiscoveryService {
     id: string,
     profiles: SafeProfile[],
     available: boolean,
+    recommendations = false,
   ): Promise<DiscoveryProfile[]> {
+    if (!profiles.length) return [];
     if (!available)
       return profiles.map((p) => ({ ...p, mutual: { ...unavailable } }));
     let candidates: Record<string, string[]>;
@@ -182,6 +174,17 @@ export class DiscoveryService {
     }
     // Graph supplies identities; PostgreSQL verifies supporting relationships
     // and computes exact permitted counts, independently of projection lag.
+    if (recommendations) {
+      const evidence = await this.repo.recommendationMutuals(
+        id,
+        profiles.map((p) => p.id),
+        candidates,
+      );
+      return profiles.flatMap((profile) => {
+        const mutual = evidence.get(profile.id);
+        return mutual ? [{ ...profile, mutual }] : [];
+      });
+    }
     const hydrated = await Promise.all(
       profiles.map(async (p) => {
         try {

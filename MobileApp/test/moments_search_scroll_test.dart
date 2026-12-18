@@ -22,6 +22,26 @@ Map<String, dynamic> page() => {
 };
 
 void main() {
+  testWidgets('an empty search removes the previous results', (tester) async {
+    final user = f.apiFor((request) async {
+      if (request.method == 'POST') {
+        return f.json({'items': [], 'nextCursor': null, 'mode': 'hybrid'});
+      }
+      return f.json(page());
+    });
+    await tester.pumpWidget(
+      MaterialApp(home: MomentsScreen(api: MomentApi(user))),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Result 0'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'tàu ngầm');
+    await tester.tap(find.byTooltip('Tìm kiếm'));
+    await tester.pumpAndSettle();
+    expect(find.text('Không tìm thấy khoảnh khắc phù hợp.'), findsOneWidget);
+    expect(find.text('Result 0'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'new search scrolls to first result and preserves original query and caret',
     (tester) async {

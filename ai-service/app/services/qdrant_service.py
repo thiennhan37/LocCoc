@@ -107,7 +107,7 @@ class QdrantService:
             with_vectors=False,
         )
         return [
-            {"assetId": str(p.payload["assetId"]), "assetVersion": int(p.payload["assetVersion"])}
+            {"assetId": str(p.payload["assetId"]), "assetVersion": int(p.payload["assetVersion"]), "score": p.score}
             for p in result.points
             if p.payload and "assetId" in p.payload and "assetVersion" in p.payload
         ]

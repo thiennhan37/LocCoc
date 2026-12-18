@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="470" viewBox="0 0 1180 470" role="img" aria-labelledby="title description">
+<title id="title">SNAP friend recommendation benchmark at K=10</title>
+<desc id="description">Mean across three static 80/20 edge splits. Whiskers show minimum and maximum across splits, not confidence intervals.</desc>
+<rect width="1180" height="470" fill="#f8fafc"/>
+<g font-family="Arial, sans-serif" fill="#0f172a">
+<text x="28" y="33" font-size="22" font-weight="bold">SNAP Facebook · Top 10 recommendation quality</text>
+<text x="28" y="57" font-size="13">4,039 nodes · 88,234 edges · 3 seeds · 20% held-out edges per split</text>
+<text x="28" y="96" font-size="17" font-weight="bold">Precision@10</text>
+<line x1="168" y1="115" x2="168" y2="385" stroke="#e2e8f0"/>
+<text x="168" y="405" text-anchor="middle" font-size="11">0</text>
+<line x1="214.25" y1="115" x2="214.25" y2="385" stroke="#e2e8f0"/>
+<text x="214.25" y="405" text-anchor="middle" font-size="11">0.25</text>
+<line x1="260.5" y1="115" x2="260.5" y2="385" stroke="#e2e8f0"/>
+<text x="260.5" y="405" text-anchor="middle" font-size="11">0.5</text>
+<line x1="306.75" y1="115" x2="306.75" y2="385" stroke="#e2e8f0"/>
+<text x="306.75" y="405" text-anchor="middle" font-size="11">0.75</text>
+<line x1="353" y1="115" x2="353" y2="385" stroke="#e2e8f0"/>
+<text x="353" y="405" text-anchor="middle" font-size="11">1</text>
+<text x="28" y="143" font-size="12">LocCoc current</text>
+<rect x="168" y="128" width="65.036" height="23" rx="3" fill="#2563eb"/>
+<path d="M 232.649 139.5 H 233.485 M 232.649 135 V 144 M 233.485 135 V 144" stroke="#0f172a"/>
+<text x="366" y="144" font-size="12">0.3515</text>
+<text x="28" y="187" font-size="12">Global random</text>
+<rect x="168" y="172" width="0.600" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 168.428 183.5 H 168.544 M 168.428 179 V 188 M 168.544 179 V 188" stroke="#0f172a"/>
+<text x="366" y="188" font-size="12">0.0026</text>
+<text x="28" y="231" font-size="12">Candidate random</text>
+<rect x="168" y="216" width="3.721" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 171.689 227.5 H 171.740 M 171.689 223 V 232 M 171.740 223 V 232" stroke="#0f172a"/>
+<text x="366" y="232" font-size="12">0.0201</text>
+<text x="28" y="275" font-size="12">Common Neighbors</text>
+<rect x="168" y="260" width="65.025" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 232.629 271.5 H 233.470 M 232.629 267 V 276 M 233.470 267 V 276" stroke="#0f172a"/>
+<text x="366" y="276" font-size="12">0.3515</text>
+<text x="28" y="319" font-size="12">Jaccard</text>
+<rect x="168" y="304" width="61.111" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 228.430 315.5 H 229.670 M 228.430 311 V 320 M 229.670 311 V 320" stroke="#0f172a"/>
+<text x="366" y="320" font-size="12">0.3303</text>
+<text x="28" y="363" font-size="12">Adamic-Adar</text>
+<rect x="168" y="348" width="66.659" height="23" rx="3" fill="#059669"/>
+<path d="M 233.975 359.5 H 235.276 M 233.975 355 V 364 M 235.276 355 V 364" stroke="#0f172a"/>
+<text x="366" y="364" font-size="12">0.3603</text>
+<text x="418" y="96" font-size="17" font-weight="bold">Recall@10</text>
+<line x1="558" y1="115" x2="558" y2="385" stroke="#e2e8f0"/>
+<text x="558" y="405" text-anchor="middle" font-size="11">0</text>
+<line x1="604.25" y1="115" x2="604.25" y2="385" stroke="#e2e8f0"/>
+<text x="604.25" y="405" text-anchor="middle" font-size="11">0.25</text>
+<line x1="650.5" y1="115" x2="650.5" y2="385" stroke="#e2e8f0"/>
+<text x="650.5" y="405" text-anchor="middle" font-size="11">0.5</text>
+<line x1="696.75" y1="115" x2="696.75" y2="385" stroke="#e2e8f0"/>
+<text x="696.75" y="405" text-anchor="middle" font-size="11">0.75</text>
+<line x1="743" y1="115" x2="743" y2="385" stroke="#e2e8f0"/>
+<text x="743" y="405" text-anchor="middle" font-size="11">1</text>
+<text x="418" y="143" font-size="12">LocCoc current</text>
+<rect x="558" y="128" width="90.062" height="23" rx="3" fill="#2563eb"/>
+<path d="M 647.153 139.5 H 648.573 M 647.153 135 V 144 M 648.573 135 V 144" stroke="#0f172a"/>
+<text x="756" y="144" font-size="12">0.4868</text>
+<text x="418" y="187" font-size="12">Global random</text>
+<rect x="558" y="172" width="0.600" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 558.475 183.5 H 558.692 M 558.475 179 V 188 M 558.692 179 V 188" stroke="#0f172a"/>
+<text x="756" y="188" font-size="12">0.0030</text>
+<text x="418" y="231" font-size="12">Candidate random</text>
+<rect x="558" y="216" width="4.244" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 562.125 227.5 H 562.434 M 562.125 223 V 232 M 562.434 223 V 232" stroke="#0f172a"/>
+<text x="756" y="232" font-size="12">0.0229</text>
+<text x="418" y="275" font-size="12">Common Neighbors</text>
+<rect x="558" y="260" width="90.029" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 647.153 271.5 H 648.489 M 647.153 267 V 276 M 648.489 267 V 276" stroke="#0f172a"/>
+<text x="756" y="276" font-size="12">0.4866</text>
+<text x="418" y="319" font-size="12">Jaccard</text>
+<rect x="558" y="304" width="78.667" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 636.318 315.5 H 637.034 M 636.318 311 V 320 M 637.034 311 V 320" stroke="#0f172a"/>
+<text x="756" y="320" font-size="12">0.4252</text>
+<text x="418" y="363" font-size="12">Adamic-Adar</text>
+<rect x="558" y="348" width="93.635" height="23" rx="3" fill="#059669"/>
+<path d="M 651.316 359.5 H 652.270 M 651.316 355 V 364 M 652.270 355 V 364" stroke="#0f172a"/>
+<text x="756" y="364" font-size="12">0.5061</text>
+<text x="808" y="96" font-size="17" font-weight="bold">nDCG@10</text>
+<line x1="948" y1="115" x2="948" y2="385" stroke="#e2e8f0"/>
+<text x="948" y="405" text-anchor="middle" font-size="11">0</text>
+<line x1="994.25" y1="115" x2="994.25" y2="385" stroke="#e2e8f0"/>
+<text x="994.25" y="405" text-anchor="middle" font-size="11">0.25</text>
+<line x1="1040.5" y1="115" x2="1040.5" y2="385" stroke="#e2e8f0"/>
+<text x="1040.5" y="405" text-anchor="middle" font-size="11">0.5</text>
+<line x1="1086.75" y1="115" x2="1086.75" y2="385" stroke="#e2e8f0"/>
+<text x="1086.75" y="405" text-anchor="middle" font-size="11">0.75</text>
+<line x1="1133" y1="115" x2="1133" y2="385" stroke="#e2e8f0"/>
+<text x="1133" y="405" text-anchor="middle" font-size="11">1</text>
+<text x="808" y="143" font-size="12">LocCoc current</text>
+<rect x="948" y="128" width="102.878" height="23" rx="3" fill="#2563eb"/>
+<path d="M 1050.658 139.5 H 1051.015 M 1050.658 135 V 144 M 1051.015 135 V 144" stroke="#0f172a"/>
+<text x="1146" y="144" font-size="12">0.5561</text>
+<text x="808" y="187" font-size="12">Global random</text>
+<rect x="948" y="172" width="0.600" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 948.485 183.5 H 948.722 M 948.485 179 V 188 M 948.722 179 V 188" stroke="#0f172a"/>
+<text x="1146" y="188" font-size="12">0.0031</text>
+<text x="808" y="231" font-size="12">Candidate random</text>
+<rect x="948" y="216" width="4.687" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 952.664 227.5 H 952.705 M 952.664 223 V 232 M 952.705 223 V 232" stroke="#0f172a"/>
+<text x="1146" y="232" font-size="12">0.0253</text>
+<text x="808" y="275" font-size="12">Common Neighbors</text>
+<rect x="948" y="260" width="102.853" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 1050.647 271.5 H 1050.966 M 1050.647 267 V 276 M 1050.966 267 V 276" stroke="#0f172a"/>
+<text x="1146" y="276" font-size="12">0.5560</text>
+<text x="808" y="319" font-size="12">Jaccard</text>
+<rect x="948" y="304" width="91.127" height="23" rx="3" fill="#94a3b8"/>
+<path d="M 1038.535 315.5 H 1039.439 M 1038.535 311 V 320 M 1039.439 311 V 320" stroke="#0f172a"/>
+<text x="1146" y="320" font-size="12">0.4926</text>
+<text x="808" y="363" font-size="12">Adamic-Adar</text>
+<rect x="948" y="348" width="106.723" height="23" rx="3" fill="#059669"/>
+<path d="M 1054.443 359.5 H 1055.048 M 1054.443 355 V 364 M 1055.048 355 V 364" stroke="#0f172a"/>
+<text x="1146" y="364" font-size="12">0.5769</text>
+<text x="28" y="440" font-size="12">Bars = macro mean across seeds; whiskers = split min/max. Static link reconstruction, not acceptance probability.</text>
+</g></svg>

@@ -10,6 +10,7 @@ from google.genai import errors, types
 from app.core.errors import SemanticError
 from app.core.security import cache_key
 from app.services.query_translator import QueryTranslator
+from app.services.image_description import DESCRIPTION_MODEL, describe_image
 
 
 def validate_vector(values, dimension: int = 768) -> list[float]:
@@ -110,6 +111,10 @@ class GeminiService:
         return await self._embed(
             "ingest", types.Content(parts=[types.Part.from_bytes(data=image, mime_type="image/jpeg")])
         )
+
+    async def describe(self, jpeg: bytes):
+        async with self.slots:
+            return await describe_image(self.client, self.quota, DESCRIPTION_MODEL, jpeg)
 
     async def canary(self):
         # Bypass the user cache so an explicit canary verifies the live provider.

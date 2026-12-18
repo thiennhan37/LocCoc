@@ -50,6 +50,8 @@ const fields = {
   KAFKA_SASL_USERNAME: Joi.string().allow(''),
   KAFKA_SASL_PASSWORD: Joi.string().allow(''),
   DISCOVERY_ENABLED: Joi.string().valid("true", "false").default("true"),
+  DISCOVERY_RECOMMENDATION_ALGORITHM: Joi.string()
+    .valid("cn_v1", "aa_pool_v1", "aa_retrieve_v1").default("cn_v1"),
   MEDIA_ENABLED: Joi.string().valid("true", "false").default("false"),
   MEDIA_S3_ENDPOINT: Joi.string().uri({ scheme: ["http", "https"] }).allow(""),
   MEDIA_S3_REGION: Joi.string().default("us-east-1"),
@@ -201,6 +203,7 @@ const userKeys = [
   "MEDIA_ENABLED", "MEDIA_S3_ENDPOINT", "MEDIA_S3_REGION", "MEDIA_S3_BUCKET",
   "MEDIA_S3_ACCESS_KEY", "MEDIA_S3_SECRET_KEY", "MEDIA_PUBLIC_BASE_URL", "MEDIA_ALLOWED_ORIGINS",
   "DISCOVERY_ENABLED",
+  "DISCOVERY_RECOMMENDATION_ALGORITHM",
   "DISCOVERY_CACHE_TTL_SECONDS",
   "DISCOVERY_MAX_LAG_SECONDS",
   "NEO4J_HTTP_URL",

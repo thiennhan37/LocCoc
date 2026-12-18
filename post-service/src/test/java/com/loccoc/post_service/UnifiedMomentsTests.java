@@ -18,7 +18,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:unified;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "spring.datasource.username=sa", "spring.datasource.password=", "spring.jpa.hibernate.ddl-auto=create-drop"})
+@SpringBootTest(properties={"post.image-description-enabled=false","spring.datasource.url=jdbc:h2:mem:unified;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "spring.datasource.username=sa", "spring.datasource.password=", "spring.jpa.hibernate.ddl-auto=create-drop"})
 @AutoConfigureMockMvc
 class UnifiedMomentsTests {
   @org.springframework.test.context.DynamicPropertySource
@@ -34,6 +34,7 @@ class UnifiedMomentsTests {
   @Autowired PhotoPostService photos;
   @Autowired PostRepository posts;
   @Autowired MediaJobRepository jobs;
+  @Autowired ImageDescriptionRepository labels;
   @Autowired MediaWorker worker;
   @Autowired PostAccountEvents accounts;
   @MockitoBean UserIdentityClient identity;
@@ -43,7 +44,7 @@ class UnifiedMomentsTests {
   UUID owner,friend,stranger;
   final Map<UUID,byte[]> objects=new ConcurrentHashMap<>();
   @BeforeEach void setup() throws Exception {
-    jobs.deleteAll();posts.deleteAll();objects.clear();owner=UUID.randomUUID();friend=UUID.randomUUID();stranger=UUID.randomUUID();
+    jobs.deleteAll();labels.deleteAll();posts.deleteAll();objects.clear();owner=UUID.randomUUID();friend=UUID.randomUUID();stranger=UUID.randomUUID();
     when(identity.resolve(null)).thenThrow(new AppException(ErrorCode.UNAUTHENTICATED));
     when(identity.resolve("Bearer owner")).thenReturn(owner);when(identity.resolve("Bearer friend")).thenReturn(friend);
     when(audience.resolve(null)).thenThrow(new AppException(ErrorCode.UNAUTHENTICATED));
@@ -144,6 +145,46 @@ class UnifiedMomentsTests {
     assertThat((List<?>)moments.search("Bearer owner",new MomentSearch("nomatch",20,null,null,null,null,false)).get("items")).hasSize(1);
     moments.remove("Bearer owner",own);
     assertThat((List<?>)moments.search("Bearer owner",new MomentSearch("nomatch",20,null,null,null,null,false)).get("items")).isEmpty();
+  }
+  @Test void objectRerankingChecksVersionAndPromotesOnlyCompleteMatchesBeforeLimit() throws Exception {
+    UUID first = privatePhoto("First");
+    UUID stale = privatePhoto("Old");
+    UUID both = privatePhoto("Trip");
+    for (int i = 0; i < 3; i++) assertThat(worker.runOne()).isTrue();
+    String full = """
+        {"description":"Cảnh phố","subjects":["bicycle"],"objects":["dog"],"categories":["vehicle"]}
+        """;
+    String partial = """
+        {"description":"Đường phố","subjects":["dog"],"objects":[],"categories":["animal"]}
+        """;
+    labels.save(new ImageDescription(posts.findById(first).orElseThrow(), "v1", partial));
+    var oldVersion = posts.findById(stale).orElseThrow();
+    oldVersion.importIdentity(stale, 2, oldVersion.getCreatedAt(), null);
+    labels.save(new ImageDescription(oldVersion, "v1", full));
+    labels.save(new ImageDescription(posts.findById(both).orElseThrow(), "v1", full));
+    doReturn(List.of(new MomentAiClient.Hit(first, 1, 0.71),
+        new MomentAiClient.Hit(stale, 1, 0.70), new MomentAiClient.Hit(both, 1, 0.69)))
+        .when(ai).search(any(), any());
+    var query = new MomentSearch("Tìm ảnh có cả xe đạp lẫn cún", 1, null, "Hanoi", null, null, true);
+    var result = (List<?>) moments.search("Bearer owner", query).get("items");
+    assertThat(result).hasSize(1);
+    assertThat(((Map<?,?>) result.getFirst()).get("id")).isEqualTo(both);
+    assertThat((List<?>) moments.search("Bearer friend", query).get("items")).isEmpty();
+    moments.remove("Bearer owner", both);
+    result = (List<?>) moments.search("Bearer owner", query).get("items");
+    assertThat(((Map<?,?>) result.getFirst()).get("id")).isEqualTo(first);
+  }
+
+  @Test void oldPhotosUseCaptionEvidenceWithoutDiscardingUnlabelledCandidates() throws Exception {
+    UUID first = privatePhoto("Ngày vui");
+    UUID second = privatePhoto("Cún nhỏ và xe đạp");
+    for (int i = 0; i < 2; i++) assertThat(worker.runOne()).isTrue();
+    doReturn(List.of(new MomentAiClient.Hit(first, 1), new MomentAiClient.Hit(second, 1)))
+        .when(ai).search(any(), any());
+    var query = new MomentSearch("photo of a dog and bicycle", 10, null, null, null, null, false);
+    var results = (List<?>) moments.search("Bearer owner", query).get("items");
+    assertThat(results.stream().map(row -> (UUID) ((Map<?,?>) row).get("id")).toList())
+        .containsExactly(second, first);
   }
   @Test void parallelIdenticalPublishProducesOnePostAndOneJob() throws Exception {
     UUID id=UUID.randomUUID();var request=new PhotoPostRequest(id,owner,Base64.getEncoder().encodeToString(PhotoPostApiTests.png(8)),"retry");

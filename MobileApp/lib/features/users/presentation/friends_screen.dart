@@ -35,6 +35,8 @@ class FriendsScreen extends StatefulWidget {
 class _FriendsScreenState extends State<FriendsScreen> {
   final input = TextEditingController();
   Timer? debounce;
+  Timer? _preparingRetry;
+  static const _retrySeconds = [2, 4, 8];
   int generation = 0;
   int viewGeneration = 0;
   int tab = 0;
@@ -85,9 +87,12 @@ class _FriendsScreenState extends State<FriendsScreen> {
   @override
   void didUpdateWidget(covariant FriendsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.active) _preparingRetry?.cancel();
     if (widget.active &&
         !oldWidget.active &&
-        (!hasLoaded || observedRevision != widget.api.socialRevision)) {
+        (!hasLoaded ||
+            discoveryState == 'preparing' ||
+            observedRevision != widget.api.socialRevision)) {
       if (tab != 0 || term.length >= 2) load();
     }
   }
@@ -95,6 +100,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
   @override
   void dispose() {
     debounce?.cancel();
+    _preparingRetry?.cancel();
     generation++;
     input.dispose();
     super.dispose();
@@ -125,6 +131,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
   void select(int value) {
     if (widget.singleTab && value != widget.initialTab) return;
     debounce?.cancel();
+    _preparingRetry?.cancel();
     generation++;
     viewGeneration++;
     final invalid = value == 0 && term.length >= 2 && !_validTerm;
@@ -156,19 +163,21 @@ class _FriendsScreenState extends State<FriendsScreen> {
     }
   }
 
-  Future<void> load({bool more = false}) async {
+  Future<void> load({bool more = false, int retry = 0}) async {
     if (loading || (tab == 0 && !_validTerm)) {
       return;
     }
+    _preparingRetry?.cancel();
     final ticket = ++generation;
-    final epoch = widget.api.discoveryEpoch;
+    final api = widget.api;
+    final epoch = api.discoveryEpoch;
     final next = more ? page + 1 : 1;
     setState(() {
       loading = true;
       error = null;
     });
     try {
-      final data = await widget.api.list(
+      final data = await api.list(
         path,
         q: tab == 0 ? term : null,
         cursor: more && (tab == 0 || tab == 5) ? cursor : null,
@@ -181,7 +190,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
       );
       if (!mounted ||
           ticket != generation ||
-          epoch != widget.api.discoveryEpoch) {
+          api != widget.api ||
+          epoch != api.discoveryEpoch) {
         return;
       }
       final items = (data['data'] as List)
@@ -197,6 +207,23 @@ class _FriendsScreenState extends State<FriendsScreen> {
         hasLoaded = true;
         observedRevision = widget.api.socialRevision;
       });
+      if (widget.active &&
+          tab == 5 &&
+          !more &&
+          rows.isEmpty &&
+          discoveryState == 'preparing' &&
+          retry < _retrySeconds.length) {
+        _preparingRetry = Timer(Duration(seconds: _retrySeconds[retry]), () {
+          if (mounted &&
+              widget.active &&
+              ticket == generation &&
+              api == widget.api &&
+              epoch == api.discoveryEpoch &&
+              ModalRoute.of(context)?.isCurrent != false) {
+            unawaited(load(retry: retry + 1));
+          }
+        });
+      }
     } catch (e) {
       if (mounted && ticket == generation) setState(() => error = userError(e));
     } finally {
