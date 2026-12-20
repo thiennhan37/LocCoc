@@ -296,7 +296,7 @@ export const AdminApi = {
 
   // Subscription Tiers
   async getTiers(useLive = false): Promise<SubscriptionTier[]> {
-    if (!useLive) return localTiers;
+    if (!useLive) return localTiers.filter((tier) => tier.code.trim().toUpperCase() !== "ENTERPRISE");
     const [tierData, distributionData] = await Promise.all([
       getLiveData("/admin/tiers"),
       getLiveData("/admin/reports/tiers-distribution"),
@@ -311,7 +311,7 @@ export const AdminApi = {
       const tier = mapTier(item);
       const subscribersCount = distribution.get(tier.code);
       return subscribersCount === undefined ? tier : { ...tier, subscribersCount };
-    });
+    }).filter((tier) => tier.code.trim().toUpperCase() !== "ENTERPRISE");
   },
 
   async saveTier(
