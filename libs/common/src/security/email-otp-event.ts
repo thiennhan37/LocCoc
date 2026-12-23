@@ -1,11 +1,13 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
 
 export const EMAIL_OTP_TOPIC = 'auth.email-otp.v1';
+export type EmailOtpPurpose = 'registration' | 'password_reset';
 export interface EmailOtpPayload {
   email: string;
   code: string;
   registrationId: string;
   expiresAt: string;
+  purpose?: EmailOtpPurpose;
 }
 export interface EmailOtpEvent {
   eventId: string;
@@ -63,7 +65,8 @@ export function decryptEmailOtp(event: EmailOtpEvent, secret: string): EmailOtpP
   decipher.setAuthTag(Buffer.from(e.data.tag, 'base64'));
   const payload = JSON.parse(Buffer.concat([decipher.update(Buffer.from(e.data.ciphertext, 'base64')), decipher.final()]).toString('utf8')) as EmailOtpPayload;
   if (typeof payload.email !== 'string' || payload.email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email) ||
-      !/^\d{6}$/.test(payload.code) || payload.registrationId !== e.aggregateId || payload.expiresAt !== e.expiresAt) {
+      !/^\d{6}$/.test(payload.code) || payload.registrationId !== e.aggregateId || payload.expiresAt !== e.expiresAt ||
+      (payload.purpose !== undefined && payload.purpose !== 'registration' && payload.purpose !== 'password_reset')) {
     throw new Error('Invalid email OTP payload');
   }
   return payload;

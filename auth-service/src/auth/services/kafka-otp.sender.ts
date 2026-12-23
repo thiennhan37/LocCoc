@@ -18,7 +18,13 @@ export class KafkaOtpSender implements OtpSender, OnModuleInit, OnModuleDestroy 
   }
   async send(destination: string, code: string, channel: 'email' | 'phone', context?: OtpDeliveryContext): Promise<void> {
     if (channel !== 'email' || !context) throw new ServiceUnavailableException('Email OTP delivery is unavailable');
-    const event = encryptEmailOtp({ email: destination, code, registrationId: context.registrationId, expiresAt: context.expiresAt }, this.secret);
+    const event = encryptEmailOtp({
+      email: destination,
+      code,
+      registrationId: context.registrationId,
+      expiresAt: context.expiresAt,
+      ...(context.purpose ? { purpose: context.purpose } : {}),
+    }, this.secret);
     try {
       await this.db.query(`INSERT INTO auth_email_outbox(id,registration_id,event,expires_at) VALUES($1,$2,$3,$4)`,
         [event.eventId, event.aggregateId, event, event.expiresAt]);

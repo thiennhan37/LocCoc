@@ -30,6 +30,7 @@ interface AuthContextValue {
   session: AdminSession | null;
   errorMessage: string | null;
   signIn: (email: string, password: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -249,6 +250,65 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [acceptSession, apiBaseUrl],
   );
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      if (state.status !== "authenticated" || !state.session) {
+        throw new AuthApiError("Phiên đăng nhập không còn hợp lệ.", 401);
+      }
+      const accessToken = getAccessToken();
+      if (!accessToken) throw new AuthApiError("Phiên đăng nhập không còn hợp lệ.", 401);
+
+      let response: Response;
+      try {
+        response = await fetch(`${apiBaseUrl}/auth/change-password`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ currentPassword, newPassword }),
+          credentials: "include",
+          cache: "no-store",
+        });
+      } catch (error) {
+        if (error instanceof TypeError) {
+          throw new AuthApiError("Không thể kết nối Auth/Gateway. Hãy kiểm tra server và thử lại.");
+        }
+        throw error;
+      }
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          throw new AuthApiError("Mật khẩu hiện tại không đúng.", response.status);
+        }
+        if (response.status === 409) {
+          throw new AuthApiError("Mật khẩu mới chưa đáp ứng chính sách bảo mật.", response.status);
+        }
+        if (response.status === 429) {
+          throw new AuthApiError("Bạn đã gửi yêu cầu quá nhiều lần. Hãy thử lại sau.", response.status);
+        }
+        throw new AuthApiError(`Không thể đổi mật khẩu (HTTP ${response.status}).`, response.status);
+      }
+
+      const payload = readAuthPayload(await response.json());
+      if (
+        typeof payload.accessToken !== "string" ||
+        typeof payload.expiresIn !== "number" ||
+        !Number.isFinite(payload.expiresIn) ||
+        payload.expiresIn <= 0
+      ) {
+        throw new AuthApiError("Phản hồi đổi mật khẩu không hợp lệ.");
+      }
+      setAccessToken(payload.accessToken);
+      queryClient.clear();
+      acceptSession({
+        ...state.session,
+        expiresAt: Date.now() + payload.expiresIn * 1000,
+      });
+    },
+    [acceptSession, apiBaseUrl, queryClient, state.session, state.status],
+  );
+
   const signOut = useCallback(async () => {
     const accessToken = getAccessToken();
     setState({ status: "signing-out", session: null, errorMessage: null });
@@ -293,9 +353,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       session: state.session,
       errorMessage: state.errorMessage,
       signIn,
+      changePassword,
       signOut,
     }),
-    [signIn, signOut, state],
+    [changePassword, signIn, signOut, state],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

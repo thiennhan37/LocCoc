@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ChevronDown,
   LogOut,
+  LockKeyhole,
 } from "lucide-react";
 import { TabKey } from "./sidebar";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ interface HeaderProps {
   onRefreshData: () => void;
   isRefreshing?: boolean;
   user: AdminIdentity;
+  onChangePassword: () => void;
   onSignOut: () => void;
 }
 
@@ -60,6 +62,7 @@ export function Header({
   onRefreshData,
   isRefreshing,
   user,
+  onChangePassword,
   onSignOut,
 }: HeaderProps) {
   const currentInfo = TAB_TITLES[currentTab];
@@ -170,6 +173,17 @@ export function Header({
               <p className="truncate text-xs text-slate-600">{user.email}</p>
               <p className="mt-1 text-xs font-medium text-orange-800">Quản trị viên</p>
             </div>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                onChangePassword();
+              }}
+              className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+            >
+              <LockKeyhole className="h-4 w-4" aria-hidden="true" />
+              Đổi mật khẩu
+            </button>
             <button
               type="button"
               onClick={(event) => {

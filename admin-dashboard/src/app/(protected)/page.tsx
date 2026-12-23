@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Sidebar, TabKey } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
+import { ChangePasswordDialog } from "@/components/layout/change-password-dialog";
 import { CommandMenu } from "@/components/layout/command-menu";
 import { OverviewTab } from "@/components/dashboard/overview-tab";
 import { UsersTab } from "@/components/dashboard/users-tab";
@@ -23,6 +24,7 @@ export default function AdminDashboardPage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [sidebarPreferenceLoaded, setSidebarPreferenceLoaded] = useState(false);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [useLiveApi, setUseLiveApi] = useState(true);
 
   const queryClient = useQueryClient();
@@ -219,6 +221,7 @@ export default function AdminDashboardPage() {
           onRefreshData={handleRefreshAll}
           isRefreshing={kpisLoading}
           user={session.user}
+          onChangePassword={() => setIsChangePasswordOpen(true)}
           onSignOut={signOut}
         />
 
@@ -300,6 +303,10 @@ export default function AdminDashboardPage() {
           setCurrentTab("tiers");
         }}
       />
+
+      {isChangePasswordOpen && (
+        <ChangePasswordDialog onClose={() => setIsChangePasswordOpen(false)} />
+      )}
     </div>
   );
 }

@@ -18,6 +18,8 @@ pnpm --dir admin-dashboard dev -- -p 3001
 - The dashboard keeps its access token in memory. Auth Service sets the dashboard refresh token in an `HttpOnly`, `SameSite=Lax` cookie; browser refresh/logout requests require the configured dashboard `Origin`.
 - The dashboard validates the session through Auth Service in the browser. Its Next.js layout does not check for the cookie, because an API on another domain cannot share that cookie with the dashboard host.
 - Mobile and other web clients keep using the existing JSON `refreshToken` request/response contract.
+- Use the eye control to reveal or mask the login password. Signed-in administrators can change their password from the avatar menu; the current password is required and other sessions are revoked.
+- The login page can send a five-minute, single-use password recovery code to an active admin account's email. Recovery uses the existing Auth email-OTP pipeline; see [the password recovery specification](../docs/specs/auth/admin-password-recovery.md).
 - After sign-in, reload the page to verify session restoration. Use the avatar menu to log out, then use Back to verify the dashboard stays protected.
 - In DevTools, verify the dashboard login and refresh response bodies do not include `refreshToken`; the cookie should be HttpOnly.
 - To check error handling, try a wrong password, sign in with a normal user account, and stop the Gateway before attempting to sign in.

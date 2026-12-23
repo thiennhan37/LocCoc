@@ -20,6 +20,7 @@ export interface AuthPayload {
   refreshToken?: unknown;
   expiresIn?: unknown;
   user?: unknown;
+  requestId?: unknown;
 }
 
 export class AuthApiError extends Error {

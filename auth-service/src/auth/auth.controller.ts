@@ -17,6 +17,7 @@ import {
 import { CurrentUser, Public, RateLimit, Roles, type AuthenticatedUser } from '@loccoc/common';
 import { AuthService, type AuthRequestContext } from './auth.service.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
+import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RefreshDto } from './dto/refresh.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -160,15 +161,47 @@ export class AuthController {
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   @Roles('user', 'moderator', 'admin')
-  changePassword(
+  async changePassword(
     @Body() dto: ChangePasswordDto,
     @CurrentUser() user: AuthenticatedUser,
     @Ip() ip: string,
     @Headers('user-agent') userAgent?: string,
     @Headers('x-platform') platform?: string,
+    @Headers('origin') origin?: string,
+    @Res({ passthrough: true }) response?: CookieResponse,
   ) {
     const context: AuthRequestContext = { ip, userAgent, platform };
-    return this.auth.changePassword(dto, { userId: user.userId, sessionId: user.sessionId }, context);
+    const result = await this.auth.changePassword(
+      dto,
+      { userId: user.userId, sessionId: user.sessionId },
+      context,
+    );
+    if (!this.isAdminDashboardOrigin(origin)) return result;
+
+    const refreshToken = result.refreshToken;
+    if (typeof refreshToken !== 'string' || typeof result.accessToken !== 'string' || !response) {
+      throw new ServiceUnavailableException('Authentication session could not be created');
+    }
+    response.cookie(ADMIN_REFRESH_COOKIE, refreshToken, this.cookieOptions(result.refreshExpiresIn));
+    return this.withoutRefreshToken({ ...result, refreshToken });
+  }
+
+  @Post('forgot-password')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @RateLimit(5, 60_000)
+  requestPasswordReset(@Body() dto: ForgotPasswordDto, @Ip() ip: string) {
+    return this.auth.requestPasswordReset(dto, { ip });
+  }
+
+  @Post('reset-password')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @RateLimit(5, 60_000)
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.auth.resetPassword(dto);
   }
 
   private isAdminDashboardOrigin(origin: string | undefined): boolean {

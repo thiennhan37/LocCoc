@@ -51,6 +51,17 @@ describe('Brevo OTP sender', () => {
     expect(body.headers.idempotencyKey).toBe(id);
     expect(body).not.toHaveProperty('password');
   });
+  it('uses a password-reset message for password reset OTPs', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response('{}', { status: 201 }));
+    vi.stubGlobal('fetch', fetcher);
+    const data = { ...payload(), purpose: 'password_reset' as const };
+    await new BrevoEmailSender(config()).send(data, randomUUID());
+    const body = JSON.parse(fetcher.mock.calls[0]![1].body);
+    expect(body.subject).toBe('Đặt lại mật khẩu LocCoc');
+    expect(body.textContent).toContain('đặt lại mật khẩu');
+    expect(body.textContent).toContain('Nếu bạn không yêu cầu đặt lại mật khẩu');
+    expect(body.tags).toContain('loccoc-password-reset-otp');
+  });
   it('uses a single verified sender when only the root API key is configured', async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ senders: [{ email: 'verified@example.test', active: true }, { email: 'pending@example.test', active: false }] })))

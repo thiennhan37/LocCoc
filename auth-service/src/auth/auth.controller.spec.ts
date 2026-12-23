@@ -260,4 +260,43 @@ describe('AuthController dashboard refresh cookie', () => {
       expect.objectContaining({ httpOnly: true, sameSite: 'lax', path: '/' }),
     );
   });
+
+  it('rotates the dashboard refresh cookie after a password change', async () => {
+    vi.stubEnv('ADMIN_DASHBOARD_ORIGINS', 'http://localhost:3001');
+    const auth = {
+      changePassword: vi.fn().mockResolvedValue({
+        message: 'Password changed',
+        accessToken: 'new-access-token',
+        refreshToken: 'new-refresh-token',
+        expiresIn: 900,
+        refreshExpiresIn: 3600,
+      }),
+    };
+    const res = response();
+    const result = await controller(auth).changePassword(
+      { currentPassword: 'old-password', newPassword: 'new-password-2026' },
+      {
+        userId: 'admin-1',
+        sessionId: 'old-session',
+        role: 'admin',
+        roles: ['admin'],
+        scopes: [],
+        issuer: 'loccoc-auth',
+        audience: 'loccoc-api',
+      },
+      '127.0.0.1',
+      'test-browser',
+      'web',
+      'http://localhost:3001',
+      res,
+    );
+
+    expect(res.cookie).toHaveBeenCalledWith(
+      'loccoc_admin_refresh',
+      'new-refresh-token',
+      expect.objectContaining({ httpOnly: true, sameSite: 'lax', path: '/' }),
+    );
+    expect(result).not.toHaveProperty('refreshToken');
+    expect(result).toHaveProperty('accessToken', 'new-access-token');
+  });
 });
