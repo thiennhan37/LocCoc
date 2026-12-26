@@ -100,11 +100,12 @@ export interface KpiSummary {
   usersGrowth: number | null;
   activeSubscriptions: number | null;
   subGrowth?: number | null;
-  todayMomentsShared: number | null;
-  todayActiveWidgets: number | null;
   paymentSuccessRate: number | null;
   todayTransactions: number | null;
   todayRevenue: number | null;
+  todaySuccessfulTransactions: number | null;
+  todayFailedTransactions: number | null;
+  todayPendingTransactions: number | null;
   servicesUpCount: number | null;
   servicesTotal: number | null;
 }
@@ -113,5 +114,10 @@ export interface RevenueMetric {
   date: string;
   revenue: number;
   transactions: number;
-  newSubscriptions: number;
+  newSubscriptions?: number;
+}
+
+export interface DashboardOverviewData {
+  kpis: KpiSummary;
+  revenueChart: RevenueMetric[];
 }

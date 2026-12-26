@@ -23,6 +23,7 @@ class SubscriptionPlansScreen extends StatefulWidget {
 
 class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
   UserSubscriptionModel? _subscription;
+  List<UserSubscriptionModel> _subscriptionHistory = const [];
   List<TierModel> _tiers = const [];
   String? _error;
   bool _loading = true;
@@ -41,12 +42,14 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
     try {
       final values = await Future.wait<Object?>([
         widget.billing.getCurrentSubscription(),
+        widget.billing.getSubscriptionHistory(),
         widget.billing.getAvailableTiers(),
       ]);
       if (!mounted) return;
       setState(() {
         _subscription = values[0] as UserSubscriptionModel?;
-        _tiers = values[1] as List<TierModel>;
+        _subscriptionHistory = values[1] as List<UserSubscriptionModel>;
+        _tiers = values[2] as List<TierModel>;
         _loading = false;
       });
     } catch (error) {
@@ -80,6 +83,14 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheduledSubscriptions =
+        _subscriptionHistory
+            .where(
+              (subscription) =>
+                  subscription.status == SubscriptionStatus.scheduled,
+            )
+            .toList()
+          ..sort((a, b) => a.startDate.compareTo(b.startDate));
     return Scaffold(
       appBar: AppBar(
         title: const Text('Gói dịch vụ'),
@@ -116,6 +127,7 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
               ],
               _CurrentPlanCard(
                 subscription: _subscription,
+                scheduledSubscriptions: scheduledSubscriptions,
                 loading: _loading,
               ),
               const SizedBox(height: 28),
@@ -177,7 +189,9 @@ class _PlansLoadingState extends StatelessWidget {
                   width: 130,
                   height: 18,
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
@@ -186,7 +200,9 @@ class _PlansLoadingState extends StatelessWidget {
                   width: 100,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
@@ -201,9 +217,14 @@ class _PlansLoadingState extends StatelessWidget {
 
 class _CurrentPlanCard extends StatelessWidget {
   final UserSubscriptionModel? subscription;
+  final List<UserSubscriptionModel> scheduledSubscriptions;
   final bool loading;
 
-  const _CurrentPlanCard({required this.subscription, required this.loading});
+  const _CurrentPlanCard({
+    required this.subscription,
+    required this.scheduledSubscriptions,
+    required this.loading,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -259,6 +280,28 @@ class _CurrentPlanCard extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (scheduledSubscriptions.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    for (
+                      var index = 0;
+                      index < scheduledSubscriptions.length;
+                      index++
+                    ) ...[
+                      Text(
+                        '${index == 0 ? 'Gói tiếp theo' : 'Sau đó'}: ${scheduledSubscriptions[index].tier.name}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colors.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Từ ${formatBillingDate(scheduledSubscriptions[index].startDate)} đến ${formatBillingDate(scheduledSubscriptions[index].endDate)}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.onPrimaryContainer,
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ),
@@ -307,9 +350,8 @@ class _TierCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           tier.description!,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: colors.onSurfaceVariant),
                         ),
                       ],
                     ],
@@ -332,17 +374,17 @@ class _TierCard extends StatelessWidget {
             ),
             Text(
               '${tier.durationDays} ngày',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
             if (tier.features.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
                 'Quyền lợi',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -365,16 +407,26 @@ class _TierCard extends StatelessWidget {
             ],
             if (tier.limits.isNotEmpty) ...[
               const SizedBox(height: 12),
+              Text(
+                'Giới hạn sử dụng',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
               for (final limit in tier.limits.entries)
                 Padding(
-                  padding: const EdgeInsets.only(top: 5),
+                  padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(
                     children: [
                       Expanded(child: Text(billingLabel(limit.key))),
                       const SizedBox(width: 12),
-                      Text(
-                        billingValue(limit.value),
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      Flexible(
+                        child: Text(
+                          billingValue(limit.value, key: limit.key),
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                       ),
                     ],
                   ),
@@ -422,15 +474,14 @@ class _InlineMessage extends StatelessWidget {
         color: isError ? colors.errorContainer : colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isError ? colors.error.withValues(alpha: 0.3) : colors.outlineVariant,
+          color: isError
+              ? colors.error.withValues(alpha: 0.3)
+              : colors.outlineVariant,
         ),
       ),
       child: Row(
         children: [
-          Icon(
-            icon,
-            color: isError ? colors.error : colors.onSurfaceVariant,
-          ),
+          Icon(icon, color: isError ? colors.error : colors.onSurfaceVariant),
           const SizedBox(width: 12),
           Expanded(child: Text(message)),
         ],
@@ -441,6 +492,7 @@ class _InlineMessage extends StatelessWidget {
 
 String _subscriptionStatusLabel(SubscriptionStatus status) => switch (status) {
   SubscriptionStatus.active => 'Đang hoạt động',
+  SubscriptionStatus.scheduled => 'Đã xếp lịch',
   SubscriptionStatus.expired => 'Đã hết hạn',
   SubscriptionStatus.cancelled => 'Đã hủy',
   SubscriptionStatus.replaced => 'Đã thay thế',

@@ -64,6 +64,41 @@ class TierAdminServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void republishesCurrentTierSnapshotsForPaymentCatalogAtStartup() {
+        Tier pro = Tier.builder()
+                .id(4L)
+                .code("PRO")
+                .name("Gói Pro")
+                .price(new BigDecimal("49000"))
+                .durationDays(30)
+                .isActive(true)
+                .build();
+        Tier vip = Tier.builder()
+                .id(5L)
+                .code("VIP")
+                .name("Gói VIP")
+                .price(new BigDecimal("89000"))
+                .durationDays(30)
+                .isActive(true)
+                .build();
+        when(tierRepository.findAll()).thenReturn(List.of(pro, vip));
+
+        service.publishCatalogSnapshot();
+
+        ArgumentCaptor<Map<String, Object>> eventData = ArgumentCaptor.forClass(Map.class);
+        verify(eventPublisher).publish(
+                eq("tier.events"), eq("tier-catalog"), eq("TIER_CATALOG_SNAPSHOT"), eventData.capture());
+        List<Map<String, Object>> snapshots = (List<Map<String, Object>>) eventData.getValue().get("tiers");
+        assertThat(snapshots)
+                .extracting(tier -> tier.get("code"))
+                .containsExactly("PRO", "VIP");
+        assertThat(snapshots)
+                .extracting(tier -> tier.get("price"))
+                .containsExactly(new BigDecimal("49000"), new BigDecimal("89000"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void createsNormalizedTierAndAuditsEvictsCacheAndPublishesFullSnapshot() {
         CreateTierRequest request = new CreateTierRequest();
         request.setCode(" pro_plus ");

@@ -23,7 +23,9 @@ interface SubscriptionEvent {
 }
 
 @Injectable()
-export class SubscriptionEventsConsumer implements OnModuleInit, OnModuleDestroy {
+export class SubscriptionEventsConsumer
+  implements OnModuleInit, OnModuleDestroy
+{
   private consumer?: Consumer;
   private timer?: ReturnType<typeof setInterval>;
   private busy = false;
@@ -38,6 +40,7 @@ export class SubscriptionEventsConsumer implements OnModuleInit, OnModuleDestroy
 
   async apply(event: unknown): Promise<void> {
     const value = event as SubscriptionEvent | null;
+    if (value?.eventType === 'SUBSCRIPTION_EXPIRED') return;
     const data = value?.data;
     const eventId = value?.eventId;
     const userId = data?.userId;
@@ -58,7 +61,9 @@ export class SubscriptionEventsConsumer implements OnModuleInit, OnModuleDestroy
       typeof tierCode !== 'string' ||
       tierCode.length < 2 ||
       tierCode.length > 50 ||
-      (data.tierName !== undefined && data.tierName !== null && typeof data.tierName !== 'string') ||
+      (data.tierName !== undefined &&
+        data.tierName !== null &&
+        typeof data.tierName !== 'string') ||
       !expiresAt ||
       Number.isNaN(expiresAt.getTime())
     ) {

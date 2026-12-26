@@ -66,7 +66,8 @@ sequenceDiagram
       "checkoutUrl": "https://pay.payos.vn/web/...",
       "qrCode": "vietqr://...",
       "amount": 99000,
-      "status": "PENDING"
+      "status": "PENDING",
+      "expiresAt": "2026-12-26T04:15:00Z"
     }
   }
   ```
@@ -81,3 +82,23 @@ sequenceDiagram
 - **Signature Verification**: Bắt buộc mọi webhook body đều phải được xác thực bằng `payOS.webhooks().verify(body)` sử dụng `PAYOS_CHECKSUM_KEY`.
 - **Idempotency**: Dùng Redis Key `lock:order:{orderCode}` với TTL 10 giây để chống duplicate execution.
 - **PayOS Verification Ping**: Khi đăng ký webhook, PayOS gửi 1 request test, controller nhận diện và trả về HTTP 200 ngay lập tức.
+
+## 5. Manual payment status verification
+- The authenticated client can request `GET /payments/{orderCode}?verifyProvider=true` for a pending order it owns.
+- Payment Service queries the PayOS payment link and reconciles only a `PAID` link whose order code, total amount, and amount paid exactly match the locally recorded transaction.
+- Reconciliation reuses the same locked, idempotent payment handler as the signed webhook. Client return URLs and QR scans never mark a payment successful by themselves.
+- Normal polling reads local status only; manual refresh and the payment-result screen request provider verification. Webhooks remain the primary update path.
+
+## 6. Explicit checkout cancellation
+- The authenticated client can call `POST /payments/{orderCode}/cancel` only for its own order.
+- Payment Service reads the current PayOS link before cancellation and requests cancellation only while PayOS reports `PENDING`.
+- PayOS `PAID` is reconciled as a successful payment; an in-progress provider state is not reported as cancelled. The local transaction becomes `CANCELLED` only after PayOS confirms cancellation.
+- If cancellation is ambiguous or the provider call fails, the service reads PayOS again to resolve a possible payment/cancellation race. A verified late SUCCESS webhook remains authoritative.
+- The app asks for confirmation before cancelling. The checkout back arrow remains navigation only; leaving the screen does not cancel the provider link.
+
+## 7. Checkout expiry
+- Checkout links expire 15 minutes after creation by default (`PAYMENT_CHECKOUT_EXPIRATION_MINUTES`); the same expiry instant is sent to PayOS and persisted as `payment_transactions.expires_at`.
+- `CheckoutResponse.expiresAt` is the authoritative UTC expiry timestamp used by the app countdown. The app does not decide payment success/failure locally.
+- A scheduled Payment Service job marks expired PENDING orders FAILED (default scan interval: 10 seconds). A status check at/after expiry first reconciles against PayOS; an unpaid order is then marked FAILED.
+- A verified PayOS SUCCESS received after local timeout still grants the purchased subscription, preventing a delayed notification from losing a real payment.
+- Fresh MySQL initialization seeds PRO at 49,000 VND and VIP at 89,000 VND in both `payment_db` and `admin_db`. The SQL upsert does not rerun automatically for an existing Docker volume; apply it explicitly or publish the current Admin tier catalog to synchronize existing databases.

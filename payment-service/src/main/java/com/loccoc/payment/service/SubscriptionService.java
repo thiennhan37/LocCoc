@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -43,6 +44,13 @@ import java.util.UUID;
 @Slf4j
 public class SubscriptionService {
 
+    private static final Map<String, Integer> TIER_PRIORITIES = Map.of(
+            "FREE", 0,
+            "PRO", 1,
+            "VIP", 2,
+            "ENTERPRISE", 3
+    );
+
     private final UserSubscriptionRepository subscriptionRepository;
     private final TierRepository tierRepository;
     private final PaymentTransactionRepository paymentRepo;
@@ -52,21 +60,36 @@ public class SubscriptionService {
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
 
+    @Transactional
     public List<UserSubscription> getUserSubscriptions(String userId) {
-        return subscriptionRepository.findByUserId(requireUuid(userId));
+        String canonicalUserId = requireUuid(userId);
+        LocalDateTime now = nowUtc();
+        userLockRepository.lockUser(canonicalUserId);
+        SubscriptionProgress progress = advanceUserSubscriptionLocked(canonicalUserId, now);
+        PriorityProgress priority = prioritizeAfterAdvance(canonicalUserId, now, progress);
+        queuePriorityEventIfNeeded(canonicalUserId, progress, priority);
+        if (progress.changed() || priority.changed()) {
+            afterCommit(() -> refreshUserTierCache(canonicalUserId));
+        }
+        return subscriptionRepository.findByUserId(canonicalUserId);
     }
 
+    @Transactional
     public Optional<UserSubscription> getActiveSubscription(String userId) {
-        userId = requireUuid(userId);
-        Optional<UserSubscription> subOpt = subscriptionRepository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(userId, "ACTIVE");
-        if (subOpt.isPresent()) {
-            UserSubscription sub = subOpt.get();
-            if (sub.getEndDate() == null || !sub.getEndDate().isAfter(nowUtc())) {
-                refreshUserTierCacheAfterCommit(userId);
-                return Optional.empty();
-            }
+        String canonicalUserId = requireUuid(userId);
+        LocalDateTime now = nowUtc();
+        userLockRepository.lockUser(canonicalUserId);
+        SubscriptionProgress progress = advanceUserSubscriptionLocked(canonicalUserId, now);
+        PriorityProgress priority = prioritizeAfterAdvance(canonicalUserId, now, progress);
+        queuePriorityEventIfNeeded(canonicalUserId, progress, priority);
+        if (progress.changed() || priority.changed()) {
+            afterCommit(() -> refreshUserTierCache(canonicalUserId));
         }
-        return subOpt;
+        return subscriptionRepository.findFirstByUserIdAndStatusAndEndDateAfterOrderByCreatedAtDesc(
+                canonicalUserId,
+                "ACTIVE",
+                now
+        );
     }
 
     @Transactional
@@ -86,7 +109,9 @@ public class SubscriptionService {
         }
 
         String currentStatus = tx.getStatus() == null ? "" : tx.getStatus().toUpperCase(Locale.ROOT);
-        if (!"PENDING".equals(currentStatus)) {
+        boolean lateVerifiedSuccess = Set.of("FAILED", "CANCELLED").contains(currentStatus)
+                && "SUCCESS".equals(paymentStatus);
+        if (!"PENDING".equals(currentStatus) && !lateVerifiedSuccess) {
             log.info("Order {} is already terminal with status {}; ignoring webhook replay or conflict", orderCode, currentStatus);
             return;
         }
@@ -107,39 +132,57 @@ public class SubscriptionService {
 
         userLockRepository.lockUser(tx.getUserId());
         LocalDateTime now = nowUtc();
+        SubscriptionProgress progress = advanceUserSubscriptionLocked(tx.getUserId(), now);
         List<UserSubscription> activeSubscriptions =
                 subscriptionRepository.findByUserIdAndStatusForUpdate(tx.getUserId(), "ACTIVE");
         UserSubscription current = activeSubscriptions.stream()
                 .filter(subscription -> subscription.getEndDate() != null && subscription.getEndDate().isAfter(now))
                 .findFirst()
                 .orElse(null);
-
-        activeSubscriptions.stream()
+        List<UserSubscription> extraActiveSubscriptions = activeSubscriptions.stream()
                 .filter(subscription -> !subscription.equals(current))
-                .forEach(subscription -> subscription.setStatus(
-                        subscription.getEndDate() != null && subscription.getEndDate().isAfter(now)
-                                ? "REPLACED"
-                                : "EXPIRED"
-                ));
-        if (!activeSubscriptions.isEmpty()) {
-            subscriptionRepository.saveAll(activeSubscriptions);
+                .toList();
+        extraActiveSubscriptions.forEach(subscription -> subscription.setStatus(
+                subscription.getEndDate() != null && subscription.getEndDate().isAfter(now)
+                        ? "REPLACED"
+                        : "EXPIRED"
+        ));
+        if (!extraActiveSubscriptions.isEmpty()) {
+            subscriptionRepository.saveAll(extraActiveSubscriptions);
         }
 
         LocalDateTime cycleStart;
         LocalDateTime cycleEnd;
         UserSubscription target;
+        List<UserSubscription> scheduledSubscriptions = new ArrayList<>(
+                subscriptionRepository.findByUserIdAndStatusOrderByStartDateForUpdate(
+                        tx.getUserId(),
+                        "SCHEDULED"
+                )
+        );
         if (current != null && current.getTier().getId().equals(tier.getId())) {
             cycleStart = current.getEndDate();
             cycleEnd = cycleStart.plusDays(tier.getDurationDays());
             current.setEndDate(cycleEnd);
+            shiftScheduledSubscriptions(scheduledSubscriptions, Duration.ofDays(tier.getDurationDays()));
+            if (!scheduledSubscriptions.isEmpty()) {
+                subscriptionRepository.saveAll(scheduledSubscriptions);
+            }
             target = current;
         } else {
-            if (current != null) {
-                current.setStatus("REPLACED");
-                subscriptionRepository.save(current);
-            }
             cycleStart = now;
             cycleEnd = cycleStart.plusDays(tier.getDurationDays());
+            shiftScheduledSubscriptions(scheduledSubscriptions, Duration.ofDays(tier.getDurationDays()));
+            if (current != null) {
+                Duration remainingDuration = Duration.between(now, current.getEndDate());
+                current.setStatus("SCHEDULED");
+                current.setStartDate(cycleEnd);
+                current.setEndDate(cycleEnd.plus(remainingDuration));
+                scheduledSubscriptions.add(current);
+            }
+            if (!scheduledSubscriptions.isEmpty()) {
+                subscriptionRepository.saveAll(scheduledSubscriptions);
+            }
             target = UserSubscription.builder()
                     .userId(tx.getUserId())
                     .tier(tier)
@@ -160,58 +203,289 @@ public class SubscriptionService {
                 .cycleEnd(cycleEnd)
                 .build());
 
-        Map<String, Object> eventData = new LinkedHashMap<>();
-        eventData.put("userId", tx.getUserId());
-        eventData.put("subscriptionId", saved.getId());
-        eventData.put("tierId", tier.getId());
-        eventData.put("tierCode", tier.getCode());
-        eventData.put("tierName", tier.getName());
-        eventData.put("status", saved.getStatus());
-        eventData.put("autoRenew", saved.getAutoRenew());
-        eventData.put("startDate", saved.getStartDate().toString());
-        eventData.put("endDate", saved.getEndDate().toString());
-        eventData.put("expiresAt", saved.getEndDate().toInstant(ZoneOffset.UTC).toString());
-        eventData.put("orderCode", orderCode);
-        queueSubscriptionEvent("TIER_UPGRADED", tx.getUserId(), eventData);
+        List<UserSubscription> activeForPriority = new ArrayList<>(activeSubscriptions);
+        if ("ACTIVE".equals(saved.getStatus()) && !activeForPriority.contains(saved)) {
+            activeForPriority.add(saved);
+        }
+        List<UserSubscription> scheduledForPriority = new ArrayList<>(scheduledSubscriptions);
+        if (current != null
+                && "SCHEDULED".equals(current.getStatus())
+                && !scheduledForPriority.contains(current)) {
+            scheduledForPriority.add(current);
+        }
+        PriorityProgress priority = prioritizeSubscriptionsLocked(
+                now,
+                activeForPriority,
+                scheduledForPriority
+        );
+        if ("ACTIVE".equals(saved.getStatus())) {
+            queueSubscriptionEvent("TIER_UPGRADED", tx.getUserId(), subscriptionEventData(saved, orderCode));
+        } else if (progress.activatedSubscription() != null || priority.activeChanged()) {
+            queuePriorityEventIfNeeded(tx.getUserId(), progress, priority);
+        }
         afterCommit(() -> refreshUserTierCache(tx.getUserId()));
     }
 
     @Transactional
     public int expireDueSubscriptions() {
         LocalDateTime now = nowUtc();
-        List<UserSubscription> candidates = subscriptionRepository
+        List<UserSubscription> activeCandidates = subscriptionRepository
                 .findByStatusAndEndDateBeforeOrderByEndDateAsc("ACTIVE", now, PageRequest.of(0, 100));
+        List<UserSubscription> scheduledCandidates = subscriptionRepository
+                .findByStatusAndStartDateLessThanEqualOrderByStartDateAsc(
+                        "SCHEDULED",
+                        now,
+                        PageRequest.of(0, 100)
+                );
+        Set<String> candidateUserIds = new LinkedHashSet<>();
+        activeCandidates.forEach(candidate -> candidateUserIds.add(requireUuid(candidate.getUserId())));
+        scheduledCandidates.forEach(candidate -> candidateUserIds.add(requireUuid(candidate.getUserId())));
         Set<String> affectedUserIds = new LinkedHashSet<>();
-        List<Map<String, Object>> expirationEvents = new ArrayList<>();
+        int expiredCount = 0;
 
-        for (UserSubscription candidate : candidates) {
-            String userId = requireUuid(candidate.getUserId());
+        for (String userId : candidateUserIds) {
             userLockRepository.lockUser(userId);
-            UserSubscription subscription = subscriptionRepository.findByIdForUpdate(candidate.getId())
-                    .orElse(null);
-            if (subscription == null || !"ACTIVE".equals(subscription.getStatus())
-                    || subscription.getEndDate() == null || !subscription.getEndDate().isBefore(now)) {
-                continue;
-            }
-
-            subscription.setStatus("EXPIRED");
-            subscriptionRepository.save(subscription);
-            affectedUserIds.add(userId);
-
-            Map<String, Object> eventData = new LinkedHashMap<>();
-            eventData.put("userId", userId);
-            eventData.put("subscriptionId", subscription.getId());
-            eventData.put("tierId", subscription.getTier().getId());
-            eventData.put("tierCode", subscription.getTier().getCode());
-            eventData.put("status", "EXPIRED");
-            eventData.put("expiresAt", subscription.getEndDate().toInstant(ZoneOffset.UTC).toString());
-            expirationEvents.add(eventData);
+            SubscriptionProgress progress = advanceUserSubscriptionLocked(userId, now);
+            PriorityProgress priority = prioritizeAfterAdvance(userId, now, progress);
+            queuePriorityEventIfNeeded(userId, progress, priority);
+            if (progress.changed() || priority.changed()) affectedUserIds.add(userId);
+            expiredCount += progress.expiredCount();
         }
 
-        expirationEvents.forEach(data -> queueSubscriptionEvent(
-                "SUBSCRIPTION_EXPIRED", (String) data.get("userId"), data));
         afterCommit(() -> affectedUserIds.forEach(this::refreshUserTierCache));
-        return expirationEvents.size();
+        return expiredCount;
+    }
+
+    private SubscriptionProgress advanceUserSubscriptionLocked(String userId, LocalDateTime now) {
+        boolean changed = false;
+        int expiredCount = 0;
+        List<UserSubscription> activeSubscriptions =
+                subscriptionRepository.findByUserIdAndStatusForUpdate(userId, "ACTIVE");
+
+        for (UserSubscription subscription : activeSubscriptions) {
+            if (subscription.getEndDate() != null && !subscription.getEndDate().isAfter(now)) {
+                subscription.setStatus("EXPIRED");
+                subscriptionRepository.save(subscription);
+                queueSubscriptionEvent("SUBSCRIPTION_EXPIRED", userId, subscriptionEventData(subscription));
+                changed = true;
+                expiredCount++;
+            }
+        }
+
+        boolean hasCurrentSubscription = activeSubscriptions.stream()
+                .anyMatch(subscription -> "ACTIVE".equals(subscription.getStatus())
+                        && subscription.getEndDate() != null
+                        && subscription.getEndDate().isAfter(now));
+        if (hasCurrentSubscription) {
+            return new SubscriptionProgress(expiredCount, changed, null);
+        }
+
+        List<UserSubscription> scheduledSubscriptions = new ArrayList<>(
+                subscriptionRepository.findByUserIdAndStatusOrderByStartDateForUpdate(userId, "SCHEDULED")
+        );
+        if (scheduledSubscriptions.isEmpty()
+                || scheduledSubscriptions.stream().noneMatch(subscription ->
+                        !subscription.getStartDate().isAfter(now))) {
+            return new SubscriptionProgress(expiredCount, changed, null);
+        }
+
+        scheduledSubscriptions.sort(subscriptionPriorityComparator());
+        UserSubscription nextSubscription = scheduledSubscriptions.get(0);
+        LocalDateTime nextStart = now;
+
+        for (int index = 0; index < scheduledSubscriptions.size(); index++) {
+            UserSubscription scheduled = scheduledSubscriptions.get(index);
+            Duration duration = subscriptionDuration(scheduled);
+            scheduled.setStartDate(nextStart);
+            scheduled.setEndDate(nextStart.plus(duration));
+            if (index == 0) scheduled.setStatus("ACTIVE");
+            nextStart = scheduled.getEndDate();
+        }
+        subscriptionRepository.saveAll(scheduledSubscriptions);
+        return new SubscriptionProgress(expiredCount, true, nextSubscription);
+    }
+
+    private PriorityProgress prioritizeSubscriptionsLocked(String userId, LocalDateTime now) {
+        return prioritizeSubscriptionsLocked(
+                now,
+                subscriptionRepository.findByUserIdAndStatusForUpdate(userId, "ACTIVE"),
+                subscriptionRepository.findByUserIdAndStatusOrderByStartDateForUpdate(userId, "SCHEDULED")
+        );
+    }
+
+    private PriorityProgress prioritizeAfterAdvance(
+            String userId,
+            LocalDateTime now,
+            SubscriptionProgress progress
+    ) {
+        if (progress.activatedSubscription() != null) {
+            return new PriorityProgress(false, false, progress.activatedSubscription());
+        }
+        return prioritizeSubscriptionsLocked(userId, now);
+    }
+
+    private PriorityProgress prioritizeSubscriptionsLocked(
+            LocalDateTime now,
+            List<UserSubscription> activeRows,
+            List<UserSubscription> scheduledRows
+    ) {
+        List<UserSubscription> active = activeRows.stream()
+                .filter(subscription -> "ACTIVE".equals(subscription.getStatus())
+                        && subscription.getEndDate() != null
+                        && subscription.getEndDate().isAfter(now))
+                .toList();
+        List<UserSubscription> scheduled = scheduledRows.stream()
+                .filter(subscription -> "SCHEDULED".equals(subscription.getStatus()))
+                .toList();
+        List<UserSubscription> candidates = new ArrayList<>(active);
+        candidates.addAll(scheduled);
+        if (candidates.isEmpty()) {
+            return new PriorityProgress(false, false, null);
+        }
+
+        Map<UserSubscription, Duration> durations = new LinkedHashMap<>();
+        for (UserSubscription subscription : active) {
+            durations.put(subscription, Duration.between(now, subscription.getEndDate()));
+        }
+        for (UserSubscription subscription : scheduled) {
+            durations.put(subscription, subscriptionDuration(subscription));
+        }
+
+        candidates.sort(subscriptionPriorityComparator());
+        UserSubscription previousActive = active.isEmpty() ? null : active.get(0);
+        UserSubscription desiredActive = active.isEmpty() ? null : candidates.get(0);
+        boolean keepCurrentActive = active.size() == 1 && desiredActive == previousActive;
+        List<UserSubscription> changedSubscriptions = new ArrayList<>();
+
+        if (keepCurrentActive) {
+            LocalDateTime nextStart = previousActive.getEndDate();
+            for (UserSubscription subscription : candidates) {
+                if (subscription == previousActive) continue;
+                Duration duration = durations.get(subscription);
+                LocalDateTime nextEnd = nextStart.plus(duration);
+                if (!"SCHEDULED".equals(subscription.getStatus())
+                        || !nextStart.equals(subscription.getStartDate())
+                        || !nextEnd.equals(subscription.getEndDate())) {
+                    subscription.setStatus("SCHEDULED");
+                    subscription.setStartDate(nextStart);
+                    subscription.setEndDate(nextEnd);
+                    changedSubscriptions.add(subscription);
+                }
+                nextStart = nextEnd;
+            }
+        } else if (!active.isEmpty()) {
+            LocalDateTime nextStart = now;
+            for (int index = 0; index < candidates.size(); index++) {
+                UserSubscription subscription = candidates.get(index);
+                Duration duration = durations.get(subscription);
+                LocalDateTime nextEnd = nextStart.plus(duration);
+                String desiredStatus = index == 0 ? "ACTIVE" : "SCHEDULED";
+                if (!desiredStatus.equals(subscription.getStatus())
+                        || !nextStart.equals(subscription.getStartDate())
+                        || !nextEnd.equals(subscription.getEndDate())) {
+                    subscription.setStatus(desiredStatus);
+                    subscription.setStartDate(nextStart);
+                    subscription.setEndDate(nextEnd);
+                    changedSubscriptions.add(subscription);
+                }
+                nextStart = nextEnd;
+            }
+        } else {
+            LocalDateTime nextStart = scheduled.stream()
+                    .map(UserSubscription::getStartDate)
+                    .min(Comparator.naturalOrder())
+                    .orElse(now);
+            for (UserSubscription subscription : candidates) {
+                Duration duration = durations.get(subscription);
+                LocalDateTime nextEnd = nextStart.plus(duration);
+                if (!nextStart.equals(subscription.getStartDate())
+                        || !nextEnd.equals(subscription.getEndDate())) {
+                    subscription.setStartDate(nextStart);
+                    subscription.setEndDate(nextEnd);
+                    changedSubscriptions.add(subscription);
+                }
+                nextStart = nextEnd;
+            }
+        }
+
+        if (!changedSubscriptions.isEmpty()) {
+            subscriptionRepository.saveAll(changedSubscriptions);
+        }
+        boolean activeChanged = !active.isEmpty()
+                && (active.size() != 1 || desiredActive != previousActive);
+        return new PriorityProgress(!changedSubscriptions.isEmpty(), activeChanged, desiredActive);
+    }
+
+    private Comparator<UserSubscription> subscriptionPriorityComparator() {
+        return Comparator.comparingInt(this::tierPriority)
+                .reversed()
+                .thenComparing(
+                        UserSubscription::getCreatedAt,
+                        Comparator.nullsLast(Comparator.naturalOrder())
+                )
+                .thenComparing(
+                        UserSubscription::getId,
+                        Comparator.nullsLast(Comparator.naturalOrder())
+                );
+    }
+
+    private int tierPriority(UserSubscription subscription) {
+        String tierCode = subscription.getTier().getCode();
+        if (tierCode == null) return -1;
+        return TIER_PRIORITIES.getOrDefault(tierCode.toUpperCase(Locale.ROOT), -1);
+    }
+
+    private Duration subscriptionDuration(UserSubscription subscription) {
+        if (subscription.getStartDate() == null
+                || subscription.getEndDate() == null
+                || !subscription.getEndDate().isAfter(subscription.getStartDate())) {
+            throw new IllegalStateException(
+                    "Subscription " + subscription.getId() + " has an invalid entitlement period"
+            );
+        }
+        return Duration.between(subscription.getStartDate(), subscription.getEndDate());
+    }
+
+    private void queuePriorityEventIfNeeded(
+            String userId,
+            SubscriptionProgress progress,
+            PriorityProgress priority
+    ) {
+        if (priority.activeSubscription() != null
+                && (progress.activatedSubscription() != null || priority.activeChanged())) {
+            queueSubscriptionEvent(
+                    "TIER_UPGRADED",
+                    userId,
+                    subscriptionEventData(priority.activeSubscription())
+            );
+        }
+    }
+
+    private void shiftScheduledSubscriptions(List<UserSubscription> scheduledSubscriptions, Duration duration) {
+        for (UserSubscription scheduled : scheduledSubscriptions) {
+            scheduled.setStartDate(scheduled.getStartDate().plus(duration));
+            scheduled.setEndDate(scheduled.getEndDate().plus(duration));
+        }
+    }
+
+    private Map<String, Object> subscriptionEventData(UserSubscription subscription) {
+        return subscriptionEventData(subscription, null);
+    }
+
+    private Map<String, Object> subscriptionEventData(UserSubscription subscription, Long orderCode) {
+        Map<String, Object> eventData = new LinkedHashMap<>();
+        eventData.put("userId", subscription.getUserId());
+        eventData.put("subscriptionId", subscription.getId());
+        eventData.put("tierId", subscription.getTier().getId());
+        eventData.put("tierCode", subscription.getTier().getCode());
+        eventData.put("tierName", subscription.getTier().getName());
+        eventData.put("status", subscription.getStatus());
+        eventData.put("autoRenew", subscription.getAutoRenew());
+        eventData.put("startDate", subscription.getStartDate().toString());
+        eventData.put("endDate", subscription.getEndDate().toString());
+        eventData.put("expiresAt", subscription.getEndDate().toInstant(ZoneOffset.UTC).toString());
+        if (orderCode != null) eventData.put("orderCode", orderCode);
+        return eventData;
     }
 
     public void refreshUserTierCacheAfterCommit(String userId) {
@@ -305,5 +579,19 @@ public class SubscriptionService {
 
     private LocalDateTime nowUtc() {
         return LocalDateTime.now(ZoneOffset.UTC);
+    }
+
+    private record SubscriptionProgress(
+            int expiredCount,
+            boolean changed,
+            UserSubscription activatedSubscription
+    ) {
+    }
+
+    private record PriorityProgress(
+            boolean changed,
+            boolean activeChanged,
+            UserSubscription activeSubscription
+    ) {
     }
 }

@@ -38,11 +38,27 @@ public class PaymentController {
             @PathVariable Long orderCode,
             @RequestHeader("x-user-id") String userId,
             @RequestHeader(value = "x-user-role", required = false) String userRole,
-            @RequestHeader(value = "x-user-roles", required = false) String userRoles) {
+            @RequestHeader(value = "x-user-roles", required = false) String userRoles,
+            @RequestParam(defaultValue = "false") boolean verifyProvider) {
         Optional<PaymentTransactionResponse> payment =
-                paymentService.getPayment(orderCode, userId, PaymentSecurity.hasAdminRole(userRole, userRoles));
+                paymentService.getPayment(
+                        orderCode,
+                        userId,
+                        PaymentSecurity.hasAdminRole(userRole, userRoles),
+                        verifyProvider
+                );
         return payment
                 .map(response -> ResponseEntity.ok(ApiResponse.ok(response)))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(ApiResponse.error(404, "Payment not found")));
+    }
+
+    @PostMapping("/{orderCode}/cancel")
+    public ResponseEntity<ApiResponse<PaymentTransactionResponse>> cancelPayment(
+            @PathVariable Long orderCode,
+            @RequestHeader("x-user-id") String userId) {
+        return paymentService.cancelPayment(orderCode, userId)
+                .map(response -> ResponseEntity.ok(ApiResponse.ok(response, "Payment cancellation processed")))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(ApiResponse.error(404, "Payment not found")));
     }

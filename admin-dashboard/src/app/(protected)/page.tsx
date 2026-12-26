@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Sidebar, TabKey } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
@@ -18,6 +18,19 @@ import { UserStatus, SubscriptionTier } from "@/types/admin";
 import { toast } from "sonner";
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "loccoc-admin-sidebar-collapsed";
+const LIVE_REFRESH_INTERVAL_MS = 15_000;
+const TAB_KEYS = [
+  "overview",
+  "users",
+  "tiers",
+  "payments",
+  "audit",
+  "system",
+] satisfies readonly TabKey[];
+
+function isTabKey(value: string | null): value is TabKey {
+  return value !== null && TAB_KEYS.some((tab) => tab === value);
+}
 
 export default function AdminDashboardPage() {
   const [currentTab, setCurrentTab] = useState<TabKey>("overview");
@@ -35,6 +48,18 @@ export default function AdminDashboardPage() {
       window.location.replace("/login");
     }
   }, [status]);
+
+  useEffect(() => {
+    let frameId: number | undefined;
+    const savedTab = new URLSearchParams(window.location.search).get("tab");
+    if (isTabKey(savedTab)) {
+      frameId = window.requestAnimationFrame(() => setCurrentTab(savedTab));
+    }
+
+    return () => {
+      if (frameId !== undefined) window.cancelAnimationFrame(frameId);
+    };
+  }, []);
 
   useEffect(() => {
     let savedCollapsedPreference: boolean | undefined;
@@ -81,53 +106,90 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Queries using TanStack Query
-  const { data: kpis, isLoading: kpisLoading, error: kpisError, refetch: refetchKpis } = useQuery({
-    queryKey: ["kpis", useLiveApi],
-    queryFn: () => AdminApi.getKpis(useLiveApi),
-    enabled: status === "authenticated",
-  });
+  const handleTabChange = (tab: TabKey) => {
+    setCurrentTab(tab);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  };
 
-  const { data: revenueChart } = useQuery({
-    queryKey: ["revenueChart", useLiveApi],
-    queryFn: () => AdminApi.getRevenueChart(useLiveApi),
+  const liveRefreshOptions = useLiveApi
+    ? {
+        refetchInterval: LIVE_REFRESH_INTERVAL_MS,
+        refetchIntervalInBackground: false,
+        refetchOnWindowFocus: "always" as const,
+      }
+    : {};
+
+  // Queries using TanStack Query
+  const {
+    data: dashboardOverview,
+    isLoading: kpisLoading,
+    error: kpisError,
+    refetch: refetchKpis,
+  } = useQuery({
+    queryKey: ["dashboardOverview", useLiveApi],
+    queryFn: () => AdminApi.getDashboardOverview(useLiveApi),
     enabled: status === "authenticated",
+    ...liveRefreshOptions,
   });
+  const kpis = dashboardOverview?.kpis;
+  const revenueChart = dashboardOverview?.revenueChart;
 
   const { data: users = [], error: usersError, refetch: refetchUsers } = useQuery({
     queryKey: ["users", useLiveApi],
     queryFn: () => AdminApi.getUsers(useLiveApi),
     enabled: status === "authenticated",
+    ...liveRefreshOptions,
   });
 
   const { data: tiers = [], error: tiersError, refetch: refetchTiers } = useQuery({
     queryKey: ["tiers", useLiveApi],
     queryFn: () => AdminApi.getTiers(useLiveApi),
     enabled: status === "authenticated",
+    ...liveRefreshOptions,
   });
 
   const { data: transactions = [], error: transactionsError, refetch: refetchTransactions } = useQuery({
     queryKey: ["transactions", useLiveApi],
     queryFn: () => AdminApi.getTransactions(useLiveApi),
     enabled: status === "authenticated",
+    ...liveRefreshOptions,
   });
 
   const { data: auditLogs = [], error: auditLogsError, refetch: refetchAuditLogs } = useQuery({
     queryKey: ["auditLogs", useLiveApi],
     queryFn: () => AdminApi.getAuditLogs(useLiveApi),
     enabled: status === "authenticated",
+    ...liveRefreshOptions,
   });
 
   const { data: services = [], error: servicesError, refetch: refetchServices } = useQuery({
-    queryKey: ["services"],
-    queryFn: () => AdminApi.getServicesHealth(),
+    queryKey: ["services", useLiveApi],
+    queryFn: () => AdminApi.getServicesHealth(useLiveApi),
     enabled: status === "authenticated",
+    ...liveRefreshOptions,
   });
+
+  const displayTransactions = useMemo(() => transactions.map((transaction) => {
+    const account = users.find((user) => user.id === transaction.userId);
+    const tier = tiers.find((item) => item.id === transaction.tierId);
+    return {
+      ...transaction,
+      userName: account
+        ? `${account.fullName} (${account.username})`
+        : transaction.userId
+          ? "Người dùng chưa tra cứu"
+          : "Người dùng",
+      userEmail: account?.email ?? "",
+      tierName: tier?.name ?? "Gói dịch vụ",
+    };
+  }), [transactions, users, tiers]);
 
   // Mutations
   const updateUserMutation = useMutation({
     mutationFn: ({ userId, status }: { userId: string; status: UserStatus }) =>
-      AdminApi.updateUserStatus(userId, status),
+      AdminApi.updateUserStatus(userId, status, useLiveApi),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       queryClient.invalidateQueries({ queryKey: ["auditLogs"] });
@@ -139,7 +201,16 @@ export default function AdminDashboardPage() {
       AdminApi.saveTier(tier, useLiveApi),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tiers"] });
-      queryClient.invalidateQueries({ queryKey: ["kpis"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboardOverview"] });
+    },
+  });
+
+  const setTierActiveMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      AdminApi.setTierActive(id, isActive, useLiveApi),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tiers"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboardOverview"] });
     },
   });
 
@@ -200,11 +271,11 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="dashboard-root flex min-h-screen w-full bg-white text-slate-900">
+    <div className="dashboard-root flex min-h-screen w-full flex-col bg-white text-slate-900 md:flex-row">
       {/* Sidebar */}
       <Sidebar
         currentTab={currentTab}
-        onTabChange={(tab) => setCurrentTab(tab)}
+        onTabChange={handleTabChange}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={handleToggleSidebar}
         isTransitionDisabled={!sidebarPreferenceLoaded}
@@ -233,13 +304,6 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {useLiveApi && (
-            <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
-              Live Gateway đang được chọn. Biểu đồ doanh thu, trạng thái dịch vụ và cập nhật trạng thái người dùng
-              chưa có API; cấu hình gói cước được lưu qua API thật. Dữ liệu mẫu sẽ được ghi rõ <span className="font-semibold">Dữ liệu demo</span>.
-            </div>
-          )}
-
           {currentTabError && (
             <TabApiError
               error={currentTabError}
@@ -253,9 +317,9 @@ export default function AdminDashboardPage() {
             <OverviewTab
               kpis={kpis}
               tiers={tiers}
-              transactions={transactions}
-              revenueChart={revenueChart}
-              onNavigateTab={(tab) => setCurrentTab(tab)}
+              transactions={displayTransactions}
+              revenueChart={revenueChart ?? []}
+              onNavigateTab={handleTabChange}
             />
           )}
 
@@ -263,9 +327,6 @@ export default function AdminDashboardPage() {
             <UsersTab
               users={users}
               onUpdateStatus={async (userId, status) => {
-                if (useLiveApi) {
-                  throw new Error("User status changes are not available in the live API.");
-                }
                 await updateUserMutation.mutateAsync({ userId, status });
               }}
             />
@@ -277,11 +338,14 @@ export default function AdminDashboardPage() {
               onSaveTier={async (tier) => {
                 await saveTierMutation.mutateAsync(tier);
               }}
+              onSetTierActive={async (id, isActive) => {
+                await setTierActiveMutation.mutateAsync({ id, isActive });
+              }}
             />
           )}
 
           {!currentTabError && currentTab === "payments" && (
-            <PaymentsTab transactions={transactions} />
+            <PaymentsTab transactions={displayTransactions} />
           )}
 
           {!currentTabError && currentTab === "audit" && (
@@ -289,7 +353,7 @@ export default function AdminDashboardPage() {
           )}
 
           {!currentTabError && currentTab === "system" && (
-            <SystemTab services={services} />
+            <SystemTab services={services} useLiveApi={useLiveApi} />
           )}
         </main>
       </div>
@@ -298,9 +362,9 @@ export default function AdminDashboardPage() {
       <CommandMenu
         isOpen={isCommandOpen}
         onClose={() => setIsCommandOpen(false)}
-        onSelectTab={(tab) => setCurrentTab(tab)}
+        onSelectTab={handleTabChange}
         onOpenCreateTier={() => {
-          setCurrentTab("tiers");
+          handleTabChange("tiers");
         }}
       />
 

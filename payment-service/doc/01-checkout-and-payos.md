@@ -15,7 +15,7 @@ Implementation hiện tại sử dụng `Idempotency-Key` theo user UUID, cấp 
 - Request body: `{"tierId": <integer>}`; tierId bắt buộc, dương và là ID Tier nội bộ.
 - Header `Idempotency-Key`: bắt buộc cho checkout tạo mới, opaque token do client sinh; giới hạn độ dài/ký tự theo DTO. Phạm vi duy nhất là user UUID + key. Cùng key cùng payload trả lại kết quả/order hiện có; cùng key khác tier trả `409 Conflict`.
 - Server tự đọc Tier và giá. Client không được gửi `amount`, currency, orderCode, userId, `returnUrl` hay `cancelUrl`.
-- Thành công: HTTP 200 với `ApiResponse<CheckoutResponse>` gồm `orderCode`, `checkoutUrl`, `qrCode`, amount chính xác và description. Không lưu hoặc log QR/link nhạy cảm ngoài nhu cầu cần thiết.
+- Thành công: HTTP 200 với `ApiResponse<CheckoutResponse>` gồm `orderCode`, `checkoutUrl`, `qrCode`, amount chính xác, description và `expiresAt` (ISO-8601 UTC). Không lưu hoặc log QR/link nhạy cảm ngoài nhu cầu cần thiết.
 - Tier không tồn tại/không active/giá không hợp lệ: 400 hoặc mã nghiệp vụ đã thống nhất; không gọi PayOS.
 - Order generation conflict/idempotency conflict: 409.
 - PayOS không sẵn sàng: 502/503 hoặc lỗi an toàn theo chuẩn API; trạng thái transaction được lưu `FAILED`.
@@ -31,12 +31,14 @@ Implementation hiện tại sử dụng `Idempotency-Key` theo user UUID, cấp 
 5. Sinh orderCode qua generator nguyên tử, an toàn đa instance/restart, nằm trong giới hạn PayOS. Unique constraint trong DB là bắt buộc; nếu collision phát hiện được, retry generator có giới hạn hoặc trả lỗi an toàn.
 6. Trong transaction ngắn, lưu `payment_transactions` với `PENDING`, `PAYOS`, amount server-derived, `user_id` UUID, `tier_id`, `order_code`, idempotency key. Commit trước khi gọi mạng nếu design dùng hai pha.
 7. Gọi PayOS với amount chính xác, description theo giới hạn provider và URLs đã cấu hình trên server. Timeout/retry phải được thiết kế để không tạo hai payment link ngoài ý muốn.
-8. Nếu PayOS tạo link thành công, cập nhật thông tin provider cần đối soát (nếu schema hỗ trợ) trong transaction ngắn, trả response.
+8. Link PayOS có `expiredAt` bằng thời điểm tạo checkout + 15 phút; lưu cùng thời điểm vào `payment_transactions.expires_at`. Nếu PayOS tạo link thành công, cập nhật thông tin provider cần đối soát (nếu schema hỗ trợ) trong transaction ngắn, trả response.
 9. Nếu PayOS lỗi/time out:
    - Cập nhật transaction thành `FAILED` bằng transaction độc lập (ví dụ bean/service dùng `Propagation.REQUIRES_NEW`) hoặc một transaction bền vững tương đương.
    - Commit FAILED trước khi propagate lỗi ra HTTP.
    - Không đặt `FAILED` rồi throw trong cùng transaction bị rollback.
    - Nếu provider timeout mơ hồ (không biết link đã tạo chưa), không tạo order mới khi retry cùng key; reconcile order với PayOS trước.
+
+   `PAYMENT_CHECKOUT_EXPIRATION_MINUTES` cấu hình thời hạn (mặc định 15); `PAYMENT_CHECKOUT_EXPIRY_SCAN_DELAY_MS` điều chỉnh chu kỳ quét (mặc định 10 giây). Scheduler chuyển PENDING quá hạn thành FAILED; khi đọc order PENDING đã đến hạn, Payment Service kiểm tra PayOS trước và chỉ đánh FAILED nếu provider chưa báo PAID. Một SUCCESS webhook đã được PayOS xác thực vẫn được xử lý nếu tới sau khi job timeout đã ghi FAILED.
 
 Không giữ một transaction DB dài mở trong suốt lời gọi HTTP PayOS. Cần xác định rõ xử lý crash sau khi lưu `PENDING` nhưng trước/sau khi PayOS trả link: retry idempotency hoặc job reconciliation phải xử lý các đơn pending quá hạn.
 
@@ -68,6 +70,7 @@ Yêu cầu khi vận hành/mở rộng:
 - Mặc định loại FREE và mọi Tier có `price <= 0` khỏi danh sách checkoutable; nếu giao diện cần hiển thị FREE, có thể trả riêng theo contract nhưng checkout vẫn phải từ chối.
 - Chỉ trả các trường công khai như `id`, `code`, `name`, description, price, duration, limits/features theo quyết định sản phẩm. Không trả dữ liệu nội bộ hoặc audit.
 - Nguồn catalog cập nhật từ topic `tier.events`; không query `admin_db`.
+- Khi nhận `TIER_CATALOG_SNAPSHOT`, đối chiếu toàn bộ catalog với Admin, cập nhật Tier theo ID và vô hiệu hóa mềm mọi Tier Payment-only không còn trong Admin; không xóa cứng để bảo toàn lịch sử giao dịch.
 
 ## 6. Trạng thái checkout/API read
 
@@ -76,7 +79,15 @@ Yêu cầu khi vận hành/mở rộng:
 - Chỉ trả giao dịch nếu `payment_transactions.user_id` khớp UUID caller.
 - Response tối thiểu: orderCode, amount, status, provider, createdAt/updatedAt, paymentReference nếu an toàn; không trả secret hay raw webhook.
 - Order không tồn tại hoặc thuộc user khác: trả 404 để tránh dò giao dịch.
-- Đọc không được tự biến một transaction `PENDING` thành `SUCCESS`; chỉ webhook xác thực/reconciliation mới được quyết định settlement.
+- Response có `expiresAt` để client hiển thị đồng hồ. Đọc không được tự biến transaction `PENDING` thành `SUCCESS`; chỉ webhook xác thực/reconciliation mới quyết định settlement. Khi transaction đã quá hạn, kiểm tra trạng thái PayOS trước khi đánh dấu FAILED.
+
+### `POST /payments/{orderCode}/cancel`
+
+- Chỉ user sở hữu giao dịch mới được hủy; order không tồn tại hoặc thuộc user khác trả 404.
+- Payment Service kiểm tra trạng thái mới nhất từ PayOS trước. Chỉ gửi yêu cầu hủy khi PayOS vẫn báo `PENDING`; nếu đã thanh toán thì reconcile theo trạng thái thật, không báo hủy thành công.
+- Chỉ chuyển giao dịch cục bộ sang `CANCELLED` khi PayOS xác nhận trạng thái `CANCELLED`. Trạng thái `EXPIRED`/`FAILED` được đồng bộ thành `FAILED`; trạng thái đang xử lý được trả về dưới dạng conflict để client tiếp tục kiểm tra.
+- Nếu phản hồi hủy bị lỗi, service truy vấn lại PayOS để xử lý race giữa thanh toán và hủy; lỗi không được biến thành kết quả hủy thành công giả.
+- Ứng dụng yêu cầu xác nhận rõ ràng trước khi gọi API. Nút quay lại chỉ điều hướng khỏi màn hình, không thay thế thao tác hủy.
 
 ### `GET /payments/history`
 
@@ -97,6 +108,8 @@ Yêu cầu khi vận hành/mở rộng:
 - FREE và `price <= 0` không gọi PayOS, không lưu PENDING.
 - Giá decimal không hợp lệ bị reject thay vì truncate.
 - Hai checkout song song nhận orderCode khác nhau; same idempotency key không tạo order/link thứ hai.
+- Hủy chỉ ảnh hưởng giao dịch của caller; không thể hủy giao dịch đã PAID hoặc trạng thái PayOS còn đang xử lý.
+- PayOS xác nhận CANCELLED mới cho phép chuyển PENDING cục bộ sang CANCELLED; webhook SUCCESS hợp lệ đến trễ vẫn phải được xử lý.
 - PayOS success lưu/return cùng order; provider throw làm trạng thái FAILED tồn tại sau exception.
 - Provider timeout không gây duplicate order khi client retry.
 - Không cho xem order của user khác; history chỉ chứa caller's UUID và phân trang.

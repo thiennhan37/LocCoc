@@ -39,5 +39,8 @@ payos:
   cancel-url: ${PAYOS_CANCEL_URL:loccoc://payment/result?status=cancel}
 
 payment:
+  checkout:
+    expiration-minutes: ${PAYMENT_CHECKOUT_EXPIRATION_MINUTES:15}
+    expiry-scan-delay-ms: ${PAYMENT_CHECKOUT_EXPIRY_SCAN_DELAY_MS:10000}
   security:
     internal-gateway-secret: ${PAYMENT_INTERNAL_GATEWAY_SECRET:}

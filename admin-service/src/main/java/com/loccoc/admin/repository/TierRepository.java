@@ -18,11 +18,11 @@ public interface TierRepository extends JpaRepository<Tier, Long> {
     long countByIsActiveTrue();
 
     @Query("""
-            SELECT t.code, t.name, t.price, COUNT(s)
+            SELECT t.code, t.name, t.price, COUNT(s), t.durationDays, t.isActive
             FROM Tier t
             LEFT JOIN UserSubscription s
                 ON s.tier.id = t.id AND s.status = 'ACTIVE' AND s.endDate > :now
-            GROUP BY t.id, t.code, t.name, t.price
+            GROUP BY t.id, t.code, t.name, t.price, t.durationDays, t.isActive
             ORDER BY t.id
             """)
     List<Object[]> countCurrentActiveSubscriptionsByTier(@Param("now") LocalDateTime now);

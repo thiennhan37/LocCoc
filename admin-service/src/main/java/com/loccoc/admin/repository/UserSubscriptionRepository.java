@@ -20,6 +20,10 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
 
     Optional<UserSubscription> findFirstByUserIdAndStatusOrderByCreatedAtDesc(String userId, String status);
 
+    Optional<UserSubscription> findByPaymentSubscriptionId(Long paymentSubscriptionId);
+
+    List<UserSubscription> findByUserIdAndStatus(String userId, String status);
+
     Page<UserSubscription> findByStatus(String status, Pageable pageable);
 
     Page<UserSubscription> findByTierCode(String tierCode, Pageable pageable);
@@ -27,6 +31,17 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
     Page<UserSubscription> findByStatusAndTierCode(String status, String tierCode, Pageable pageable);
 
     long countByStatusAndEndDateAfter(String status, LocalDateTime now);
+
+    @Query("""
+            SELECT COUNT(s)
+            FROM UserSubscription s
+            JOIN s.tier t
+            WHERE s.status = 'ACTIVE'
+              AND s.endDate > :now
+              AND t.price > 0
+              AND UPPER(t.code) <> 'FREE'
+            """)
+    long countCurrentActivePaidSubscriptions(@Param("now") LocalDateTime now);
 
     @Query("""
             SELECT COALESCE(SUM(t.price * 30 / t.durationDays), 0)

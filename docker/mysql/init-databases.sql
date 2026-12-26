@@ -2,14 +2,6 @@
 CREATE DATABASE IF NOT EXISTS `admin_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE DATABASE IF NOT EXISTS `payment_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE USER IF NOT EXISTS 'admin_user'@'%' IDENTIFIED BY 'admin_password';
-GRANT ALL PRIVILEGES ON `admin_db`.* TO 'admin_user'@'%';
-
-CREATE USER IF NOT EXISTS 'payment_user'@'%' IDENTIFIED BY 'payment_password';
-GRANT ALL PRIVILEGES ON `payment_db`.* TO 'payment_user'@'%';
-
-FLUSH PRIVILEGES;
-
 -- Use payment_db for core schema setup
 USE `payment_db`;
 
@@ -41,7 +33,8 @@ CREATE TABLE IF NOT EXISTS `user_subscriptions` (
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT `fk_sub_tier` FOREIGN KEY (`tier_id`) REFERENCES `tiers`(`id`),
     INDEX `idx_user_status` (`user_id`, `status`),
-    INDEX `idx_subscription_status_end_date` (`status`, `end_date`)
+    INDEX `idx_subscription_status_end_date` (`status`, `end_date`),
+    INDEX `idx_subscription_status_start_date` (`status`, `start_date`)
 );
 
 CREATE TABLE IF NOT EXISTS `subscription_user_locks` (
@@ -60,11 +53,13 @@ CREATE TABLE IF NOT EXISTS `payment_transactions` (
     `checkout_url` VARCHAR(1000) NULL,
     `qr_code` TEXT NULL,
     `status` VARCHAR(30) NOT NULL,
+    `expires_at` TIMESTAMP NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY `uk_payment_user_idempotency` (`user_id`, `idempotency_key`),
     INDEX `idx_user_id` (`user_id`),
-    INDEX `idx_payment_user_created_at` (`user_id`, `created_at`)
+    INDEX `idx_payment_user_created_at` (`user_id`, `created_at`),
+    INDEX `idx_payment_status_expires_at` (`status`, `expires_at`)
 );
 
 CREATE TABLE IF NOT EXISTS `payment_order_code_sequence` (
@@ -112,6 +107,7 @@ CREATE TABLE IF NOT EXISTS `tiers` (
 CREATE TABLE IF NOT EXISTS `user_subscriptions` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `user_id` VARCHAR(36) NOT NULL,
+    `payment_subscription_id` BIGINT NULL,
     `tier_id` BIGINT NOT NULL,
     `status` VARCHAR(30) NOT NULL,
     `start_date` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -121,7 +117,8 @@ CREATE TABLE IF NOT EXISTS `user_subscriptions` (
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT `fk_admin_sub_tier` FOREIGN KEY (`tier_id`) REFERENCES `tiers`(`id`),
-    INDEX `idx_admin_user_status` (`user_id`, `status`)
+    INDEX `idx_admin_user_status` (`user_id`, `status`),
+    UNIQUE INDEX `uk_admin_sub_payment_id` (`payment_subscription_id`)
 );
 
 CREATE TABLE IF NOT EXISTS `audit_logs` (
@@ -154,17 +151,25 @@ CREATE TABLE IF NOT EXISTS `system_reports` (
 
 -- Seed initial tiers in payment_db and admin_db
 USE `payment_db`;
-INSERT IGNORE INTO `tiers` (`id`, `code`, `name`, `description`, `price`, `duration_days`, `is_active`) 
+INSERT INTO `tiers` (`id`, `code`, `name`, `description`, `price`, `duration_days`, `is_active`)
 VALUES 
 (1, 'FREE', 'Gói Miễn Phí', 'Gói mặc định cho người dùng mới', 0.00, 3650, TRUE),
-(2, 'PRO', 'Gói Pro', 'Nâng cao hạn mức và tính năng đặc quyền', 1000.00, 30, TRUE),
-(3, 'VIP', 'Gói VIP', 'Không giới hạn tính năng và ưu tiên hỗ trợ 24/7', 2000.00, 30, TRUE);
+(2, 'PRO', 'Gói Pro', 'Nâng cao hạn mức và tính năng đặc quyền', 49000.00, 30, TRUE),
+(3, 'VIP', 'Gói VIP', 'Không giới hạn tính năng và ưu tiên hỗ trợ 24/7', 89000.00, 30, TRUE)
+ON DUPLICATE KEY UPDATE
+    `price` = VALUES(`price`),
+    `duration_days` = VALUES(`duration_days`),
+    `is_active` = VALUES(`is_active`);
 
 USE `admin_db`;
-INSERT IGNORE INTO `tiers` (`id`, `code`, `name`, `description`, `price`, `duration_days`, `is_active`) 
+INSERT INTO `tiers` (`id`, `code`, `name`, `description`, `price`, `duration_days`, `is_active`)
 VALUES 
 (1, 'FREE', 'Gói Miễn Phí', 'Gói mặc định cho người dùng mới', 0.00, 3650, TRUE),
-(2, 'PRO', 'Gói Pro', 'Nâng cao hạn mức và tính năng đặc quyền', 1000.00, 30, TRUE),
-(3, 'VIP', 'Gói VIP', 'Không giới hạn tính năng và ưu tiên hỗ trợ 24/7', 2000.00, 30, TRUE);
+(2, 'PRO', 'Gói Pro', 'Nâng cao hạn mức và tính năng đặc quyền', 49000.00, 30, TRUE),
+(3, 'VIP', 'Gói VIP', 'Không giới hạn tính năng và ưu tiên hỗ trợ 24/7', 89000.00, 30, TRUE)
+ON DUPLICATE KEY UPDATE
+    `price` = VALUES(`price`),
+    `duration_days` = VALUES(`duration_days`),
+    `is_active` = VALUES(`is_active`);
 
 

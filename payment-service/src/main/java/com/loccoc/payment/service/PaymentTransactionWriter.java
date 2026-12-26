@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -21,7 +23,8 @@ public class PaymentTransactionWriter {
             String userId,
             String idempotencyKey,
             Long tierId,
-            BigDecimal amount
+            BigDecimal amount,
+            Instant expiresAt
     ) {
         PaymentTransaction transaction = PaymentTransaction.builder()
                 .orderCode(orderCode)
@@ -31,6 +34,7 @@ public class PaymentTransactionWriter {
                 .amount(amount)
                 .status("PENDING")
                 .provider("PAYOS")
+                .expiresAt(expiresAt)
                 .build();
         return paymentRepository.saveAndFlush(transaction);
     }
@@ -54,5 +58,36 @@ public class PaymentTransactionWriter {
             transaction.setStatus("FAILED");
             paymentRepository.saveAndFlush(transaction);
         }
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int markExpired(Long transactionId, Instant now, LocalDateTime legacyCutoff) {
+        return paymentRepository.failPendingPaymentIfExpired(
+                transactionId,
+                now,
+                legacyCutoff,
+                LocalDateTime.now()
+        );
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int markExpiredPendingPayments(Instant now, LocalDateTime legacyCutoff) {
+        return paymentRepository.failExpiredPendingPayments(
+                now,
+                legacyCutoff,
+                LocalDateTime.now()
+        );
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int transitionPendingPaymentStatus(Long transactionId, String status) {
+        if (!"CANCELLED".equals(status) && !"FAILED".equals(status)) {
+            throw new IllegalArgumentException("Only CANCELLED or FAILED are valid pending payment transitions");
+        }
+        return paymentRepository.transitionPendingPaymentStatus(
+                transactionId,
+                status,
+                LocalDateTime.now()
+        );
     }
 }

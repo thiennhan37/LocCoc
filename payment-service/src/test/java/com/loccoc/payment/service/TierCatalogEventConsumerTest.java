@@ -1,6 +1,7 @@
 package com.loccoc.payment.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.loccoc.payment.model.entity.Tier;
 import com.loccoc.payment.repository.UserSubscriptionRepository;
 import com.loccoc.payment.repository.TierRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -77,6 +78,24 @@ class TierCatalogEventConsumerTest {
         assertThat(arguments.getValue()[7]).isEqualTo(false);
         assertThat(arguments.getValue()[8]).isEqualTo(42L);
         verify(subscriptionService).refreshUserTierCacheAfterCommit(USER_ID);
+    }
+
+    @Test
+    void deactivatesPaymentOnlyTiersWhenReconcilingAdminCatalogSnapshot() throws Exception {
+        Tier pro = Tier.builder().id(42L).code("PRO").isActive(true).build();
+        Tier enterprise = Tier.builder().id(99L).code("ENTERPRISE").isActive(true).build();
+        when(tierRepository.existsById(42L)).thenReturn(true);
+        when(tierRepository.findAll()).thenReturn(List.of(pro, enterprise));
+        when(jdbcTemplate.update(anyString(), any(Object[].class))).thenReturn(1);
+
+        consumer.consume(event(
+                "TIER_CATALOG_SNAPSHOT",
+                Map.of("tiers", List.of(tierData(42L, true)))
+        ));
+
+        ArgumentCaptor<Object[]> arguments = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).update(contains("WHERE id = ? AND is_active = TRUE"), arguments.capture());
+        assertThat(arguments.getValue()).containsExactly(99L);
     }
 
     @Test

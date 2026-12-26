@@ -30,14 +30,14 @@ interface HeaderProps {
 const TAB_TITLES: Record<TabKey, { title: string; subtitle: string }> = {
   overview: {
     title: "Tổng quan Nền tảng Khoảnh khắc LocCoc",
-    subtitle: "Moments, Friends, Live Widgets và doanh thu Gold/Plus qua PayOS",
+    subtitle: "Người dùng, gói hội viên, thanh toán PayOS và hoạt động nền tảng",
   },
   users: {
     title: "Quản lý Người dùng & Vòng Bạn Bè (IAM)",
     subtitle: "Danh sách tài khoản, username, số lượng bạn bè, số khoảnh khắc đã đăng và trạng thái",
   },
   tiers: {
-    title: "Quản lý Gói Nâng Cấp (LocCoc Gold / Plus)",
+    title: "Quản lý Gói hội viên",
     subtitle: "Cấu hình số lượng bạn bè, thời lượng video khoảnh khắc, Cloud Storage và quyền lợi hội viên",
   },
   payments: {
@@ -50,7 +50,7 @@ const TAB_TITLES: Record<TabKey, { title: string; subtitle: string }> = {
   },
   system: {
     title: "Trạng thái Hạ tầng Microservices",
-    subtitle: "Kiểm tra hạ tầng chưa nối API thật; số liệu hiển thị là Dữ liệu demo",
+    subtitle: "Trạng thái health của dịch vụ và hạ tầng",
   },
 };
 
@@ -115,7 +115,8 @@ export function Header({
         <button
           onClick={onRefreshData}
           disabled={isRefreshing}
-          title="Làm mới dữ liệu"
+          aria-label="Làm mới dữ liệu ngay"
+          title="Làm mới dữ liệu ngay"
           className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-slate-200 hover:text-slate-800"
         >
           <RefreshCw className={cn("h-4 w-4", isRefreshing && "animate-spin text-slate-600")} />

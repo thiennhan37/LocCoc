@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io' show SocketException;
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../auth/data/services/auth_api_client.dart';
 import '../../users/data/user_api_client.dart';
 import '../data/billing_api_client.dart';
 import '../data/payment_link_session.dart';
@@ -32,9 +35,12 @@ class PayOSCheckoutScreen extends StatefulWidget {
 class _PayOSCheckoutScreenState extends State<PayOSCheckoutScreen> {
   CheckoutResponseModel? _checkout;
   Timer? _pollTimer;
+  Timer? _countdownTimer;
+  Duration? _timeRemaining;
   String? _error;
   bool _creating = true;
   bool _checking = false;
+  bool _cancelling = false;
   bool _opening = false;
   bool _resultOpening = false;
   bool _externalResultReceived = false;
@@ -84,33 +90,62 @@ class _PayOSCheckoutScreenState extends State<PayOSCheckoutScreen> {
         _checkout = checkout;
         _creating = false;
       });
+      _startExpiryCountdown(checkout.expiresAt);
       await _checkPayment();
-      if (mounted && !_resultOpening && !_externalResultReceived) {
-        _pollTimer = Timer.periodic(
-          const Duration(seconds: 4),
-          (_) => unawaited(_checkPayment()),
-        );
-      }
+      _startPolling();
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _creating = false;
-        _error = userError(error);
+        _error = _paymentError(error);
       });
+    }
+  }
+
+  void _startExpiryCountdown(DateTime? expiresAt) {
+    if (expiresAt == null) return;
+    void updateRemaining() {
+      if (!mounted) return;
+      final remaining = expiresAt.difference(DateTime.now().toUtc());
+      setState(() {
+        _timeRemaining = remaining.isNegative ? Duration.zero : remaining;
+      });
+      if (remaining <= Duration.zero) {
+        _countdownTimer?.cancel();
+      }
+    }
+
+    updateRemaining();
+    if ((_timeRemaining ?? Duration.zero) > Duration.zero) {
+      _countdownTimer = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => updateRemaining(),
+      );
     }
   }
 
   Future<void> _checkPayment({bool manual = false}) async {
     final checkout = _checkout;
-    if (!mounted || checkout == null || _checking || _resultOpening) return;
+    if (!mounted ||
+        checkout == null ||
+        _checking ||
+        _cancelling ||
+        _resultOpening) {
+      return;
+    }
     if (!widget.account.isCurrent) {
-      setState(() => _error = 'Phiên đăng nhập đã thay đổi. Hãy đăng nhập lại.');
+      setState(
+        () => _error = 'Phiên đăng nhập đã thay đổi. Hãy đăng nhập lại.',
+      );
       _pollTimer?.cancel();
       return;
     }
     setState(() => _checking = true);
     try {
-      final payment = await widget.billing.getPayment(checkout.orderCode);
+      final payment = await widget.billing.getPayment(
+        checkout.orderCode,
+        verifyProvider: manual,
+      );
       if (!mounted) return;
       if (_error != null) setState(() => _error = null);
       if (payment.status != PaymentStatus.pending) {
@@ -118,14 +153,92 @@ class _PayOSCheckoutScreenState extends State<PayOSCheckoutScreen> {
       } else if (manual) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('PayOS chưa xác nhận giao dịch. Hãy đợi và kiểm tra lại.'),
+            content: Text(
+              'PayOS chưa xác nhận giao dịch. Hãy đợi và kiểm tra lại.',
+            ),
           ),
         );
       }
     } catch (error) {
-      if (mounted) setState(() => _error = userError(error));
+      if (mounted) setState(() => _error = _paymentError(error));
     } finally {
       if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  void _startPolling() {
+    if (!mounted ||
+        _checkout == null ||
+        _resultOpening ||
+        _externalResultReceived ||
+        _pollTimer?.isActive == true) {
+      return;
+    }
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) => unawaited(_checkPayment()),
+    );
+  }
+
+  Future<void> _cancelPayment() async {
+    final checkout = _checkout;
+    if (checkout == null || _checking || _cancelling || _resultOpening) return;
+
+    setState(() {
+      _cancelling = true;
+      _error = null;
+    });
+    _pollTimer?.cancel();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hủy giao dịch?'),
+        content: const Text(
+          'Mã thanh toán này sẽ bị đóng. Nếu bạn đã chuyển tiền, hãy chọn “Tiếp tục thanh toán” để hệ thống tiếp tục đối soát.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Tiếp tục thanh toán'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Hủy giao dịch'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (confirmed != true) {
+      setState(() => _cancelling = false);
+      _startPolling();
+      return;
+    }
+
+    try {
+      final payment = await widget.billing.cancelPayment(checkout.orderCode);
+      if (!mounted) return;
+      if (payment.status == PaymentStatus.pending) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'PayOS chưa xác nhận hủy giao dịch. Hệ thống vẫn đang kiểm tra trạng thái.',
+            ),
+          ),
+        );
+      } else {
+        _openResult(checkout.orderCode);
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = _paymentError(error));
+    } finally {
+      if (mounted) {
+        setState(() => _cancelling = false);
+        _startPolling();
+      }
     }
   }
 
@@ -161,7 +274,7 @@ class _PayOSCheckoutScreenState extends State<PayOSCheckoutScreen> {
         setState(() => _error = 'Không thể mở trang PayOS. Hãy thử lại.');
       }
     } catch (error) {
-      if (mounted) setState(() => _error = userError(error));
+      if (mounted) setState(() => _error = _paymentError(error));
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -170,6 +283,7 @@ class _PayOSCheckoutScreenState extends State<PayOSCheckoutScreen> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _countdownTimer?.cancel();
     _paymentLinks?.removeListener(_onPaymentLink);
     super.dispose();
   }
@@ -185,9 +299,9 @@ class _PayOSCheckoutScreenState extends State<PayOSCheckoutScreen> {
         children: [
           Text(
             widget.tier.name,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
@@ -217,6 +331,49 @@ class _PayOSCheckoutScreenState extends State<PayOSCheckoutScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text('Mã đơn hàng: ${checkout.orderCode}'),
+                    if (_timeRemaining != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.timer_outlined,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _timeRemaining == Duration.zero
+                                    ? 'Đã hết thời gian thanh toán; đang xác nhận trạng thái đơn hàng.'
+                                    : 'Thời gian thanh toán còn ${_formatCountdown(_timeRemaining!)}',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (checkout.expiresAt == null) ...[
+                      const SizedBox(height: 12),
+                      const _CheckoutError(
+                        message:
+                            'Máy chủ chưa gửi thời hạn thanh toán. Hãy khởi động lại Payment Service rồi tạo mã QR mới.',
+                      ),
+                    ],
                     if (qrPayload != null && qrPayload.isNotEmpty) ...[
                       const SizedBox(height: 20),
                       Container(
@@ -256,7 +413,9 @@ class _PayOSCheckoutScreenState extends State<PayOSCheckoutScreen> {
             FilledButton.icon(
               onPressed: _opening ? null : _openPayOS,
               icon: const Icon(Icons.open_in_new_rounded),
-              label: Text(_opening ? 'Đang mở PayOS...' : 'Mở trang thanh toán PayOS'),
+              label: Text(
+                _opening ? 'Đang mở PayOS...' : 'Mở trang thanh toán PayOS',
+              ),
             ),
             const SizedBox(height: 10),
             OutlinedButton(
@@ -264,6 +423,23 @@ class _PayOSCheckoutScreenState extends State<PayOSCheckoutScreen> {
                   ? null
                   : () => _checkPayment(manual: true),
               child: Text(_checking ? 'Đang kiểm tra...' : 'Tôi đã thanh toán'),
+            ),
+            const SizedBox(height: 4),
+            TextButton.icon(
+              onPressed: _checking || _cancelling || _resultOpening
+                  ? null
+                  : _cancelPayment,
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              icon: _cancelling
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.cancel_outlined),
+              label: Text(_cancelling ? 'Đang xử lý...' : 'Hủy giao dịch'),
             ),
             const SizedBox(height: 12),
             Row(
@@ -297,6 +473,30 @@ class _PayOSCheckoutScreenState extends State<PayOSCheckoutScreen> {
       ),
     );
   }
+}
+
+String _formatCountdown(Duration duration) {
+  final minutes = duration.inMinutes;
+  final seconds = duration.inSeconds.remainder(60);
+  return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+}
+
+String _paymentError(Object error) {
+  if (error is SocketException || error is http.ClientException) {
+    return 'Không kết nối được Gateway (cổng 8080). Hãy khởi động Gateway và Payment Service rồi thử lại.';
+  }
+  if (error is TimeoutException) {
+    return 'Kết nối thanh toán quá thời gian chờ. Hãy kiểm tra Gateway và Payment Service; yêu cầu có thể vẫn đang được xử lý.';
+  }
+  if (error is FormatException) {
+    return 'Phản hồi thanh toán không hợp lệ. Hãy kiểm tra phiên bản Gateway và Payment Service.';
+  }
+  if (error is AuthApiException && error.statusCode >= 500) {
+    return error.statusCode == 502 || error.statusCode == 503
+        ? 'PayOS hoặc Payment Service chưa thể tạo liên kết. Hãy kiểm tra cấu hình PayOS và log Payment Service.'
+        : 'Máy chủ thanh toán đang gặp lỗi. Hãy kiểm tra log Payment Service rồi thử lại.';
+  }
+  return userError(error);
 }
 
 class _CheckoutError extends StatelessWidget {

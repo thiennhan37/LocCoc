@@ -2,20 +2,16 @@
 
 import React, { useState } from "react";
 import {
-  CreditCard,
   Search,
-  Filter,
   CheckCircle2,
   Clock,
   AlertCircle,
   QrCode,
   ShieldCheck,
-  ExternalLink,
   Copy,
   Check,
-  RefreshCw,
 } from "lucide-react";
-import { PayOSTransaction, PaymentStatus } from "@/types/admin";
+import { PayOSTransaction } from "@/types/admin";
 import { formatVND, formatDate, cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -33,6 +29,7 @@ export function PaymentsTab({ transactions }: PaymentsTabProps) {
     const matchesSearch =
       tx.userName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       tx.userEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      tx.userId.toLowerCase().includes(searchTerm.toLowerCase()) ||
       tx.orderCode.toString().includes(searchTerm) ||
       (tx.payOsTransactionId && tx.payOsTransactionId.includes(searchTerm));
 
@@ -55,7 +52,7 @@ export function PaymentsTab({ transactions }: PaymentsTabProps) {
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600" />
           <input
             type="text"
-            placeholder="Tìm theo mã đơn hàng, tên người dùng hoặc email..."
+            placeholder="Tìm theo mã đơn, người dùng, email hoặc ID..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-4 text-xs text-slate-800 placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"

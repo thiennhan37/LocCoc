@@ -13,8 +13,7 @@ import {
   PayOSTransaction,
   AuditLogItem,
   ServiceHealth,
-  KpiSummary,
-  RevenueMetric,
+  DashboardOverviewData,
 } from "@/types/admin";
 import { authenticatedFetch } from "./auth-session";
 
@@ -26,7 +25,9 @@ class AdminApiError extends Error {
     status: number,
     message?: string,
   ) {
-    super(message || `Gateway không tải được ${path} (HTTP ${status}).`);
+    super(message
+      ? `${message} (${path}, HTTP ${status}).`
+      : `Gateway không tải được ${path} (HTTP ${status}).`);
     this.name = "AdminApiError";
   }
 }
@@ -72,6 +73,24 @@ async function sendLiveData(path: string, method: "POST" | "PUT", body: unknown)
   return payload.data;
 }
 
+async function patchLiveStatus(path: string, body: unknown): Promise<void> {
+  const response = await authenticatedFetch(`${API_BASE_URL}${path}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    let message: string | undefined;
+    try {
+      const payload: unknown = await response.json();
+      if (isRecord(payload) && typeof payload.message === "string") message = payload.message;
+    } catch {
+      // Keep the status-based message when the upstream body is not JSON.
+    }
+    throw new AdminApiError(path, response.status, message);
+  }
+}
+
 async function getLiveData(path: string): Promise<unknown> {
   const response = await getLiveJson(path);
   if (!isRecord(response) || response.success !== true || !("data" in response)) {
@@ -90,8 +109,21 @@ function requirePageContent(value: unknown, path: string): unknown[] {
   return requireArray(value.content, path);
 }
 
+function requirePageTotal(value: unknown, path: string): number {
+  if (!isRecord(value)) throw new Error(`API ${path} did not return a valid page.`);
+  const total = numberOrNull(value.totalElements) ?? numberOrNull(value.total);
+  if (total === null || total < 0) throw new Error(`API ${path} did not return a valid total.`);
+  return total;
+}
+
 function numberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function requireNumber(value: unknown, path: string, field: string): number {
+  const parsed = numberOrNull(value);
+  if (parsed === null) throw new Error(`API ${path} did not return a valid ${field}.`);
+  return parsed;
 }
 
 function parseJson(value: unknown): unknown {
@@ -145,7 +177,7 @@ function mapUser(value: unknown): UserAccount {
   const email = typeof value.email === "string" ? value.email : "";
   const fullName = typeof value.fullName === "string" && value.fullName.trim()
     ? value.fullName
-    : email || value.id;
+    : email || "Chưa có tên";
   const role = typeof value.role === "string" ? value.role.toUpperCase() : "USER";
   const status = typeof value.status === "string" ? value.status.toUpperCase() : "INACTIVE";
   const currentTierCode = typeof value.currentTierCode === "string" ? value.currentTierCode : null;
@@ -154,12 +186,13 @@ function mapUser(value: unknown): UserAccount {
     id: value.id,
     email,
     fullName,
-    username: typeof value.username === "string" && value.username.trim() ? value.username : value.id,
+    username: typeof value.username === "string" && value.username.trim() ? value.username : "Chưa có username",
     phoneNumber: typeof value.phoneNumber === "string" ? value.phoneNumber : undefined,
     role: role === "ADMIN" || role === "CREATOR" || role === "MODERATOR" ? role : "USER",
-    status: status === "ACTIVE" || status === "BANNED" || status === "PENDING_VERIFICATION"
-      ? status
-      : "INACTIVE",
+    status: status === "SUSPENDED" ? "BANNED"
+      : status === "ACTIVE" || status === "BANNED" || status === "PENDING_VERIFICATION"
+        ? status
+        : "INACTIVE",
     currentTierCode,
     currentTierName: typeof value.currentTierName === "string" ? value.currentTierName : currentTierCode,
     friendsCount: numberOrNull(value.friendsCount),
@@ -179,24 +212,34 @@ function mapPayment(value: unknown): PayOSTransaction {
   const status = typeof value.status === "string" ? value.status.toUpperCase() : "PENDING";
   const mappedStatus = status === "SUCCESS" ? "PAID"
     : status === "FAILED" ? "FAILED"
-      : status === "CANCELLED" ? "CANCELLED" : "PENDING";
-  const userId = typeof value.userId === "string" ? value.userId : "";
-  const tierId = value.tierId === null || value.tierId === undefined ? "" : String(value.tierId);
+      : status === "CANCELLED" ? "CANCELLED"
+        : status === "EXPIRED" ? "EXPIRED"
+          : status === "REFUNDED" ? "REFUNDED"
+            : status === "PENDING" ? "PENDING"
+              : null;
+  if (!mappedStatus) throw new Error("Payment API returned an unsupported transaction status.");
+  if (typeof value.userId !== "string" || (typeof value.tierId !== "string" && typeof value.tierId !== "number")
+    || typeof value.createdAt !== "string") {
+    throw new Error("Payment API returned a transaction missing required fields.");
+  }
+  const userId = value.userId;
+  const tierId = String(value.tierId);
   const orderCode = Number(value.orderCode);
+  if (!Number.isSafeInteger(orderCode)) throw new Error("Payment API returned an invalid order code.");
 
   return {
     id: String(value.orderCode),
     orderCode,
     userId,
-    userName: userId || "Unknown user",
+    userName: "Người dùng chưa tra cứu",
     userEmail: "",
     tierId,
-    tierName: tierId ? `Tier #${tierId}` : "Unknown tier",
-    amount: numberOrNull(value.amount) ?? 0,
+    tierName: "Gói chưa tra cứu",
+    amount: requireNumber(value.amount, "/payments/history", "transaction amount"),
     status: mappedStatus,
     description: `PayOS order ${orderCode}`,
     payOsTransactionId: typeof value.paymentReference === "string" ? value.paymentReference : undefined,
-    createdAt: typeof value.createdAt === "string" ? value.createdAt : "",
+    createdAt: value.createdAt,
   };
 }
 
@@ -236,29 +279,52 @@ function mapAuditLog(value: unknown): AuditLogItem {
 
 export const AdminApi = {
   // KPIs & Overview
-  async getKpis(useLive = false): Promise<KpiSummary> {
-    if (!useLive) return MOCK_KPIS;
-    const data = await getLiveData("/admin/reports/overview");
-    if (!isRecord(data)) throw new Error("Analytics API returned an invalid overview.");
-    return {
-      mrr: numberOrNull(data.estimatedMonthlyRevenue),
-      mrrGrowth: null,
-      totalUsers: null,
-      usersGrowth: null,
-      activeSubscriptions: numberOrNull(data.activeSubscriptions) ?? 0,
-      subGrowth: null,
-      todayMomentsShared: null,
-      todayActiveWidgets: null,
-      paymentSuccessRate: null,
-      todayTransactions: null,
-      todayRevenue: null,
-      servicesUpCount: null,
-      servicesTotal: null,
-    };
-  },
+  async getDashboardOverview(useLive = false): Promise<DashboardOverviewData> {
+    if (!useLive) {
+      return { kpis: MOCK_KPIS, revenueChart: MOCK_REVENUE_CHART };
+    }
 
-  async getRevenueChart(useLive = false): Promise<RevenueMetric[]> {
-    return useLive ? [] : MOCK_REVENUE_CHART;
+    const [overviewData, userPage, paymentData] = await Promise.all([
+      getLiveData("/admin/reports/overview"),
+      getLiveData("/admin/users?page=0&size=1"),
+      getLiveData("/payments/admin/analytics?days=30"),
+    ]);
+    if (!isRecord(overviewData)) throw new Error("Analytics API returned an invalid overview.");
+    if (!isRecord(paymentData)) throw new Error("Payment analytics API returned an invalid response.");
+
+    const revenueChart = requireArray(paymentData.dailyRevenue, "/payments/admin/analytics")
+      .map((item) => {
+        if (!isRecord(item) || typeof item.date !== "string") {
+          throw new Error("Payment analytics API returned an invalid daily revenue record.");
+        }
+        return {
+          date: item.date,
+          revenue: requireNumber(item.revenue, "/payments/admin/analytics", "daily revenue"),
+          transactions: requireNumber(item.transactions, "/payments/admin/analytics", "daily transaction count"),
+        };
+      });
+
+    return {
+      kpis: {
+        mrr: requireNumber(overviewData.estimatedMonthlyRevenue, "/admin/reports/overview", "estimatedMonthlyRevenue"),
+        mrrGrowth: null,
+        totalUsers: requirePageTotal(userPage, "/admin/users"),
+        usersGrowth: null,
+        activeSubscriptions: requireNumber(overviewData.activeSubscriptions, "/admin/reports/overview", "activeSubscriptions"),
+        subGrowth: null,
+        paymentSuccessRate: paymentData.todaySuccessRate == null
+          ? null
+          : requireNumber(paymentData.todaySuccessRate, "/payments/admin/analytics", "todaySuccessRate"),
+        todayTransactions: requireNumber(paymentData.todayTransactions, "/payments/admin/analytics", "todayTransactions"),
+        todayRevenue: requireNumber(paymentData.todayRevenue, "/payments/admin/analytics", "todayRevenue"),
+        todaySuccessfulTransactions: requireNumber(paymentData.todaySuccessfulTransactions, "/payments/admin/analytics", "todaySuccessfulTransactions"),
+        todayFailedTransactions: requireNumber(paymentData.todayFailedTransactions, "/payments/admin/analytics", "todayFailedTransactions"),
+        todayPendingTransactions: requireNumber(paymentData.todayPendingTransactions, "/payments/admin/analytics", "todayPendingTransactions"),
+        servicesUpCount: null,
+        servicesTotal: null,
+      },
+      revenueChart,
+    };
   },
 
   // Users Management
@@ -268,11 +334,20 @@ export const AdminApi = {
     return requirePageContent(data, "/admin/users").map(mapUser);
   },
 
-  async updateUserStatus(userId: string, status: UserAccount["status"]): Promise<UserAccount> {
+  async updateUserStatus(userId: string, status: UserAccount["status"], useLive = false): Promise<void> {
+    if (useLive) {
+      if (status !== "ACTIVE" && status !== "BANNED") {
+        throw new Error("Chỉ có thể khóa tài khoản đang hoạt động hoặc mở khóa tài khoản bị khóa.");
+      }
+      await patchLiveStatus(`/auth/accounts/${encodeURIComponent(userId)}/status`, {
+        status: status === "BANNED" ? "suspended" : "active",
+      });
+      return;
+    }
+
     localUsers = localUsers.map((u) =>
       u.id === userId ? { ...u, status } : u
     );
-    const updated = localUsers.find((u) => u.id === userId)!;
 
     // Record audit log
     localAuditLogs.unshift({
@@ -287,11 +362,9 @@ export const AdminApi = {
       ipAddress: "127.0.0.1",
       userAgent: "LocCoc-WebAdmin",
       status: "SUCCESS",
-      details: { newStatus: status, username: updated?.username },
+      details: { newStatus: status, username: localUsers.find((user) => user.id === userId)?.username },
       createdAt: new Date().toISOString(),
     });
-
-    return updated;
   },
 
   // Subscription Tiers
@@ -301,17 +374,24 @@ export const AdminApi = {
       getLiveData("/admin/tiers"),
       getLiveData("/admin/reports/tiers-distribution"),
     ]);
-    const distribution = new Map<string, number>();
+    const distribution = new Map<string, { userCount: number; monthlyRevenue: number }>();
     for (const item of requireArray(distributionData, "/admin/reports/tiers-distribution")) {
       if (isRecord(item) && typeof item.tierCode === "string") {
-        distribution.set(item.tierCode, numberOrNull(item.userCount) ?? 0);
+        distribution.set(item.tierCode, {
+          userCount: numberOrNull(item.userCount) ?? 0,
+          monthlyRevenue: numberOrNull(item.monthlyRevenue) ?? 0,
+        });
       }
     }
-    return requireArray(tierData, "/admin/tiers").map((item) => {
-      const tier = mapTier(item);
-      const subscribersCount = distribution.get(tier.code);
-      return subscribersCount === undefined ? tier : { ...tier, subscribersCount };
-    }).filter((tier) => tier.code.trim().toUpperCase() !== "ENTERPRISE");
+    return requireArray(tierData, "/admin/tiers")
+      .map((item) => {
+        const tier = mapTier(item);
+        const stats = distribution.get(tier.code);
+        return stats === undefined
+          ? tier
+          : { ...tier, subscribersCount: stats.userCount, monthlyRevenue: stats.monthlyRevenue };
+      })
+      .filter((tier) => tier.isActive || tier.code.trim().toUpperCase() !== "ENTERPRISE");
   },
 
   async saveTier(
@@ -365,6 +445,24 @@ export const AdminApi = {
     }
   },
 
+  async setTierActive(id: string, isActive: boolean, useLive = false): Promise<SubscriptionTier> {
+    if (useLive) {
+      const data = await sendLiveData(
+        `/admin/tiers/${encodeURIComponent(id)}`,
+        "PUT",
+        { isActive },
+      );
+      return mapTier(data);
+    }
+
+    localTiers = localTiers.map((tier) =>
+      tier.id === id ? { ...tier, isActive, updatedAt: new Date().toISOString() } : tier
+    );
+    const updated = localTiers.find((tier) => tier.id === id);
+    if (!updated) throw new Error(`Tier ${id} was not found.`);
+    return updated;
+  },
+
   // PayOS Transactions
   async getTransactions(useLive = false): Promise<PayOSTransaction[]> {
     if (!useLive) return localTransactions;
@@ -390,7 +488,7 @@ export const AdminApi = {
   },
 
   // System Services Health
-  async getServicesHealth(): Promise<ServiceHealth[]> {
-    return MOCK_SERVICES;
+  async getServicesHealth(useLive = false): Promise<ServiceHealth[]> {
+    return useLive ? [] : MOCK_SERVICES;
   },
 };

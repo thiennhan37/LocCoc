@@ -9,7 +9,8 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "user_subscriptions", indexes = {
-        @Index(name = "idx_admin_sub_user_status", columnList = "user_id, status")
+        @Index(name = "idx_admin_sub_user_status", columnList = "user_id, status"),
+        @Index(name = "uk_admin_sub_payment_id", columnList = "payment_subscription_id", unique = true)
 })
 @Getter
 @Setter
@@ -24,6 +25,9 @@ public class UserSubscription {
 
     @Column(name = "user_id", nullable = false, length = 36)
     private String userId;
+
+    @Column(name = "payment_subscription_id")
+    private Long paymentSubscriptionId;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "tier_id", nullable = false)

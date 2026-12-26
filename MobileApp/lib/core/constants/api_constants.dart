@@ -59,8 +59,10 @@ class ApiConstants {
   static const createCheckoutPath = 'create-checkout';
   static const subscriptionTiersPath = 'tiers';
   static const currentSubscriptionPath = 'me';
+  static const subscriptionHistoryPath = 'history';
   static const paymentHistoryPath = 'history';
   static String paymentByOrderCodePath(int orderCode) => '$orderCode';
+  static String paymentCancellationPath(int orderCode) => '$orderCode/cancel';
   static const postsPath = '/posts';
   static const photoPostsPath = '/posts/photos';
   static const feedPath = '/posts/feed';

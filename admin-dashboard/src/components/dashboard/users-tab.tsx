@@ -4,21 +4,14 @@ import React, { useState } from "react";
 import {
   Users,
   Search,
-  Filter,
-  Shield,
-  ShieldAlert,
-  UserCheck,
-  UserX,
   Camera,
-  Heart,
   Smartphone,
   CheckCircle2,
   AlertTriangle,
-  Mail,
   Sparkles,
 } from "lucide-react";
-import { UserAccount, UserRole, UserStatus } from "@/types/admin";
-import { formatVND, formatDate, formatNumber, cn } from "@/lib/utils";
+import { UserAccount, UserStatus } from "@/types/admin";
+import { formatNumber, cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 interface UsersTabProps {
@@ -32,6 +25,9 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [selectedTier, setSelectedTier] = useState<string>("ALL");
   const [loadingUserId, setLoadingUserId] = useState<string | null>(null);
+  const tierCodes = Array.from(new Set(
+    users.flatMap((user) => user.currentTierCode ? [user.currentTierCode] : []),
+  )).sort();
 
   const filteredUsers = users.filter((u) => {
     const matchesSearch =
@@ -87,7 +83,7 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
             <span className="px-2 font-medium text-slate-600">Gói Cước:</span>
-            {["ALL", "FREE", "GOLD", "PLUS"].map((tier) => (
+            {["ALL", ...tierCodes].map((tier) => (
               <button
                 key={tier}
                 onClick={() => setSelectedTier(tier)}
@@ -117,6 +113,30 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                 )}
               >
                 {role === "ALL" ? "Tất cả" : role}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
+            <span className="px-2 font-medium text-slate-600">Trạng thái:</span>
+            {[
+              ["ALL", "Tất cả"],
+              ["ACTIVE", "Hoạt động"],
+              ["BANNED", "Bị khóa"],
+              ["PENDING_VERIFICATION", "Chờ xác minh"],
+              ["INACTIVE", "Vô hiệu"],
+            ].map(([status, label]) => (
+              <button
+                key={status}
+                onClick={() => setSelectedStatus(status)}
+                className={cn(
+                  "rounded-lg px-2.5 py-1 font-medium transition",
+                  selectedStatus === status
+                    ? "bg-slate-100 text-slate-900 border border-slate-200 font-semibold"
+                    : "text-slate-600 hover:text-slate-900"
+                )}
+              >
+                {label}
               </button>
             ))}
           </div>
@@ -162,10 +182,10 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                         <div>
                           <div className="flex items-center gap-1.5">
                             <span className="font-semibold text-slate-800">{user.fullName}</span>
-                            {user.currentTierCode === "PLUS" && (
+                            {user.currentTierCode === "VIP" && (
                               <Sparkles className="h-3.5 w-3.5 text-purple-700" />
                             )}
-                            {user.currentTierCode === "GOLD" && (
+                            {user.currentTierCode === "PRO" && (
                               <Sparkles className="h-3.5 w-3.5 text-slate-600" />
                             )}
                           </div>
@@ -183,9 +203,9 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                       <span
                         className={cn(
                           "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase",
-                          user.currentTierCode === "PLUS"
+                          user.currentTierCode === "VIP"
                             ? "bg-purple-500/10 text-purple-700 border border-purple-500/20"
-                            : user.currentTierCode === "GOLD"
+                            : user.currentTierCode === "PRO"
                             ? "bg-slate-50 text-slate-600 border border-slate-200"
                             : "bg-slate-100 text-slate-600 border border-slate-200"
                         )}
@@ -225,17 +245,23 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                           "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold",
                           user.status === "ACTIVE"
                             ? "bg-emerald-500/10 text-emerald-700 border border-emerald-500/20"
-                            : "bg-red-500/10 text-red-700 border border-red-500/20"
+                            : user.status === "BANNED"
+                              ? "bg-red-500/10 text-red-700 border border-red-500/20"
+                              : "bg-slate-100 text-slate-700 border border-slate-200"
                         )}
                       >
                         {user.status === "ACTIVE" ? (
                           <>
                             <CheckCircle2 className="h-3 w-3" /> Hoạt động
                           </>
-                        ) : (
+                        ) : user.status === "BANNED" ? (
                           <>
                             <AlertTriangle className="h-3 w-3" /> Bị khóa
                           </>
+                        ) : user.status === "PENDING_VERIFICATION" ? (
+                          <>Chờ xác minh</>
+                        ) : (
+                          <>Đã vô hiệu</>
                         )}
                       </span>
                     </td>
@@ -244,16 +270,26 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
                     <td className="py-3.5 px-4 text-right">
                       <button
                         onClick={() => handleToggleBan(user)}
-                        disabled={loadingUserId === user.id || user.role === "ADMIN"}
+                        disabled={loadingUserId === user.id
+                          || user.role === "ADMIN"
+                          || !["ACTIVE", "BANNED"].includes(user.status)}
                         className={cn(
                           "rounded-lg px-3 py-1.5 font-medium transition text-xs",
                           user.status === "BANNED"
                             ? "bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 border border-emerald-500/20"
                             : "bg-red-500/10 text-red-700 hover:bg-red-500/20 border border-red-500/20",
-                          user.role === "ADMIN" && "opacity-40 cursor-not-allowed"
+                          (user.role === "ADMIN" || !["ACTIVE", "BANNED"].includes(user.status))
+                            && "opacity-40 cursor-not-allowed"
                         )}
+                        title={!["ACTIVE", "BANNED"].includes(user.status)
+                          ? "Chỉ có thể khóa tài khoản đang hoạt động hoặc mở khóa tài khoản bị khóa"
+                          : undefined}
                       >
-                        {user.status === "BANNED" ? "Mở Khóa" : "Khóa Tài Khoản"}
+                        {!["ACTIVE", "BANNED"].includes(user.status)
+                          ? "Không khả dụng"
+                          : user.status === "BANNED"
+                            ? "Mở khóa"
+                            : "Khóa tài khoản"}
                       </button>
                     </td>
                   </tr>

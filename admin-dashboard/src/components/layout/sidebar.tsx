@@ -27,7 +27,7 @@ interface SidebarProps {
 const NAV_ITEMS: { key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { key: "overview", label: "Tổng quan & Chỉ số", icon: LayoutDashboard },
   { key: "users", label: "Người dùng & Bạn bè", icon: Users },
-  { key: "tiers", label: "Gói Cước (Gold/Plus)", icon: Sparkles },
+  { key: "tiers", label: "Gói hội viên", icon: Sparkles },
   { key: "payments", label: "Giao dịch PayOS", icon: CreditCard },
   { key: "audit", label: "Nhật ký Audit Log", icon: ShieldAlert },
   { key: "system", label: "Hạ tầng & Dịch vụ", icon: Server },
@@ -45,7 +45,7 @@ export function Sidebar({
     <aside
       className={cn(
         "dashboard-sidebar relative z-30 flex shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] duration-200 ease-in-out motion-reduce:transition-none",
-        isCollapsed ? "w-20" : "w-64",
+        isCollapsed ? "w-full md:w-20" : "w-full md:w-64",
         isTransitionDisabled && "transition-none"
       )}
     >
@@ -93,8 +93,8 @@ export function Sidebar({
       </div>
 
       {/* Navigation Items */}
-      <nav id="admin-sidebar-navigation" className="flex-1 px-3 py-4 space-y-1.5">
-        <div className={cn("px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500", isCollapsed && "sr-only")}>
+      <nav id="admin-sidebar-navigation" className="flex flex-wrap gap-1.5 px-3 py-3 md:block md:flex-1 md:space-y-1.5 md:py-4">
+        <div className={cn("mb-2 w-full px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:mb-2", isCollapsed && "sr-only")}>
           Quản trị nền tảng
         </div>
         {NAV_ITEMS.map((item) => {
@@ -107,7 +107,7 @@ export function Sidebar({
               aria-label={item.label}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "group relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none",
+                "group relative flex w-auto max-w-full shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-medium transition-colors duration-150 motion-reduce:transition-none md:w-full md:gap-3 md:text-sm",
                 isActive
                   ? "nav-selected border"
                   : "text-slate-700 hover:bg-slate-50 hover:text-slate-900",

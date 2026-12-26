@@ -2,7 +2,7 @@ import 'dart:convert';
 
 enum PaymentStatus { pending, success, failed, cancelled }
 
-enum SubscriptionStatus { active, expired, cancelled, replaced }
+enum SubscriptionStatus { active, scheduled, expired, cancelled, replaced }
 
 class TierModel {
   final int id;
@@ -63,6 +63,7 @@ class CheckoutResponseModel {
   final String checkoutUrl;
   final String? qrCode;
   final String? description;
+  final DateTime? expiresAt;
 
   const CheckoutResponseModel({
     required this.orderCode,
@@ -70,6 +71,7 @@ class CheckoutResponseModel {
     required this.checkoutUrl,
     this.qrCode,
     this.description,
+    this.expiresAt,
   });
 
   factory CheckoutResponseModel.fromJson(Map<String, dynamic> json) =>
@@ -79,6 +81,7 @@ class CheckoutResponseModel {
         checkoutUrl: _requiredString(json, 'checkoutUrl'),
         qrCode: json['qrCode'] as String?,
         description: json['description'] as String?,
+        expiresAt: _optionalDateTime(json['expiresAt'], 'expiresAt'),
       );
 }
 
@@ -204,7 +207,9 @@ DateTime _requiredDateTime(Object? value, String key) {
 
 DateTime? _optionalDateTime(Object? value, String key) {
   if (value == null) return null;
-  if (value is! String) throw FormatException('$key must be a date-time string');
+  if (value is! String) {
+    throw FormatException('$key must be a date-time string');
+  }
   try {
     final hasTimezone = RegExp(r'(Z|[+-]\d{2}:\d{2})$').hasMatch(value);
     return DateTime.parse(hasTimezone ? value : '${value}Z').toUtc();
@@ -226,6 +231,7 @@ PaymentStatus _paymentStatus(Object? value) {
 SubscriptionStatus _subscriptionStatus(Object? value) {
   return switch (value) {
     'ACTIVE' => SubscriptionStatus.active,
+    'SCHEDULED' => SubscriptionStatus.scheduled,
     'EXPIRED' => SubscriptionStatus.expired,
     'CANCELLED' => SubscriptionStatus.cancelled,
     'REPLACED' => SubscriptionStatus.replaced,

@@ -64,12 +64,15 @@ public class PayOSWebhookController {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Invalid verified webhook data"));
         }
 
+        String paymentStatus = mapPaymentStatus(verifiedData);
         subscriptionService.processPaymentWebhook(
                 verifiedData.getOrderCode(),
                 verifiedData.getAmount(),
                 verifiedData.getReference(),
-                mapPaymentStatus(verifiedData)
+                paymentStatus
         );
+        log.info("Processed PayOS webhook for orderCode {} with status {}",
+                verifiedData.getOrderCode(), paymentStatus);
         return ResponseEntity.ok(Map.of("success", true, "message", "Webhook processed successfully"));
     }
 

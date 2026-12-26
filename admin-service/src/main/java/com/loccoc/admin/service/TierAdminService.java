@@ -10,6 +10,8 @@ import com.loccoc.admin.repository.TierRepository;
 import com.loccoc.admin.security.AdminPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,15 @@ public class TierAdminService {
                 ? tierRepository.findAll()
                 : tierRepository.findByIsActive(activeOnly);
         return tiers.stream().map(TierResponse::fromEntity).toList();
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void publishCatalogSnapshot() {
+        List<Tier> tiers = tierRepository.findAll();
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("tiers", tiers.stream().map(this::tierSnapshot).toList());
+        eventPublisher.publish(TIER_EVENTS_TOPIC, "tier-catalog", "TIER_CATALOG_SNAPSHOT", data);
+        log.info("Queued a catalog snapshot with {} tiers for payment-service synchronization", tiers.size());
     }
 
     public TierResponse getTierById(Long id) {
@@ -200,6 +211,10 @@ public class TierAdminService {
     }
 
     private void publishTierEvent(String eventType, Tier tier) {
+        eventPublisher.publish(TIER_EVENTS_TOPIC, "tier-" + tier.getCode(), eventType, tierSnapshot(tier));
+    }
+
+    private Map<String, Object> tierSnapshot(Tier tier) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("id", tier.getId());
         data.put("code", tier.getCode());
@@ -210,6 +225,6 @@ public class TierAdminService {
         data.put("limitsJson", tier.getLimitsJson());
         data.put("featuresJson", tier.getFeaturesJson());
         data.put("isActive", tier.getIsActive());
-        eventPublisher.publish(TIER_EVENTS_TOPIC, "tier-" + tier.getCode(), eventType, data);
+        return data;
     }
 }

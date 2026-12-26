@@ -32,7 +32,7 @@ public class ReportAnalyticsService {
         long totalTiers = tierRepository.count();
         long activeTiers = tierRepository.countByIsActiveTrue();
         long totalSubs = subscriptionRepository.count();
-        long activeSubs = subscriptionRepository.countByStatusAndEndDateAfter("ACTIVE", now);
+        long activeSubs = subscriptionRepository.countCurrentActivePaidSubscriptions(now);
         long pendingReports = reportRepository.countByStatus("PENDING");
         long totalLogs = auditLogRepository.count();
 
@@ -73,7 +73,16 @@ public class ReportAnalyticsService {
             String tierName = (String) row[1];
             BigDecimal price = (BigDecimal) row[2];
             long count = ((Number) row[3]).longValue();
+            int durationDays = ((Number) row[4]).intValue();
+            boolean tierActive = Boolean.TRUE.equals(row[5]);
             double percentage = totalActive > 0 ? ((double) count / totalActive) * 100.0 : 0.0;
+            BigDecimal monthlyRevenue = BigDecimal.ZERO;
+            if (tierActive && price.signum() > 0 && durationDays > 0
+                    && !"FREE".equalsIgnoreCase(tierCode)) {
+                monthlyRevenue = price.multiply(BigDecimal.valueOf(30))
+                        .multiply(BigDecimal.valueOf(count))
+                        .divide(BigDecimal.valueOf(durationDays), 2, RoundingMode.HALF_UP);
+            }
 
             result.add(TierDistributionResponse.builder()
                     .tierCode(tierCode)
@@ -81,6 +90,7 @@ public class ReportAnalyticsService {
                     .price(price)
                     .userCount(count)
                     .percentage(Math.round(percentage * 100.0) / 100.0)
+                    .monthlyRevenue(monthlyRevenue)
                     .build());
         }
 

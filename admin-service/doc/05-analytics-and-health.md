@@ -4,7 +4,7 @@
 | Method | Path | Mô tả |
 | :--- | :--- | :--- |
 | `GET` | `/admin/reports/overview` | Trả về `DashboardOverviewResponse` |
-| `GET` | `/admin/reports/tiers-distribution` | Trả về `List<TierDistributionResponse>` |
+| `GET` | `/admin/reports/tiers-distribution` | Trả về `List<TierDistributionResponse>` gồm số hội viên và doanh thu quy đổi/tháng theo từng gói |
 
 ### Quy tắc tối ưu hiệu năng
 - Không dùng `tierRepository.findAll()` hay `subscriptionRepository.findAll()` để đếm toàn bộ bảng trong bộ nhớ Java.
@@ -14,6 +14,8 @@
   - Tổng số báo cáo `PENDING`, tổng audit log.
   - Phân bổ số người dùng và doanh thu ước tính theo từng gói.
 - `estimatedMonthlyRevenue` chỉ tính subscription `ACTIVE` còn hạn thuộc tier đang active, giá dương và chu kỳ hợp lệ; bỏ gói complimentary `FREE`. Chuẩn hóa từng gói theo chu kỳ 30 ngày (`price * 30 / durationDays`) rồi làm tròn tổng đến 2 chữ số thập phân.
+- `monthlyRevenue` trên mỗi phần tử `tiers-distribution` dùng cùng quy tắc, nhưng tính riêng theo gói; không tính tier miễn phí, tier ngừng hoạt động hoặc subscription hết hạn. Gói có thời hạn chờ chưa được tính cho đến khi bắt đầu hoạt động.
+- `activeSubscriptions` trên dashboard chỉ đếm hội viên trả phí còn hạn (tier có giá dương, không phải `FREE`). Payment Service đồng bộ thay đổi qua `subscription.events`; consumer Admin dùng group riêng đọc lại event còn được Kafka lưu và upsert theo `payment_subscription_id`.
 
 ## 2. Health Check
 - Thêm `HealthController` cho `GET /` và `GET /health` (nằm ngoài `/admin/**`, không yêu cầu Admin header) trả về trạng thái service, tên `admin-service` và timestamp hiện tại.
@@ -24,4 +26,5 @@
 - Không dùng `BIGINT`/`Long` cho định danh account từ Auth/User ở schema hoặc API. `BIGINT` vẫn phù hợp cho ID nội bộ của tier, subscription, report, audit log và order.
 - Các cột `user_id` trong DDL `payment_db` cũng được khai báo `VARCHAR(36)` để không biến đổi UUID toàn hệ thống thành ID số. Mã Payment hiện có cần được nâng cấp đồng bộ trước khi sử dụng schema UUID này; không xem thay đổi bootstrap là migration dữ liệu cũ.
 - Cung cấp script `src/main/resources/db/migration-uuid-v2.sql` để chuyển các cột identity account từ `BIGINT` sang `VARCHAR(36)` khi nâng cấp; giữ `system_reports.target_id` ở `VARCHAR(64)` vì có thể là ID của nhiều loại đối tượng.
+- Cung cấp script `src/main/resources/db/migration-payment-subscription-sync-v3.sql` để thêm khóa tham chiếu subscription từ Payment vào `admin_db`; chạy migration trên DB hiện hữu trước khi khởi động bản Admin mới ở production (`ddl-auto=validate`).
 - `CREATE TABLE IF NOT EXISTS` chỉ đảm bảo bootstrap trên database mới; nó không đổi kiểu cột trong database đã tồn tại. Database/volume cũ cần migration có backup, chuyển đổi dữ liệu và kiểm tra FK/index riêng; không xóa volume để chạy lại init script.

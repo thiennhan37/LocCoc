@@ -23,12 +23,12 @@ class PaymentControllerTest {
     void scopesPaymentLookupToUserAndReturnsNotFoundForOtherUsers() {
         PayOSPaymentService service = mock(PayOSPaymentService.class);
         PaymentController controller = new PaymentController(service);
-        when(service.getPayment(42L, USER_ID, false)).thenReturn(Optional.empty());
+        when(service.getPayment(42L, USER_ID, false, false)).thenReturn(Optional.empty());
 
-        var response = controller.getPayment(42L, USER_ID, "user", null);
+        var response = controller.getPayment(42L, USER_ID, "user", null, false);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        verify(service).getPayment(42L, USER_ID, false);
+        verify(service).getPayment(42L, USER_ID, false, false);
     }
 
     @Test
@@ -51,11 +51,23 @@ class PaymentControllerTest {
     void acceptsAdminRoleFromPluralRolesHeaderForPaymentLookup() {
         PayOSPaymentService service = mock(PayOSPaymentService.class);
         PaymentController controller = new PaymentController(service);
-        when(service.getPayment(42L, USER_ID, true)).thenReturn(Optional.empty());
+        when(service.getPayment(42L, USER_ID, true, true)).thenReturn(Optional.empty());
 
-        var response = controller.getPayment(42L, USER_ID, null, "user,ROLE_ADMIN");
+        var response = controller.getPayment(42L, USER_ID, null, "user,ROLE_ADMIN", true);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        verify(service).getPayment(42L, USER_ID, true);
+        verify(service).getPayment(42L, USER_ID, true, true);
+    }
+
+    @Test
+    void scopesPaymentCancellationToAuthenticatedUser() {
+        PayOSPaymentService service = mock(PayOSPaymentService.class);
+        PaymentController controller = new PaymentController(service);
+        when(service.cancelPayment(42L, USER_ID)).thenReturn(Optional.empty());
+
+        var response = controller.cancelPayment(42L, USER_ID);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        verify(service).cancelPayment(42L, USER_ID);
     }
 }

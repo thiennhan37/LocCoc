@@ -22,9 +22,15 @@ import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
 import vn.payos.model.v2.paymentRequests.CreatePaymentLinkResponse;
 import vn.payos.model.v2.paymentRequests.PaymentLinkItem;
 import vn.payos.model.v2.paymentRequests.PaymentLink;
+import vn.payos.model.v2.paymentRequests.PaymentLinkStatus;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,6 +44,7 @@ public class PayOSPaymentService {
     private final PaymentTransactionRepository paymentRepo;
     private final OrderCodeGenerator orderCodeGenerator;
     private final PaymentTransactionWriter transactionWriter;
+    private final SubscriptionService subscriptionService;
 
     @Value("${payos.return-url:http://localhost:8080/payments/success}")
     private String returnUrl;
@@ -45,7 +52,13 @@ public class PayOSPaymentService {
     @Value("${payos.cancel-url:http://localhost:8080/payments/cancel}")
     private String cancelUrl;
 
+    @Value("${payment.checkout.expiration-minutes:15}")
+    private long checkoutExpirationMinutes = 15;
+
     public CheckoutResponse createCheckout(String userId, Long tierId, String idempotencyKey) {
+        if (checkoutExpirationMinutes <= 0) {
+            throw new IllegalStateException("Payment checkout expiration must be positive");
+        }
         String canonicalUserId = PaymentSecurity.requireCanonicalUserId(userId);
         String normalizedIdempotencyKey = validateIdempotencyKey(idempotencyKey);
         Tier tier = tierRepository.findById(tierId)
@@ -75,6 +88,9 @@ public class PayOSPaymentService {
             return existingCheckout(existingTransaction.get(), tierId, description);
         }
 
+        Instant expiresAt = Instant.now()
+                .plus(Duration.ofMinutes(checkoutExpirationMinutes))
+                .truncatedTo(ChronoUnit.SECONDS);
         long orderCode = orderCodeGenerator.nextOrderCode();
         PaymentLinkItem item = PaymentLinkItem.builder()
                 .name("Tier " + tier.getCode())
@@ -88,6 +104,7 @@ public class PayOSPaymentService {
                 .description(description)
                 .returnUrl(returnUrl)
                 .cancelUrl(cancelUrl)
+                .expiredAt(expiresAt.getEpochSecond())
                 .items(List.of(item))
                 .build();
 
@@ -98,7 +115,8 @@ public class PayOSPaymentService {
                     canonicalUserId,
                     normalizedIdempotencyKey,
                     tierId,
-                    BigDecimal.valueOf(amount)
+                    BigDecimal.valueOf(amount),
+                    expiresAt
             );
         } catch (DataIntegrityViolationException ex) {
             Optional<PaymentTransaction> concurrentRequest = paymentRepo
@@ -131,13 +149,15 @@ public class PayOSPaymentService {
                 .qrCode(responseData.getQrCode())
                 .amount(amount)
                 .description(description)
+                .expiresAt(expiresAt)
                 .build();
     }
 
     public Optional<PaymentTransactionResponse> getPayment(
             Long orderCode,
             String userId,
-            boolean admin
+            boolean admin,
+            boolean verifyProvider
     ) {
         String canonicalUserId = PaymentSecurity.requireCanonicalUserId(userId);
         if (orderCode == null || orderCode <= 0) {
@@ -146,7 +166,205 @@ public class PayOSPaymentService {
         Optional<PaymentTransaction> transaction = admin
                 ? paymentRepo.findByOrderCode(orderCode)
                 : paymentRepo.findByOrderCodeAndUserId(orderCode, canonicalUserId);
+        if (verifyProvider && transaction.isPresent()) {
+            reconcilePaidTransaction(transaction.get());
+            transaction = admin
+                    ? paymentRepo.findByOrderCode(orderCode)
+                    : paymentRepo.findByOrderCodeAndUserId(orderCode, canonicalUserId);
+        }
+        if (transaction.isPresent()
+                && "PENDING".equalsIgnoreCase(transaction.get().getStatus())
+                && hasExpired(transaction.get())) {
+            if (!verifyProvider) {
+                reconcilePaidTransaction(transaction.get());
+                transaction = admin
+                        ? paymentRepo.findByOrderCode(orderCode)
+                        : paymentRepo.findByOrderCodeAndUserId(orderCode, canonicalUserId);
+            }
+            if (transaction.isPresent()
+                    && "PENDING".equalsIgnoreCase(transaction.get().getStatus())) {
+                LocalDateTime now = LocalDateTime.now();
+                transactionWriter.markExpired(
+                        transaction.get().getId(),
+                        Instant.now(),
+                        now.minusMinutes(checkoutExpirationMinutes)
+                );
+                transaction = admin
+                        ? paymentRepo.findByOrderCode(orderCode)
+                        : paymentRepo.findByOrderCodeAndUserId(orderCode, canonicalUserId);
+            }
+        }
         return transaction.map(PaymentTransactionResponse::fromEntity);
+    }
+
+    public Optional<PaymentTransactionResponse> cancelPayment(Long orderCode, String userId) {
+        String canonicalUserId = PaymentSecurity.requireCanonicalUserId(userId);
+        if (orderCode == null || orderCode <= 0) {
+            throw new IllegalArgumentException("orderCode must be positive");
+        }
+
+        Optional<PaymentTransaction> transaction = paymentRepo.findByOrderCodeAndUserId(
+                orderCode,
+                canonicalUserId
+        );
+        if (transaction.isEmpty()) {
+            return Optional.empty();
+        }
+        PaymentTransaction payment = transaction.get();
+        if (!"PENDING".equalsIgnoreCase(payment.getStatus())) {
+            return transaction.map(PaymentTransactionResponse::fromEntity);
+        }
+        if (!"PAYOS".equalsIgnoreCase(payment.getProvider())) {
+            throw new ConflictException("This payment cannot be cancelled through PayOS");
+        }
+
+        PaymentLink providerLink = getPayOSLink(orderCode);
+        PaymentTransactionResponse synchronizedPayment = synchronizeProviderTerminalStatus(
+                payment,
+                providerLink
+        );
+        if (synchronizedPayment != null) {
+            return Optional.of(requireTerminalPayment(synchronizedPayment));
+        }
+        if (providerLink.getStatus() != PaymentLinkStatus.PENDING) {
+            throw new ConflictException("PayOS is processing this payment; check its status before cancelling");
+        }
+
+        PaymentLink cancelledLink;
+        try {
+            cancelledLink = payOS.paymentRequests().cancel(orderCode, "User requested cancellation");
+        } catch (Exception cancellationFailure) {
+            try {
+                PaymentLink latestLink = getPayOSLink(orderCode);
+                PaymentTransactionResponse recovered = synchronizeProviderTerminalStatus(payment, latestLink);
+                if (recovered != null && !"PENDING".equalsIgnoreCase(recovered.status())) {
+                    return Optional.of(recovered);
+                }
+            } catch (RuntimeException recoveryFailure) {
+                cancellationFailure.addSuppressed(recoveryFailure);
+            }
+            log.error("Failed to cancel PayOS payment for orderCode {}", orderCode, cancellationFailure);
+            throw new PaymentProviderException("Unable to cancel payment with PayOS", cancellationFailure);
+        }
+
+        if (cancelledLink == null || !orderCode.equals(cancelledLink.getOrderCode())) {
+            throw new PaymentProviderException(
+                    "PayOS returned an invalid cancellation response",
+                    new IllegalStateException("Cancellation response did not match the order")
+            );
+        }
+        synchronizedPayment = synchronizeProviderTerminalStatus(payment, cancelledLink);
+        if (synchronizedPayment == null) {
+            throw new ConflictException("PayOS has not confirmed cancellation; keep checking the payment status");
+        }
+        return Optional.of(requireTerminalPayment(synchronizedPayment));
+    }
+
+    private PaymentLink getPayOSLink(Long orderCode) {
+        PaymentLink providerLink;
+        try {
+            providerLink = payOS.paymentRequests().get(orderCode);
+        } catch (Exception e) {
+            log.error("Failed to verify PayOS payment before cancellation for orderCode {}", orderCode, e);
+            throw new PaymentProviderException("Unable to verify payment status with PayOS", e);
+        }
+        if (providerLink == null || !orderCode.equals(providerLink.getOrderCode())) {
+            throw new PaymentProviderException(
+                    "PayOS returned an invalid payment status",
+                    new IllegalStateException("Payment status response did not match the order")
+            );
+        }
+        return providerLink;
+    }
+
+    private PaymentTransactionResponse synchronizeProviderTerminalStatus(
+            PaymentTransaction transaction,
+            PaymentLink providerLink
+    ) {
+        PaymentLinkStatus providerStatus = providerLink.getStatus();
+        if (providerStatus == PaymentLinkStatus.PAID) {
+            reconcilePaidTransaction(transaction);
+        } else if (providerStatus == PaymentLinkStatus.CANCELLED) {
+            transactionWriter.transitionPendingPaymentStatus(transaction.getId(), "CANCELLED");
+        } else if (providerStatus == PaymentLinkStatus.EXPIRED
+                || providerStatus == PaymentLinkStatus.FAILED) {
+            transactionWriter.transitionPendingPaymentStatus(transaction.getId(), "FAILED");
+        } else {
+            return null;
+        }
+        return paymentRepo.findByOrderCodeAndUserId(transaction.getOrderCode(), transaction.getUserId())
+                .map(PaymentTransactionResponse::fromEntity)
+                .orElseThrow(() -> new IllegalStateException("Payment disappeared while synchronizing PayOS status"));
+    }
+
+    private PaymentTransactionResponse requireTerminalPayment(PaymentTransactionResponse payment) {
+        if ("PENDING".equalsIgnoreCase(payment.status())) {
+            throw new ConflictException(
+                    "PayOS reported a paid or terminal payment that has not yet been verified locally"
+            );
+        }
+        return payment;
+    }
+
+    private boolean hasExpired(PaymentTransaction transaction) {
+        Instant now = Instant.now();
+        if (transaction.getExpiresAt() != null) {
+            return !transaction.getExpiresAt().isAfter(now);
+        }
+        LocalDateTime createdAt = transaction.getCreatedAt();
+        return createdAt != null
+                && !createdAt.plusMinutes(checkoutExpirationMinutes).isAfter(LocalDateTime.now());
+    }
+
+    private void reconcilePaidTransaction(PaymentTransaction transaction) {
+        if (!"PENDING".equalsIgnoreCase(transaction.getStatus())
+                || !"PAYOS".equalsIgnoreCase(transaction.getProvider())) {
+            return;
+        }
+
+        PaymentLink providerLink;
+        try {
+            providerLink = payOS.paymentRequests().get(transaction.getOrderCode());
+        } catch (Exception e) {
+            log.error("Failed to verify PayOS payment status for orderCode {}", transaction.getOrderCode(), e);
+            throw new PaymentProviderException("Unable to verify payment status with PayOS", e);
+        }
+        if (providerLink == null
+                || !transaction.getOrderCode().equals(providerLink.getOrderCode())
+                || providerLink.getStatus() != PaymentLinkStatus.PAID) {
+            return;
+        }
+
+        long expectedAmount;
+        try {
+            expectedAmount = transaction.getAmount().longValueExact();
+        } catch (ArithmeticException | NullPointerException e) {
+            log.error("Stored payment amount is invalid for orderCode {}", transaction.getOrderCode(), e);
+            throw new IllegalStateException("Stored payment amount is invalid", e);
+        }
+        Long paidAmount = providerLink.getAmountPaid();
+        if (providerLink.getAmount() == null
+                || providerLink.getAmount() != expectedAmount
+                || paidAmount == null
+                || paidAmount != expectedAmount) {
+            log.warn("PayOS reports a paid amount mismatch for orderCode {}", transaction.getOrderCode());
+            return;
+        }
+
+        String reference = providerLink.getTransactions() == null
+                ? null
+                : providerLink.getTransactions().stream()
+                        .map(vn.payos.model.v2.paymentRequests.Transaction::getReference)
+                        .filter(value -> value != null && !value.isBlank())
+                        .findFirst()
+                        .orElse(null);
+        subscriptionService.processPaymentWebhook(
+                transaction.getOrderCode(),
+                paidAmount,
+                reference,
+                "SUCCESS"
+        );
+        log.info("Reconciled successful PayOS payment for orderCode {}", transaction.getOrderCode());
     }
 
     public Page<PaymentTransactionResponse> getPaymentHistory(
@@ -192,6 +410,7 @@ public class PayOSPaymentService {
                                 .checkoutUrl(checkoutUrl)
                                 .amount(transaction.getAmount().longValueExact())
                                 .description(description)
+                                .expiresAt(resolveExpiresAt(transaction))
                                 .build();
                     }
                 } catch (Exception e) {
@@ -201,7 +420,22 @@ public class PayOSPaymentService {
             }
             throw new ConflictException("Checkout request with this Idempotency-Key is already being processed or failed");
         }
-        return CheckoutResponse.fromTransaction(transaction, description);
+        CheckoutResponse response = CheckoutResponse.fromTransaction(transaction, description);
+        response.setExpiresAt(resolveExpiresAt(transaction));
+        return response;
+    }
+
+    private Instant resolveExpiresAt(PaymentTransaction transaction) {
+        if (transaction.getExpiresAt() != null) {
+            return transaction.getExpiresAt();
+        }
+        if (transaction.getCreatedAt() == null) {
+            return null;
+        }
+        return transaction.getCreatedAt()
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .plus(Duration.ofMinutes(checkoutExpirationMinutes));
     }
 
     private String validateIdempotencyKey(String idempotencyKey) {

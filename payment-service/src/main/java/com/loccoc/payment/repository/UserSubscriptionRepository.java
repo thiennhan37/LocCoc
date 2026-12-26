@@ -22,6 +22,8 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
             String userId, String status, LocalDateTime now);
     List<UserSubscription> findByStatusAndEndDateBeforeOrderByEndDateAsc(
             String status, LocalDateTime now, Pageable pageable);
+    List<UserSubscription> findByStatusAndStartDateLessThanEqualOrderByStartDateAsc(
+            String status, LocalDateTime now, Pageable pageable);
     Optional<UserSubscription> findByAdminSubscriptionId(Long adminSubscriptionId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -31,6 +33,16 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
             order by subscription.createdAt desc
             """)
     List<UserSubscription> findByUserIdAndStatusForUpdate(
+            @Param("userId") String userId,
+            @Param("status") String status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select subscription from UserSubscription subscription
+            where subscription.userId = :userId and subscription.status = :status
+            order by subscription.startDate asc, subscription.id asc
+            """)
+    List<UserSubscription> findByUserIdAndStatusOrderByStartDateForUpdate(
             @Param("userId") String userId,
             @Param("status") String status);
 

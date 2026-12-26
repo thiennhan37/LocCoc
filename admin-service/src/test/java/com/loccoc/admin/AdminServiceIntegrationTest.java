@@ -2,14 +2,16 @@ package com.loccoc.admin;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.loccoc.admin.model.entity.AdminOutboxEvent;
 import com.loccoc.admin.model.entity.AuditLog;
 import com.loccoc.admin.model.entity.Tier;
 import com.loccoc.admin.model.entity.UserSubscription;
 import com.loccoc.admin.repository.AuditLogRepository;
 import com.loccoc.admin.repository.SystemReportRepository;
-import com.loccoc.admin.repository.TierRepository;
 import com.loccoc.admin.repository.AdminOutboxEventRepository;
+import com.loccoc.admin.repository.TierRepository;
 import com.loccoc.admin.repository.UserSubscriptionRepository;
+import com.loccoc.admin.service.AdminOutboxScheduler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -30,8 +32,10 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
@@ -77,6 +81,9 @@ class AdminServiceIntegrationTest {
     @Autowired
     private AdminOutboxEventRepository outboxRepository;
 
+    @Autowired
+    private AdminOutboxScheduler outboxScheduler;
+
     @MockitoBean
     private KafkaTemplate<String, String> kafkaTemplate;
 
@@ -101,6 +108,27 @@ class AdminServiceIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ok"))
                 .andExpect(jsonPath("$.service").value("admin-service"));
+    }
+
+    @Test
+    void scheduledOutboxRelayPublishesAndMarksEventDelivered() {
+        AdminOutboxEvent event = new AdminOutboxEvent();
+        event.setEventId(UUID.randomUUID().toString());
+        event.setTopic("tier.events");
+        event.setEventKey("tier-PRO");
+        event.setPayload("{\"eventType\":\"TIER_UPDATED\",\"data\":{}}");
+        event.setCreatedAt(LocalDateTime.now());
+        event.setAttempts(0);
+        outboxRepository.save(event);
+        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+                .thenReturn(CompletableFuture.completedFuture(null));
+
+        outboxScheduler.relayPendingEvents();
+
+        AdminOutboxEvent delivered = outboxRepository.findById(event.getEventId()).orElseThrow();
+        assertThat(delivered.getDeliveredAt()).isNotNull();
+        assertThat(delivered.getAttempts()).isZero();
+        verify(kafkaTemplate).send("tier.events", "tier-PRO", event.getPayload());
     }
 
     @Test

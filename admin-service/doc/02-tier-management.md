@@ -22,3 +22,4 @@ Base path: `/admin/tiers` (yêu cầu quyền Admin).
    - Tạo/cập nhật/vô hiệu hóa Tier ghi vào `audit_logs` (`CREATE_TIER`, `UPDATE_TIER`, `DEACTIVATE_TIER`) bằng `ObjectMapper` để sinh `detailsJson` hợp lệ.
    - Bắn Kafka event lên topic `tier.events` với event envelope chuẩn (`TIER_CREATED`, `TIER_UPDATED`, `TIER_DEACTIVATED`) chứa toàn bộ snapshot của `Tier` (`id`, `code`, `name`, `description`, `price`, `durationDays`, `limitsJson`, `featuresJson`, `isActive`) để `payment-service` đồng bộ sang `payment_db`.
    - Xóa cache danh sách gói `tiers:catalog` trên Redis (nếu có).
+   - Khi `admin-service` khởi động, phát một snapshot đầy đủ của catalog qua transactional outbox. `payment-service` cập nhật các Tier hiện có và vô hiệu hóa mềm các Tier chỉ còn trong `payment_db`, giữ nguyên lịch sử giao dịch. Cần để `payment-service` và Kafka chạy để consumer nhận snapshot.

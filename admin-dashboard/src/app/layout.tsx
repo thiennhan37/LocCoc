@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "LocCoc Admin | Quản trị nền tảng",
   description:
-    "Trang quản trị nền tảng chia sẻ khoảnh khắc LocCoc (Moments, Friends, Live Widgets), gói Gold/Plus và thanh toán PayOS.",
+    "Quản trị người dùng, gói hội viên, thanh toán PayOS và hoạt động nền tảng LocCoc.",
 };
 
 export default function RootLayout({

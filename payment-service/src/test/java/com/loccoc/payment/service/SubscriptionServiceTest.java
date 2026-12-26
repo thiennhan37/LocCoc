@@ -206,8 +206,66 @@ class SubscriptionServiceTest {
     }
 
     @Test
-    void replacesDifferentActiveTierAndStartsASeparatePaidCycle() {
+    void processesVerifiedSuccessThatArrivesAfterLocalExpiry() {
+        PaymentTransaction transaction = PaymentTransaction.builder()
+                .orderCode(125L)
+                .userId(USER_ID)
+                .tierId(4L)
+                .amount(new BigDecimal("1999.00"))
+                .status("FAILED")
+                .build();
+        Tier tier = Tier.builder().id(4L).code("PRO").name("Professional").durationDays(30).build();
+        when(paymentRepository.findByOrderCodeForUpdate(125L)).thenReturn(Optional.of(transaction));
+        when(tierRepository.findById(4L)).thenReturn(Optional.of(tier));
+        when(subscriptionRepository.findByUserIdAndStatusForUpdate(USER_ID, "ACTIVE"))
+                .thenReturn(List.of());
+        when(subscriptionRepository.save(any(UserSubscription.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubscriptionService service = new SubscriptionService(
+                subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
+                outboxRepository, redisTemplate, new ObjectMapper()
+        );
+        service.processPaymentWebhook(125L, 1999L, "late-bank-ref", "SUCCESS");
+
+        assertThat(transaction.getStatus()).isEqualTo("SUCCESS");
+        assertThat(transaction.getPaymentReference()).isEqualTo("late-bank-ref");
+        verify(subscriptionRepository).save(any(UserSubscription.class));
+        verify(cycleRepository).save(any(SubscriptionCycle.class));
+    }
+
+    @Test
+    void processesVerifiedSuccessReceivedAfterCancellationRace() {
+        PaymentTransaction transaction = PaymentTransaction.builder()
+                .orderCode(126L)
+                .userId(USER_ID)
+                .tierId(4L)
+                .amount(new BigDecimal("1999.00"))
+                .status("CANCELLED")
+                .build();
+        Tier tier = Tier.builder().id(4L).code("PRO").name("Professional").durationDays(30).build();
+        when(paymentRepository.findByOrderCodeForUpdate(126L)).thenReturn(Optional.of(transaction));
+        when(tierRepository.findById(4L)).thenReturn(Optional.of(tier));
+        when(subscriptionRepository.findByUserIdAndStatusForUpdate(USER_ID, "ACTIVE"))
+                .thenReturn(List.of());
+        when(subscriptionRepository.save(any(UserSubscription.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubscriptionService service = new SubscriptionService(
+                subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
+                outboxRepository, redisTemplate, new ObjectMapper()
+        );
+        service.processPaymentWebhook(126L, 1999L, "late-bank-ref", "SUCCESS");
+
+        assertThat(transaction.getStatus()).isEqualTo("SUCCESS");
+        verify(subscriptionRepository).save(any(UserSubscription.class));
+        verify(cycleRepository).save(any(SubscriptionCycle.class));
+    }
+
+    @Test
+    void activatesNewTierAndSchedulesUnusedCurrentTierTimeAfterIt() {
         LocalDateTime before = LocalDateTime.now(ZoneOffset.UTC);
+        LocalDateTime currentEnd = before.plusDays(10);
         Tier vip = Tier.builder().id(5L).code("VIP").name("VIP").durationDays(30).build();
         UserSubscription previous = UserSubscription.builder()
                 .id(10L)
@@ -215,7 +273,7 @@ class SubscriptionServiceTest {
                 .tier(Tier.builder().id(4L).code("PRO").build())
                 .status("ACTIVE")
                 .startDate(before.minusDays(20))
-                .endDate(before.plusDays(10))
+                .endDate(currentEnd)
                 .build();
         PaymentTransaction transaction = PaymentTransaction.builder()
                 .orderCode(456L).userId(USER_ID).tierId(5L)
@@ -243,7 +301,11 @@ class SubscriptionServiceTest {
         service.processPaymentWebhook(456L, 4999L, "vip-ref", "SUCCESS");
 
         UserSubscription upgraded = newActiveSubscription.get();
-        assertThat(previous.getStatus()).isEqualTo("REPLACED");
+        assertThat(previous.getStatus()).isEqualTo("SCHEDULED");
+        assertThat(previous.getStartDate()).isEqualTo(upgraded.getEndDate());
+        assertThat(previous.getEndDate()).isEqualTo(
+                upgraded.getEndDate().plus(Duration.between(upgraded.getStartDate(), currentEnd))
+        );
         assertThat(upgraded.getTier()).isSameAs(vip);
         assertThat(upgraded.getStatus()).isEqualTo("ACTIVE");
         assertThat(upgraded.getStartDate()).isAfterOrEqualTo(before);
@@ -253,6 +315,214 @@ class SubscriptionServiceTest {
         verify(cycleRepository).save(cycleCaptor.capture());
         assertThat(cycleCaptor.getValue().getCycleStart()).isEqualTo(upgraded.getStartDate());
         assertThat(cycleCaptor.getValue().getCycleEnd()).isEqualTo(upgraded.getEndDate());
+    }
+
+    @Test
+    void activatesTheNextPaidTierAfterCurrentTierExpiresAndPreservesItsFullRemainingDuration() throws Exception {
+        LocalDateTime before = LocalDateTime.now(ZoneOffset.UTC);
+        Tier vip = Tier.builder().id(5L).code("VIP").name("VIP").build();
+        Tier pro = Tier.builder().id(4L).code("PRO").name("PRO").build();
+        UserSubscription expiredVip = UserSubscription.builder()
+                .id(10L)
+                .userId(USER_ID)
+                .tier(vip)
+                .status("ACTIVE")
+                .startDate(before.minusDays(30))
+                .endDate(before.minusDays(1))
+                .build();
+        UserSubscription scheduledPro = UserSubscription.builder()
+                .id(11L)
+                .userId(USER_ID)
+                .tier(pro)
+                .status("SCHEDULED")
+                .startDate(before.minusDays(2))
+                .endDate(before.plusDays(28))
+                .build();
+        when(subscriptionRepository.findByStatusAndEndDateBeforeOrderByEndDateAsc(
+                eq("ACTIVE"), any(LocalDateTime.class), any()))
+                .thenReturn(List.of(expiredVip));
+        when(subscriptionRepository.findByStatusAndStartDateLessThanEqualOrderByStartDateAsc(
+                eq("SCHEDULED"), any(LocalDateTime.class), any()))
+                .thenReturn(List.of(scheduledPro));
+        when(subscriptionRepository.findByUserIdAndStatusForUpdate(USER_ID, "ACTIVE"))
+                .thenReturn(List.of(expiredVip));
+        when(subscriptionRepository.findByUserIdAndStatusOrderByStartDateForUpdate(USER_ID, "SCHEDULED"))
+                .thenReturn(List.of(scheduledPro));
+        when(subscriptionRepository.findFirstByUserIdAndStatusAndEndDateAfterOrderByCreatedAtDesc(
+                eq(USER_ID), eq("ACTIVE"), any(LocalDateTime.class)))
+                .thenReturn(Optional.of(scheduledPro));
+        when(subscriptionRepository.save(any(UserSubscription.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        SubscriptionService service = new SubscriptionService(
+                subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
+                outboxRepository, redisTemplate, new ObjectMapper()
+        );
+        assertThat(service.expireDueSubscriptions()).isEqualTo(1);
+
+        assertThat(expiredVip.getStatus()).isEqualTo("EXPIRED");
+        assertThat(scheduledPro.getStatus()).isEqualTo("ACTIVE");
+        assertThat(scheduledPro.getStartDate()).isAfterOrEqualTo(before);
+        assertThat(scheduledPro.getEndDate()).isEqualTo(scheduledPro.getStartDate().plusDays(30));
+
+        ArgumentCaptor<PaymentOutboxEvent> outboxCaptor = ArgumentCaptor.forClass(PaymentOutboxEvent.class);
+        verify(outboxRepository, times(2)).save(outboxCaptor.capture());
+        JsonNode expirationEvent = new ObjectMapper().readTree(outboxCaptor.getAllValues().get(0).getPayload());
+        JsonNode activationEvent = new ObjectMapper().readTree(outboxCaptor.getAllValues().get(1).getPayload());
+        assertThat(expirationEvent.path("eventType").asText()).isEqualTo("SUBSCRIPTION_EXPIRED");
+        assertThat(activationEvent.path("eventType").asText()).isEqualTo("TIER_UPGRADED");
+        assertThat(activationEvent.path("data").path("tierCode").asText()).isEqualTo("PRO");
+        verify(valueOperations).set(
+                eq("user:" + USER_ID + ":tier"),
+                org.mockito.ArgumentMatchers.contains("\"tierCode\":\"PRO\""),
+                eq(Duration.ofSeconds(3600))
+        );
+    }
+
+    @Test
+    void subscriptionHistoryAdvancesDueEntitlementsBeforeReturning() {
+        LocalDateTime before = LocalDateTime.now(ZoneOffset.UTC);
+        Tier vip = Tier.builder().id(5L).code("VIP").name("VIP").build();
+        Tier pro = Tier.builder().id(4L).code("PRO").name("PRO").build();
+        UserSubscription expiredVip = UserSubscription.builder()
+                .id(10L).userId(USER_ID).tier(vip).status("ACTIVE")
+                .startDate(before.minusDays(30)).endDate(before.minusDays(1)).build();
+        UserSubscription scheduledPro = UserSubscription.builder()
+                .id(11L).userId(USER_ID).tier(pro).status("SCHEDULED")
+                .startDate(before.minusDays(2)).endDate(before.plusDays(28)).build();
+        when(subscriptionRepository.findByUserIdAndStatusForUpdate(USER_ID, "ACTIVE"))
+                .thenReturn(List.of(expiredVip));
+        when(subscriptionRepository.findByUserIdAndStatusOrderByStartDateForUpdate(USER_ID, "SCHEDULED"))
+                .thenReturn(List.of(scheduledPro));
+        when(subscriptionRepository.findFirstByUserIdAndStatusAndEndDateAfterOrderByCreatedAtDesc(
+                eq(USER_ID), eq("ACTIVE"), any(LocalDateTime.class)))
+                .thenReturn(Optional.of(scheduledPro));
+        when(subscriptionRepository.findByUserId(USER_ID))
+                .thenAnswer(invocation -> List.of(expiredVip, scheduledPro));
+        when(subscriptionRepository.save(any(UserSubscription.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        SubscriptionService service = new SubscriptionService(
+                subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
+                outboxRepository, redisTemplate, new ObjectMapper()
+        );
+
+        List<UserSubscription> history = service.getUserSubscriptions(USER_ID);
+
+        assertThat(history).containsExactly(expiredVip, scheduledPro);
+        assertThat(expiredVip.getStatus()).isEqualTo("EXPIRED");
+        assertThat(scheduledPro.getStatus()).isEqualTo("ACTIVE");
+        verify(userLockRepository).lockUser(USER_ID);
+    }
+
+    @Test
+    void subscriptionHistoryPrioritizesVipAndRetainsBothPaidProPeriods() throws Exception {
+        LocalDateTime before = LocalDateTime.now(ZoneOffset.UTC);
+        Tier pro = Tier.builder().id(4L).code("PRO").name("Pro").build();
+        Tier vip = Tier.builder().id(5L).code("VIP").name("VIP").build();
+        UserSubscription newestPro = UserSubscription.builder()
+                .id(13L).userId(USER_ID).tier(pro).status("ACTIVE")
+                .startDate(before.minusSeconds(30))
+                .endDate(before.plusDays(30).minusSeconds(30))
+                .createdAt(before.plusSeconds(2))
+                .build();
+        UserSubscription vipScheduled = UserSubscription.builder()
+                .id(12L).userId(USER_ID).tier(vip).status("SCHEDULED")
+                .startDate(newestPro.getEndDate())
+                .endDate(newestPro.getEndDate().plusDays(30))
+                .createdAt(before.plusSeconds(1))
+                .build();
+        UserSubscription firstPro = UserSubscription.builder()
+                .id(10L).userId(USER_ID).tier(pro).status("SCHEDULED")
+                .startDate(vipScheduled.getEndDate())
+                .endDate(vipScheduled.getEndDate().plusDays(30))
+                .createdAt(before.minusDays(30))
+                .build();
+        when(subscriptionRepository.findByUserIdAndStatusForUpdate(USER_ID, "ACTIVE"))
+                .thenReturn(List.of(newestPro));
+        when(subscriptionRepository.findByUserIdAndStatusOrderByStartDateForUpdate(USER_ID, "SCHEDULED"))
+                .thenReturn(List.of(vipScheduled, firstPro));
+        when(subscriptionRepository.findFirstByUserIdAndStatusAndEndDateAfterOrderByCreatedAtDesc(
+                eq(USER_ID), eq("ACTIVE"), any(LocalDateTime.class)))
+                .thenReturn(Optional.of(vipScheduled));
+        when(subscriptionRepository.findByUserId(USER_ID))
+                .thenReturn(List.of(newestPro, vipScheduled, firstPro));
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        SubscriptionService service = new SubscriptionService(
+                subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
+                outboxRepository, redisTemplate, new ObjectMapper()
+        );
+
+        service.getUserSubscriptions(USER_ID);
+
+        assertThat(vipScheduled.getStatus()).isEqualTo("ACTIVE");
+        assertThat(vipScheduled.getStartDate()).isAfterOrEqualTo(before);
+        assertThat(vipScheduled.getEndDate()).isEqualTo(vipScheduled.getStartDate().plusDays(30));
+        assertThat(firstPro.getStatus()).isEqualTo("SCHEDULED");
+        assertThat(firstPro.getStartDate()).isEqualTo(vipScheduled.getEndDate());
+        assertThat(firstPro.getEndDate()).isEqualTo(firstPro.getStartDate().plusDays(30));
+        assertThat(newestPro.getStatus()).isEqualTo("SCHEDULED");
+        assertThat(newestPro.getStartDate()).isEqualTo(firstPro.getEndDate());
+        assertThat(Duration.between(newestPro.getStartDate(), newestPro.getEndDate()))
+                .isGreaterThan(Duration.ofDays(29));
+
+        ArgumentCaptor<PaymentOutboxEvent> outboxCaptor = ArgumentCaptor.forClass(PaymentOutboxEvent.class);
+        verify(outboxRepository).save(outboxCaptor.capture());
+        JsonNode event = new ObjectMapper().readTree(outboxCaptor.getValue().getPayload());
+        assertThat(event.path("eventType").asText()).isEqualTo("TIER_UPGRADED");
+        assertThat(event.path("data").path("tierCode").asText()).isEqualTo("VIP");
+    }
+
+    @Test
+    void purchasingProWhileVipIsActiveKeepsVipActiveAndSchedulesPro() throws Exception {
+        LocalDateTime before = LocalDateTime.now(ZoneOffset.UTC);
+        Tier vipTier = Tier.builder().id(5L).code("VIP").name("VIP").durationDays(30).build();
+        Tier proTier = Tier.builder().id(4L).code("PRO").name("Pro").durationDays(30).build();
+        UserSubscription activeVip = UserSubscription.builder()
+                .id(12L).userId(USER_ID).tier(vipTier).status("ACTIVE")
+                .startDate(before).endDate(before.plusDays(30)).build();
+        PaymentTransaction transaction = PaymentTransaction.builder()
+                .orderCode(789L).userId(USER_ID).tierId(4L)
+                .amount(new BigDecimal("49000.00")).status("PENDING").build();
+        when(paymentRepository.findByOrderCodeForUpdate(789L)).thenReturn(Optional.of(transaction));
+        when(tierRepository.findById(4L)).thenReturn(Optional.of(proTier));
+        when(subscriptionRepository.findByUserIdAndStatusForUpdate(USER_ID, "ACTIVE"))
+                .thenReturn(List.of(activeVip));
+        when(subscriptionRepository.findByUserIdAndStatusOrderByStartDateForUpdate(USER_ID, "SCHEDULED"))
+                .thenReturn(List.of());
+        when(subscriptionRepository.save(any(UserSubscription.class))).thenAnswer(invocation -> {
+            UserSubscription saved = invocation.getArgument(0);
+            if (saved.getId() == null) saved.setId(13L);
+            return saved;
+        });
+        when(subscriptionRepository.findFirstByUserIdAndStatusAndEndDateAfterOrderByCreatedAtDesc(
+                eq(USER_ID), eq("ACTIVE"), any(LocalDateTime.class)))
+                .thenReturn(Optional.of(activeVip));
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        SubscriptionService service = new SubscriptionService(
+                subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
+                outboxRepository, redisTemplate, new ObjectMapper()
+        );
+
+        service.processPaymentWebhook(789L, 49000L, "pro-ref", "SUCCESS");
+
+        ArgumentCaptor<UserSubscription> subscriptionCaptor = ArgumentCaptor.forClass(UserSubscription.class);
+        verify(subscriptionRepository).save(subscriptionCaptor.capture());
+        UserSubscription purchasedPro = subscriptionCaptor.getValue();
+        assertThat(purchasedPro.getTier()).isSameAs(proTier);
+        assertThat(purchasedPro.getStatus()).isEqualTo("SCHEDULED");
+        assertThat(activeVip.getStatus()).isEqualTo("ACTIVE");
+        assertThat(purchasedPro.getStartDate()).isEqualTo(activeVip.getEndDate());
+
+        ArgumentCaptor<PaymentOutboxEvent> outboxCaptor = ArgumentCaptor.forClass(PaymentOutboxEvent.class);
+        verify(outboxRepository).save(outboxCaptor.capture());
+        JsonNode event = new ObjectMapper().readTree(outboxCaptor.getValue().getPayload());
+        assertThat(event.path("data").path("tierCode").asText()).isEqualTo("VIP");
+        assertThat(event.path("data").path("status").asText()).isEqualTo("ACTIVE");
     }
 
     @Test
@@ -302,7 +572,10 @@ class SubscriptionServiceTest {
         when(subscriptionRepository.findByStatusAndEndDateBeforeOrderByEndDateAsc(
                 eq("ACTIVE"), any(LocalDateTime.class), any()))
                 .thenReturn(List.of(expired));
-        when(subscriptionRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(expired));
+        when(subscriptionRepository.findByUserIdAndStatusForUpdate(USER_ID, "ACTIVE"))
+                .thenReturn(List.of(expired));
+        when(subscriptionRepository.findByUserIdAndStatusOrderByStartDateForUpdate(USER_ID, "SCHEDULED"))
+                .thenReturn(List.of());
         when(subscriptionRepository.save(expired)).thenReturn(expired);
         when(subscriptionRepository.findFirstByUserIdAndStatusAndEndDateAfterOrderByCreatedAtDesc(
                 eq(USER_ID), eq("ACTIVE"), any(LocalDateTime.class)))

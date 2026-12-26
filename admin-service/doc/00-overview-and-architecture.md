@@ -16,6 +16,7 @@
 - **Kafka (`:9092`)**:
   - `tier.events`: Phát sự kiện đồng bộ danh mục gói (`TIER_CREATED`, `TIER_UPDATED`, `TIER_DEACTIVATED`) cho `payment-service`.
   - `subscription.events`: Phát sự kiện thay đổi gói user (`TIER_OVERRIDDEN`) cho các service tiêu thụ.
+  - `admin-service` đồng thời tiêu thụ `TIER_UPGRADED` và `SUBSCRIPTION_EXPIRED` từ Payment để cập nhật read model subscription; tham chiếu Payment subscription duy nhất giúp xử lý phát lại idempotent.
   - `admin.moderation.events`: Phát sự kiện kiểm duyệt (`ADMIN_MODERATION_ACTION`) cho `post-service`, `user-service`, `notification-service`.
 - **Quản lý tài khoản**: `auth-service` là nguồn dữ liệu chuẩn của account, role và account status; `user-service` sở hữu hồ sơ. Admin APIs chỉ tổng hợp qua API nội bộ/read model/event, tuyệt đối không truy vấn trực tiếp database của hai service.
 

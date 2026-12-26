@@ -10,27 +10,28 @@
 
 ## 2. Subscription state và business policy
 
-Status tối thiểu: `ACTIVE`, `EXPIRED`, `CANCELLED`, `REPLACED`; trạng thái pending nếu sản phẩm thực sự cần phải được định nghĩa riêng. Không dùng `ACTIVE` cho subscription có `endDate <= now`.
+Status tối thiểu: `ACTIVE`, `SCHEDULED`, `EXPIRED`, `CANCELLED`, `REPLACED`. `SCHEDULED` là thời gian gói đã thanh toán nhưng đang được giữ lại để dùng sau gói mới; `ACTIVE` không được có `endDate <= now`.
 
 ### Tạo mới và gia hạn
 
 - Chưa có subscription active còn hạn: tạo bản ghi ACTIVE bắt đầu tại thời điểm payment verified/override được chấp nhận, endDate = startDate + durationDays.
-- Gia hạn cùng Tier còn hạn: giữ nguyên startDate; endDate mới = current endDate + durationDays. Không làm mất thời gian còn lại.
+- Gia hạn cùng Tier còn hạn: giữ nguyên startDate; endDate mới = current endDate + durationDays. Các gói `SCHEDULED` phía sau cũng được dời tương ứng để không chồng lấn.
 - Subscription cũ đã hết hạn: đánh dấu `EXPIRED`; subscription mới bắt đầu tại thời điểm thanh toán, không cộng khoảng thời gian hết hạn.
 - Cập nhật payment SUCCESS và subscription phải cùng transaction; subscription không thể được tạo từ request client hoặc redirect browser.
 
-### Thay đổi Tier khi đang còn hạn
+### Ưu tiên Tier và xếp lịch thời gian đã mua
 
-Không được âm thầm gán Tier mới lên bản ghi cũ và cộng duration mới vào endDate cũ. Policy V1 đã chọn:
+Các entitlement đã thanh toán được sắp theo cấp bậc `FREE < PRO < VIP < ENTERPRISE`; gói hạng cao hơn dùng trước, còn các gói cùng hạng giữ thứ tự mua. Tier code mới chưa có trong bảng ưu tiên được xếp sau các hạng đã biết cho đến khi được khai báo.
 
-1. Sau khi xác minh payment cho Tier mới, mark subscription cũ `REPLACED`.
-2. Tạo subscription mới `ACTIVE`, startDate = thời điểm payment được xác nhận, endDate = startDate + duration của Tier mới.
-3. Không carry-over phần thời gian còn lại, không prorate/hoàn tiền. Ví dụ PRO còn hạn mua VIP thì VIP bắt đầu ngay khi payment được xác nhận, không cộng ngày PRO còn lại.
-4. Nếu cùng Tier thì xử lý như gia hạn, không tạo bản ghi thay thế.
+1. Khi có Tier cao hơn đang chờ trong khi Tier thấp hơn còn active, kích hoạt Tier cao hơn ngay; chuyển phần thời gian chưa dùng của Tier thấp hơn thành `SCHEDULED` sau đó.
+2. Mua Tier thấp hơn không thay thế Tier cao hơn đang active. Kỳ mới được xếp vào sau các kỳ cao hơn.
+3. Giữ nguyên toàn bộ thời lượng đã thanh toán: phần còn lại của một kỳ `ACTIVE` được tính từ thời điểm sắp xếp; kỳ `SCHEDULED` giữ nguyên toàn bộ thời lượng. Ví dụ có 1 kỳ VIP và 2 kỳ PRO đã thanh toán thì dùng VIP trước, sau đó dùng đủ cả hai kỳ PRO.
+4. Các giai đoạn được nối tiếp theo lịch mới, không chồng lấn hoặc làm mất ngày. Không prorate/hoàn tiền và không sửa giao dịch thanh toán hoặc `subscription_cycles`.
+5. Gia hạn cùng Tier vẫn cộng thời lượng vào kỳ hiện hành; sau đó áp dụng lại thứ tự ưu tiên để các kỳ cao hơn đang chờ không bị đặt sau Tier thấp.
 
-Lưu một `subscription_cycles` row cho mỗi payment thành công, unique theo `orderCode`; gia hạn cùng Tier có `cycleStart = current.endDate`, còn thay Tier mới bắt đầu tại thời điểm xác nhận.
+Lưu một `subscription_cycles` row cho mỗi payment thành công, unique theo `orderCode`; gia hạn cùng Tier có `cycleStart = current.endDate`, còn Tier mới bắt đầu tại thời điểm xác nhận. `user_subscriptions` là lịch entitlement hiện hành; `subscription_cycles` giữ dấu vết payment/cycle gốc.
 
-Payment webhook, Payment expiry và Payment-side xử lý Admin override tuần tự hóa thay đổi theo UUID user qua row trong `subscription_user_locks`, sau đó khóa các subscription ACTIVE trong cùng transaction. Admin Service có database riêng; không giả định lock này tuần tự hóa trực tiếp các request override đồng thời trong `admin_db`.
+Payment webhook, Payment expiry, đọc subscription hiện tại và Payment-side xử lý Admin override tuần tự hóa thay đổi theo UUID user qua row trong `subscription_user_locks`, sau đó khóa các subscription liên quan trong cùng transaction. Admin Service có database riêng; không giả định lock này tuần tự hóa trực tiếp các request override đồng thời trong `admin_db`.
 
 ### Cancel/Failed
 
@@ -48,9 +49,9 @@ Trả danh sách catalog active có thể mua; chỉ dữ liệu công khai. Ngu
 
 ### `GET /subscriptions/me`
 
-Mục tiêu API là trả subscription hiện hành còn hạn hoặc `data: null`; không được cấp quyền từ row đã hết hạn. Expiry job là cơ chế chính để transition `ACTIVE -> EXPIRED`; read path có thể phòng vệ bằng expiry check nhưng không thay cho scheduled processing.
+API khóa user, xử lý rollover đến hạn và ưu tiên lại các entitlement chưa hết hạn, rồi trả subscription `ACTIVE` còn hạn hoặc `data: null`; không được cấp quyền từ row đã hết hạn.
 
-Hiện tại read path lấy row `ACTIVE` mới nhất theo `createdAt`; nếu row đó đã hết hạn, trả `data: null` và refresh cache nhưng không transition row sang `EXPIRED` tại GET, cũng không tìm lùi subscription ACTIVE cũ hơn. Cần xác nhận invariant chỉ một ACTIVE per user và chọn rõ hành vi khi dữ liệu legacy vi phạm invariant.
+Khi gói `ACTIVE` hết hạn, service chuyển nó thành `EXPIRED`, kích hoạt Tier ưu tiên cao nhất trong các gói đã đến hạn, xếp lại các kỳ còn lại, cập nhật cache và phát event. Thời lượng đầy đủ của các kỳ đã mua được giữ nguyên.
 
 ### `GET /subscriptions/history`
 
@@ -68,6 +69,8 @@ Xem [01-checkout-and-payos.md](./01-checkout-and-payos.md). Luôn scope theo UUI
 - Quét tối đa 100 subscription mỗi lượt với `status = ACTIVE` và `end_date < now`; không `findAll()` toàn bảng.
 - Khóa row hoặc dùng conditional update (`WHERE status='ACTIVE' AND end_date <= :now`) để đua an toàn với gia hạn/override.
 - Chỉ các row thực sự chuyển `ACTIVE -> EXPIRED` mới phát event. Job có thể chạy lặp nhiều lần mà không nhân đôi event.
+- Khi hết một gói, kích hoạt gói `SCHEDULED` kế tiếp nếu đã đến hạn và phát `TIER_UPGRADED` sau thay đổi DB; cập nhật cache sang Tier mới trong cùng luồng xử lý.
+- Scheduler và `GET /subscriptions/me` dùng cùng quy tắc rollover, khóa user trước khi khóa subscription; transition `SCHEDULED -> ACTIVE` phải idempotent.
 - Nếu user có một subscription ACTIVE mới hơn/còn hạn, không xóa cache Tier của subscription hiện tại khi expire bản ghi cũ. Cache update/invalidate phải dựa trên subscription hiện hành sau transaction.
 - Khóa user và subscription, kiểm tra lại status/endDate rồi đổi `ACTIVE -> EXPIRED` trong transaction. Chỉ row thực sự đổi trạng thái mới được xóa/refresh cache và phát event sau commit.
 - Kafka hiện được publish sau commit bằng `ObjectMapper`; nếu broker lỗi, lỗi được ghi log nhưng chưa có outbox/retry bền vững. Production cần transactional outbox hoặc cơ chế retry/đối soát tương đương.
@@ -130,6 +133,8 @@ Payload luôn serialize bằng ObjectMapper. Consumer validate version/type/data
 
 Payment Service hiện publish `TIER_UPGRADED` sau payment commit và `SUBSCRIPTION_EXPIRED` sau expiry commit. Cả hai event dùng envelope chuẩn và được serialize bằng `ObjectMapper`. Gửi sau commit tránh phát event cho transaction rollback nhưng không bảo đảm delivery khi Kafka lỗi; cần outbox/retry bền vững.
 
+`TIER_UPGRADED` cũng được phát khi một subscription đã thanh toán được kích hoạt từ `SCHEDULED`; event giữ nguyên contract hiện tại để Admin Service và User Service cập nhật entitlement như một Tier active mới. Không phát Tier `SCHEDULED` như thể nó đã có hiệu lực.
+
 ### Admin -> Payment: `TIER_OVERRIDDEN`
 
 Admin producer dùng cùng topic/event schema; Payment consumer thực hiện upsert vào payment DB:
@@ -143,7 +148,7 @@ Admin producer dùng cùng topic/event schema; Payment consumer thực hiện up
 
 ### Admin -> Payment: `tier.events`
 
-`TIER_CREATED`, `TIER_UPDATED`, `TIER_DEACTIVATED` là snapshot Tier; consumer validate ID/code/name/price/duration/JSON và idempotently upsert theo Tier ID. Giao dịch/consumer phải xử lý duplicate event, code collision và event ordering.
+`TIER_CREATED`, `TIER_UPDATED`, `TIER_DEACTIVATED` là snapshot đơn Tier; consumer validate ID/code/name/price/duration/JSON và idempotently upsert theo Tier ID. Khi Admin khởi động, `TIER_CATALOG_SNAPSHOT` gửi toàn bộ catalog hiện hành; consumer upsert các Tier đó và vô hiệu hóa mềm Tier Payment-only không có trong snapshot, không xóa lịch sử. Giao dịch/consumer phải xử lý duplicate event, code collision và event ordering.
 
 Payment-side consumers hiện upsert `TIER_OVERRIDDEN` theo `adminSubscriptionId`, khóa user trước khi thay thế subscription ACTIVE và refresh Redis sau commit. Consumer `tier.events` refresh cache các user đang dùng Tier sau khi catalog update commit. Consumers hiện chưa persist inbox/dedup theo `eventId` hoặc aggregate version; cần policy idempotency và out-of-order protection trước production.
 
@@ -157,7 +162,7 @@ Payment-side consumers hiện upsert `TIER_OVERRIDDEN` theo `adminSubscriptionId
 
 ## 8. Test bắt buộc
 
-- Gia hạn cùng Tier, đổi Tier khi còn hạn, Tier khác sau hết hạn, payment failed, duplicate payment webhook, concurrent active-subscription changes.
+- Gia hạn cùng Tier có/không có gói chờ, đổi Tier khi còn hạn và bảo toàn thời gian chưa dùng, chuỗi nhiều gói `SCHEDULED`, Tier khác sau hết hạn, payment failed, duplicate payment webhook, concurrent active-subscription changes.
 - Expiry job: due/not-due, nhiều batch, nhiều worker, row đổi thành active/renew trong lúc job chạy, cache update/xóa đúng current subscription, event chỉ một lần.
 - Redis JSON shape + UUID key + TTL 3600, lỗi Redis không phá DB.
 - `TIER_OVERRIDDEN` replay, thiếu Tier, UUID sai, previous-subscription replacement, event cũ/out-of-order.

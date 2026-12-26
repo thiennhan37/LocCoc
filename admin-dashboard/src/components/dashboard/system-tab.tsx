@@ -12,11 +12,14 @@ import { toast } from "sonner";
 
 interface SystemTabProps {
   services: ServiceHealth[];
+  useLiveApi: boolean;
 }
 
-export function SystemTab({ services }: SystemTabProps) {
+export function SystemTab({ services, useLiveApi }: SystemTabProps) {
   const handlePingAll = () => {
-    toast.info("Healthcheck chưa nối API thật; danh sách này là Dữ liệu demo.");
+    toast.info(useLiveApi
+      ? "Healthcheck chưa được cung cấp qua API; chưa thể kiểm tra cụm dịch vụ."
+      : "Đang xem tình trạng dịch vụ mẫu.");
   };
 
   return (
@@ -30,27 +33,42 @@ export function SystemTab({ services }: SystemTabProps) {
               <h2 className="text-base font-bold text-slate-900 tracking-tight">
                 LocCoc Microservices Cluster
               </h2>
-              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                Dữ liệu demo
-              </span>
+              {useLiveApi ? (
+                <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                  Chưa nối health checks
+                </span>
+              ) : (
+                <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                  Dữ liệu demo
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-600 mt-0.5">
-              Các trạng thái, độ trễ và uptime bên dưới là số liệu mẫu; chưa phản ánh tình trạng dịch vụ hiện tại.
+              {useLiveApi
+                ? "Dashboard chưa tổng hợp health checks của các dịch vụ."
+                : "Các trạng thái, độ trễ và uptime bên dưới là số liệu mẫu; chưa phản ánh tình trạng dịch vụ hiện tại."}
             </p>
           </div>
         </div>
 
         <button
           onClick={handlePingAll}
+          disabled={useLiveApi}
           className="flex items-center gap-2 rounded-xl bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-800 transition border border-slate-200"
         >
           <RefreshCw className="h-4 w-4 text-slate-600" />
-          <span>Làm mới Dữ liệu demo</span>
+          <span>{useLiveApi ? "Healthcheck chưa khả dụng" : "Làm mới Dữ liệu demo"}</span>
         </button>
       </div>
 
       {/* Services Grid */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      {services.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-5 py-6 text-sm text-slate-700" role="status">
+          {useLiveApi
+            ? "Chưa có health check tổng hợp trong dashboard. Không có trạng thái mẫu nào được hiển thị."
+            : "Không có dữ liệu dịch vụ mẫu."}
+        </div>
+      ) : <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {services.map((svc) => (
           <div
             key={svc.name}
@@ -110,10 +128,10 @@ export function SystemTab({ services }: SystemTabProps) {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
       {/* Infrastructure Nodes (PostgreSQL, MySQL, Redis, Kafka) */}
-      <div className="glass-panel rounded-2xl p-6">
+      {!useLiveApi && <div className="glass-panel rounded-2xl p-6">
         <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
           <Layers className="h-4 w-4 text-purple-700" />
           Hạ Tầng Dữ Liệu & Hàng Đợi (Infrastructure Topology)
@@ -156,7 +174,7 @@ export function SystemTab({ services }: SystemTabProps) {
             <div className="mt-2 text-xs font-mono text-slate-600">Port: 9092</div>
           </div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

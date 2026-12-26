@@ -10,7 +10,10 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
         name = "user_subscriptions",
-        indexes = @Index(name = "idx_subscription_status_end_date", columnList = "status, end_date")
+        indexes = {
+                @Index(name = "idx_subscription_status_end_date", columnList = "status, end_date"),
+                @Index(name = "idx_subscription_status_start_date", columnList = "status, start_date")
+        }
 )
 @Getter
 @Setter
@@ -34,7 +37,7 @@ public class UserSubscription {
     private Tier tier;
 
     @Column(nullable = false, length = 30)
-    private String status; // ACTIVE, EXPIRED, CANCELLED, REPLACED
+    private String status; // ACTIVE, SCHEDULED, EXPIRED, CANCELLED, REPLACED
 
     @Column(nullable = false)
     private LocalDateTime startDate;

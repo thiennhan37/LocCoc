@@ -11,6 +11,7 @@ import {
   HardDrive,
   Clock,
   Crown,
+  Power,
   X,
 } from "lucide-react";
 import { SubscriptionTier } from "@/types/admin";
@@ -20,12 +21,76 @@ import { toast } from "sonner";
 interface TiersTabProps {
   tiers: SubscriptionTier[];
   onSaveTier: (tier: Partial<SubscriptionTier> & { name: string; code: string }) => Promise<unknown>;
+  onSetTierActive: (id: string, isActive: boolean) => Promise<unknown>;
 }
 
-export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
+interface LimitNumberInputProps {
+  id: string;
+  label: string;
+  value: number;
+  min?: number;
+  unlimited: boolean;
+  onChange: (value: number) => void;
+  onUnlimitedChange: (value: boolean) => void;
+}
+
+function LimitNumberInput({
+  id,
+  label,
+  value,
+  min = 0,
+  unlimited,
+  onChange,
+  onUnlimitedChange,
+}: LimitNumberInputProps) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block font-medium text-slate-700">{label}</label>
+      <div className="flex items-center gap-3">
+        <input
+          id={id}
+          type="number"
+          min={min}
+          step={1}
+          required={!unlimited}
+          value={value}
+          disabled={unlimited}
+          onChange={(event) => onChange(Number(event.target.value))}
+          className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white p-2.5 text-slate-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
+        />
+        <label
+          htmlFor={`${id}-unlimited`}
+          className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-xs text-slate-700"
+        >
+          <input
+            id={`${id}-unlimited`}
+            type="checkbox"
+            checked={unlimited}
+            onChange={(event) => onUnlimitedChange(event.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 accent-orange-600 focus:ring-orange-500"
+          />
+          Không giới hạn
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function formatTierLimit(
+  value: number | null | undefined,
+  unit: string,
+  unlimitedLabel = "Không giới hạn",
+) {
+  if (value == null) return "Chưa cấu hình";
+  if (value === -1) return unlimitedLabel;
+  return `${formatNumber(value)} ${unit}`.trim();
+}
+
+export function TiersTab({ tiers, onSaveTier, onSetTierActive }: TiersTabProps) {
   const [editingTier, setEditingTier] = useState<SubscriptionTier | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [updatingTierId, setUpdatingTierId] = useState<string | null>(null);
 
   // Form State
   const [name, setName] = useState("");
@@ -34,9 +99,13 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
   const [price, setPrice] = useState(0);
   const [durationDays, setDurationDays] = useState(30);
   const [maxFriends, setMaxFriends] = useState(10);
+  const [unlimitedFriends, setUnlimitedFriends] = useState(false);
   const [maxMomentsPerDay, setMaxMomentsPerDay] = useState(20);
+  const [unlimitedMoments, setUnlimitedMoments] = useState(false);
   const [maxVideoSeconds, setMaxVideoSeconds] = useState(5);
   const [cloudStorageGb, setCloudStorageGb] = useState(1);
+  const [historyDays, setHistoryDays] = useState(365);
+  const [unlimitedHistory, setUnlimitedHistory] = useState(true);
   const [featuresText, setFeaturesText] = useState("");
 
   const handleOpenEdit = (tier: SubscriptionTier) => {
@@ -46,10 +115,17 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
     setDescription(tier.description);
     setPrice(tier.price);
     setDurationDays(tier.durationDays);
-    setMaxFriends(tier.limits?.maxFriends ?? 10);
-    setMaxMomentsPerDay(tier.limits?.maxMomentsPerDay ?? 20);
+    const friendsLimit = tier.limits?.maxFriends ?? 10;
+    setUnlimitedFriends(friendsLimit === -1);
+    setMaxFriends(friendsLimit === -1 ? 10 : friendsLimit);
+    const momentsLimit = tier.limits?.maxMomentsPerDay ?? 20;
+    setUnlimitedMoments(momentsLimit === -1);
+    setMaxMomentsPerDay(momentsLimit === -1 ? 20 : momentsLimit);
     setMaxVideoSeconds(tier.limits?.maxVideoSeconds ?? 5);
     setCloudStorageGb(tier.limits?.cloudStorageGb ?? 1);
+    const historyLimit = tier.limits?.historyDays ?? -1;
+    setUnlimitedHistory(historyLimit === -1);
+    setHistoryDays(historyLimit === -1 ? 365 : historyLimit);
     setFeaturesText(tier.features.join("\n"));
     setIsCreateOpen(true);
   };
@@ -62,9 +138,13 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
     setPrice(0);
     setDurationDays(30);
     setMaxFriends(50);
-    setMaxMomentsPerDay(-1);
+    setUnlimitedFriends(false);
+    setMaxMomentsPerDay(20);
+    setUnlimitedMoments(true);
     setMaxVideoSeconds(15);
     setCloudStorageGb(10);
+    setHistoryDays(365);
+    setUnlimitedHistory(true);
     setFeaturesText("Gửi khoảnh khắc không giới hạn\nVideo 15 giây\nLưu trữ Cloud 10GB");
     setIsCreateOpen(true);
   };
@@ -86,14 +166,14 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
         price: Number(price),
         durationDays: Number(durationDays),
         limits: {
-          maxFriends: Number(maxFriends),
-          maxMomentsPerDay: Number(maxMomentsPerDay),
+          maxFriends: unlimitedFriends ? -1 : Number(maxFriends),
+          maxMomentsPerDay: unlimitedMoments ? -1 : Number(maxMomentsPerDay),
           maxVideoSeconds: Number(maxVideoSeconds),
           cloudStorageGb: Number(cloudStorageGb),
-          historyDays: -1,
+          historyDays: unlimitedHistory ? -1 : Number(historyDays),
         },
         features: featuresText.split("\n").filter((f) => f.trim().length > 0),
-        isActive: true,
+        isActive: editingTier?.isActive ?? true,
       });
 
       toast.success(editingTier ? "Đã cập nhật gói cước thành công" : "Đã tạo gói cước mới thành công");
@@ -105,6 +185,19 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
     }
   };
 
+  const handleSetTierActive = async (tier: SubscriptionTier) => {
+    const isActive = !tier.isActive;
+    setUpdatingTierId(tier.id);
+    try {
+      await onSetTierActive(tier.id, isActive);
+      toast.success(isActive ? "Đã kích hoạt gói cước" : "Đã ngừng cung cấp gói cước");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không thể cập nhật trạng thái gói.");
+    } finally {
+      setUpdatingTierId(null);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Action Header */}
@@ -112,10 +205,10 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
         <div>
           <h2 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-slate-600" />
-            Cấu Hình Gói Hội Viên (LocCoc Subscription Tiers)
+            Cấu hình gói dịch vụ
           </h2>
           <p className="text-xs text-slate-600 mt-0.5">
-            Thiết lập quyền lợi đặc quyền: số lượng bạn bè, thời lượng video, Cloud Storage và Widget màn hình khóa
+            Quản lý giá, thời hạn và quyền lợi cho từng gói.
           </p>
         </div>
         <button
@@ -158,13 +251,30 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                   >
                     {tier.code}
                   </span>
-                  <button
-                    onClick={() => handleOpenEdit(tier)}
-                    className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition"
-                    title="Chỉnh sửa gói"
-                  >
-                    <Edit2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {!tier.isActive && (
+                      <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">
+                        Đã ngừng bán
+                      </span>
+                    )}
+                    <button
+                      onClick={() => void handleSetTierActive(tier)}
+                      disabled={updatingTierId === tier.id}
+                      className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition disabled:opacity-50"
+                      title={tier.isActive ? "Ngừng cung cấp gói" : "Kích hoạt gói"}
+                      aria-label={tier.isActive ? `Ngừng bán ${tier.name}` : `Kích hoạt ${tier.name}`}
+                    >
+                      <Power className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => handleOpenEdit(tier)}
+                      className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition"
+                      title="Chỉnh sửa gói"
+                      aria-label={`Chỉnh sửa ${tier.name}`}
+                    >
+                      <Edit2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <h3 className="mt-4 min-h-[56px] text-2xl font-extrabold leading-tight text-slate-950">
@@ -188,7 +298,7 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                       Bạn Bè Ghim
                     </span>
                     <div className="text-xs font-bold text-slate-800 mt-0.5">
-                      {tier.limits?.maxFriends == null ? "Chưa cấu hình" : tier.limits.maxFriends === -1 ? "Không giới hạn" : `Tối đa ${tier.limits.maxFriends} bạn`}
+                      {formatTierLimit(tier.limits?.maxFriends, "bạn")}
                     </div>
                   </div>
 
@@ -198,7 +308,7 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                       Độ Dài Video
                     </span>
                     <div className="text-xs font-bold text-slate-800 mt-0.5">
-                      {tier.limits?.maxVideoSeconds == null ? "Chưa cấu hình" : `${tier.limits.maxVideoSeconds} giây`}
+                      {formatTierLimit(tier.limits?.maxVideoSeconds, "giây")}
                     </div>
                   </div>
 
@@ -208,7 +318,7 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                       Cloud Storage
                     </span>
                     <div className="text-xs font-bold text-slate-800 mt-0.5">
-                      {tier.limits?.cloudStorageGb == null ? "Chưa cấu hình" : `${tier.limits.cloudStorageGb} GB`}
+                      {formatTierLimit(tier.limits?.cloudStorageGb, "GB")}
                     </div>
                   </div>
 
@@ -218,7 +328,17 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                       Lưu Lịch Sử
                     </span>
                     <div className="text-xs font-bold text-slate-800 mt-0.5">
-                      {tier.limits?.historyDays == null ? "Chưa cấu hình" : tier.limits.historyDays === -1 ? "Vĩnh viễn" : `${tier.limits.historyDays} ngày`}
+                      {formatTierLimit(tier.limits?.historyDays, "ngày", "Lưu vĩnh viễn")}
+                    </div>
+                  </div>
+
+                  <div className="min-h-[72px] rounded-xl bg-slate-50 p-2.5">
+                    <span className="text-[10px] text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                      <Sparkles className="h-3 w-3 text-slate-600" />
+                      Khoảnh Khắc
+                    </span>
+                    <div className="text-xs font-bold text-slate-800 mt-0.5">
+                      {formatTierLimit(tier.limits?.maxMomentsPerDay, "mỗi ngày")}
                     </div>
                   </div>
                 </div>
@@ -274,7 +394,7 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
             </div>
 
             <form onSubmit={handleSave} className="space-y-4 mt-4 text-xs">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-medium text-slate-700">Tên Gói Hội Viên</label>
                   <input
@@ -311,15 +431,16 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">Giá Gói (VNĐ)</label>
+                  <label className="mb-1 block font-medium text-slate-700">Giá gói (VNĐ)</label>
                   <input
                     type="number"
                     min={0}
                     step={1}
                     value={price}
                     onChange={(e) => setPrice(Number(e.target.value))}
+                    required
                     className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-slate-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
                   />
                 </div>
@@ -331,51 +452,81 @@ export function TiersTab({ tiers, onSaveTier }: TiersTabProps) {
                     step={1}
                     value={durationDays}
                     onChange={(e) => setDurationDays(Number(e.target.value))}
+                    required
                     className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-slate-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <h4 className="font-semibold text-slate-900">Hạn mức sử dụng</h4>
+                <p className="text-[11px] text-slate-600">
+                  Nhập số ngày, số lượng hoặc dung lượng; bật “Không giới hạn” khi không áp dụng hạn mức.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <LimitNumberInput
+                  id="max-friends"
+                  label="Bạn bè ghim tối đa"
+                  value={maxFriends}
+                  unlimited={unlimitedFriends}
+                  onChange={setMaxFriends}
+                  onUnlimitedChange={setUnlimitedFriends}
+                />
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">Tối Đa Bạn Bè (-1 = vô hạn)</label>
+                  <label htmlFor="max-video-seconds" className="mb-1 block font-medium text-slate-700">
+                    Thời lượng video tối đa (giây)
+                  </label>
                   <input
+                    id="max-video-seconds"
                     type="number"
-                    value={maxFriends}
-                    onChange={(e) => setMaxFriends(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-slate-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-medium text-slate-700">Thời Lượng Video (Giây)</label>
-                  <input
-                    type="number"
+                    min={0}
+                    step={1}
                     value={maxVideoSeconds}
                     onChange={(e) => setMaxVideoSeconds(Number(e.target.value))}
+                    required
                     className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-slate-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">Cloud Storage (GB)</label>
+                  <label htmlFor="cloud-storage-gb" className="mb-1 block font-medium text-slate-700">
+                    Lưu trữ đám mây (GB)
+                  </label>
                   <input
+                    id="cloud-storage-gb"
                     type="number"
+                    min={0}
+                    step={1}
                     value={cloudStorageGb}
                     onChange={(e) => setCloudStorageGb(Number(e.target.value))}
+                    required
                     className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-slate-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block font-medium text-slate-700">Khoảnh Khắc/Ngày (-1 = vô hạn)</label>
-                  <input
-                    type="number"
-                    value={maxMomentsPerDay}
-                    onChange={(e) => setMaxMomentsPerDay(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-slate-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100"
-                  />
-                </div>
+                <LimitNumberInput
+                  id="max-moments-per-day"
+                  label="Khoảnh khắc mỗi ngày"
+                  value={maxMomentsPerDay}
+                  unlimited={unlimitedMoments}
+                  onChange={setMaxMomentsPerDay}
+                  onUnlimitedChange={setUnlimitedMoments}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <LimitNumberInput
+                  id="history-days"
+                  label="Thời gian lưu lịch sử (ngày)"
+                  value={historyDays}
+                  min={1}
+                  unlimited={unlimitedHistory}
+                  onChange={setHistoryDays}
+                  onUnlimitedChange={setUnlimitedHistory}
+                />
               </div>
 
               <div>

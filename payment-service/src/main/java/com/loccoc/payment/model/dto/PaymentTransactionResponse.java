@@ -3,6 +3,7 @@ package com.loccoc.payment.model.dto;
 import com.loccoc.payment.model.entity.PaymentTransaction;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 public record PaymentTransactionResponse(
@@ -13,6 +14,7 @@ public record PaymentTransactionResponse(
         String provider,
         String paymentReference,
         String status,
+        Instant expiresAt,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
@@ -25,6 +27,7 @@ public record PaymentTransactionResponse(
                 transaction.getProvider(),
                 transaction.getPaymentReference(),
                 transaction.getStatus(),
+                transaction.getExpiresAt(),
                 transaction.getCreatedAt(),
                 transaction.getUpdatedAt()
         );

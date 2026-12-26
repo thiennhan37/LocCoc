@@ -63,9 +63,10 @@ Tài liệu này là chuẩn bắt buộc khi sửa hoặc mở rộng Payment S
 
 - Quy tắc nâng/gia hạn phải tách biệt:
   - Cùng Tier còn hạn: gia hạn từ `current.endDate`, không làm mất thời gian còn lại.
-  - Mua Tier khác khi đang còn hạn: chuyển Tier theo chính sách nâng/hạ đã duyệt; ghi trạng thái bản ghi cũ và tạo/điều chỉnh bản ghi mới nhất quán. Không cộng thời gian gói cũ vào gói khác một cách ngầm định.
+  - Ưu tiên entitlement theo cấp bậc `FREE < PRO < VIP < ENTERPRISE`; hạng cao hơn được active trước, cùng hạng giữ thứ tự mua. Tier code mới chưa khai báo được xếp sau các hạng đã biết.
+  - Tier thấp hơn không được thay thế Tier cao hơn đang active. Khi ưu tiên lại, giữ phần còn lại của kỳ active và toàn bộ thời lượng của từng kỳ scheduled; xếp mọi kỳ tiếp theo liên tục, không làm mất hoặc chồng lấn thời gian.
   - Chưa có hoặc đã hết hạn: bắt đầu từ thời điểm thanh toán được xác nhận.
-- Không áp dụng prorate, hoàn tiền hoặc chuyển phần dư nếu chưa có chính sách sản phẩm/kế toán được duyệt và đặc tả rõ.
+- Không prorate/hoàn tiền; thời gian dư được bảo toàn theo số ngày sử dụng, không quy đổi thành tiền.
 - Redis key: `user:{canonicalUserUuid}:tier`. Value là JSON ObjectMapper, tối thiểu `{"tierCode":"PRO","expiresAt":<epochMillis>}`, TTL chính xác 3600 giây. Không lưu chuỗi tier rời.
 - Cache chỉ cập nhật sau trạng thái DB được commit hoặc theo cơ chế nhất quán đã định nghĩa. Khi hết hạn, thay Tier hoặc hủy subscription, xóa/cập nhật cache; lỗi Redis được log có kiểm soát, không làm mất giao dịch thanh toán đã commit.
 - Mọi Kafka payload được serialize bằng Jackson `ObjectMapper`, không nối chuỗi JSON thủ công. Event envelope:

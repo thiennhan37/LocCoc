@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../auth/data/services/auth_api_client.dart';
 import '../../users/data/user_api_client.dart';
 import '../data/billing_api_client.dart';
 import '../domain/models/billing_models.dart';
@@ -50,9 +51,14 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
           'Không nhận được mã đơn hàng. Hãy mở lịch sử giao dịch để kiểm tra.';
     } else {
       try {
-        _payment = await widget.billing.getPayment(orderCode);
+        _payment = await widget.billing.getPayment(
+          orderCode,
+          verifyProvider: true,
+        );
       } catch (error) {
-        _paymentError = userError(error);
+        _paymentError = error is AuthApiException && error.statusCode >= 500
+            ? 'Chưa thể xác minh trạng thái với PayOS. Hãy thử lại sau và kiểm tra log Payment Service.'
+            : userError(error);
       }
     }
     try {
@@ -77,10 +83,7 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
 
   void _goHome() {
     unawaited(
-      Navigator.of(context).pushNamedAndRemoveUntil<void>(
-        '/',
-        (_) => false,
-      ),
+      Navigator.of(context).pushNamedAndRemoveUntil<void>('/', (_) => false),
     );
   }
 
@@ -98,12 +101,12 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
     final headline = _loading
         ? 'Đang xác minh thanh toán'
         : switch (status) {
-      PaymentStatus.success => 'Thanh toán thành công',
-      PaymentStatus.failed => 'Thanh toán thất bại',
-      PaymentStatus.cancelled => 'Giao dịch đã hủy',
-      PaymentStatus.pending => 'Đang chờ xác nhận',
-      null => 'Chưa xác định kết quả',
-    };
+            PaymentStatus.success => 'Thanh toán thành công',
+            PaymentStatus.failed => 'Thanh toán thất bại',
+            PaymentStatus.cancelled => 'Giao dịch đã hủy',
+            PaymentStatus.pending => 'Đang chờ xác nhận',
+            null => 'Chưa xác định kết quả',
+          };
     final statusColor = switch (status) {
       PaymentStatus.success => AppColors.success,
       PaymentStatus.failed || PaymentStatus.cancelled => colors.error,
@@ -135,9 +138,9 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
             Text(
               'Trạng thái hiển thị được xác nhận từ máy chủ, không lấy từ đường dẫn quay lại.',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 24),
             Card(
@@ -151,8 +154,7 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
                         value: widget.orderCode.toString(),
                       ),
                     if (payment != null) ...[
-                      if (widget.orderCode != null)
-                        const Divider(height: 24),
+                      if (widget.orderCode != null) const Divider(height: 24),
                       _ResultRow(
                         label: 'Số tiền',
                         value: formatVnd(payment.amount),
@@ -196,10 +198,7 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
               label: const Text('Quay về gói cước'),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: _goHome,
-              child: const Text('Trang chủ'),
-            ),
+            OutlinedButton(onPressed: _goHome, child: const Text('Trang chủ')),
             if (!_loading &&
                 (_paymentError != null ||
                     _subscriptionError != null ||
@@ -229,7 +228,9 @@ class _ResultRow extends StatelessWidget {
       Expanded(
         child: Text(
           label,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
       const SizedBox(width: 12),

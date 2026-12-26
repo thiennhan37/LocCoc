@@ -6,6 +6,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
@@ -15,7 +16,10 @@ import java.time.LocalDateTime;
                 name = "uk_payment_user_idempotency",
                 columnNames = {"user_id", "idempotency_key"}
         ),
-        indexes = @Index(name = "idx_payment_user_created_at", columnList = "user_id, created_at")
+        indexes = {
+                @Index(name = "idx_payment_user_created_at", columnList = "user_id, created_at"),
+                @Index(name = "idx_payment_status_expires_at", columnList = "status, expires_at")
+        }
 )
 @Getter
 @Setter
@@ -58,6 +62,9 @@ public class PaymentTransaction {
 
     @Column(nullable = false, length = 30)
     private String status; // PENDING, SUCCESS, FAILED, CANCELLED
+
+    @Column(name = "expires_at")
+    private Instant expiresAt;
 
     @CreationTimestamp
     @Column(updatable = false)
