@@ -7,13 +7,13 @@ translation failures retain metadata-only search. See
 
 `post-service` is the sole owner of social posts, private gallery/search, S3 images and durable indexing/erasure jobs. Port **8089**. Both gateways forward `/posts` and `/moments` here; the Nest Moments runtime has been retired.
 
-Start with [the deployment, migration and verification guide](../docs/specs/unified-post-moments.md) and [ADR-019](../docs/adr/ADR-019-unified-post-moments.md).
+Start with the [Post API](../docs/specs/post-service.md), the [deployment, migration and verification guide](../docs/specs/unified-post-moments.md), and [ADR-019](../docs/adr/ADR-019-unified-post-moments.md).
 
-All create/delete/media/feed/reaction/gallery/search APIs require a live Bearer session. Social photo publication is FRIENDS; gallery uploads/imports are PRIVATE. `ownerId` in legacy requests is an assertion checked against IAM, never proof of identity. Deletion tombstones metadata immediately and durably schedules S3/vector erasure.
+Post create, delete, media, feed, reaction, comment, gallery and search APIs require a live Bearer session. Social photo publication uses FRIENDS. Gallery uploads and imports use PRIVATE. Post checks `ownerId` in legacy requests against IAM. Deletion tombstones metadata and schedules S3 and vector erasure.
 
 `POST /posts/photos` retains the stable `requestId` + base64 PNG contract. Database locking and committed upload intent make identical retries safe across service instances. `/moments` preserves the existing gallery API with JPEG/PNG/WebP upload (10 MiB input), normalized PNG display and JPEG embedding. AI disabled/unavailable gives metadata-only search unless semantic results are explicitly required.
 
-See `.env.example` for configuration. Apply `schema-postgresql.sql` on a fresh database and `migrations/002-unified-moments.sql` before `POST_DB_DDL_AUTO=validate`. Do not use the legacy Moments database as Post's datasource.
+See [the environment template](.env.example) for configuration. Apply the [base schema](schema-postgresql.sql) and the [Post migrations](../docs/specs/unified-post-moments.md#running-the-unified-services) for the target database before starting with `POST_DB_DDL_AUTO=validate`.
 
 Run `npm run start:post` from the repository root for local development. Its launcher fills missing semantic flag/service token/actor secret from the existing Python `.env`, without copying Gemini keys or changing files. Explicit Post settings still win. Direct Maven/IDE launches require those values in Post's own environment. An empty Qdrant index with unattempted pending jobs means visual search has not been enabled in Post.
 
@@ -23,11 +23,11 @@ Postman: `postman/LocCoc IAM - API Gateway.postman_collection.json` remains the 
 
 ## Feed pagination
 
-Post comments use the existing `/posts` gateway route. Apply
-`migrations/004-post-comments.sql` to an existing Post database. See the
-[comment API and access rules](../docs/specs/post-comments.md).
-
 `GET /posts/feed` sorts by capture time (falling back to creation time), newest first, independently of seen state. `ownerId` selects an authorized author and uses creation-time order with the `(owner_id, deleted_at, created_at DESC, id DESC)` index. Both paths enforce active state, current audience and visibility; private moments are visible only to their owner. Pages use bounded keyset cursors with a one-hour snapshot; author cursors are scoped to that owner.
+
+## Comments
+
+Comments use the existing `/posts` Gateway route. Apply [migration 004](migrations/004-post-comments.sql) to an existing Post database. [Comment API and access rules](../docs/specs/post-comments.md)
 
 ## AI preview before publishing (2026-11-17)
 

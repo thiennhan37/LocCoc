@@ -699,7 +699,7 @@ Deployment requires the additive Post migration and coordinated backend/mobile u
   shell syntax pass. Independent review findings were reproduced and fixed.
 - [Runbook](docs/guides/chat-two-emulators.md), [service/API setup](chat-service/README.md),
   [Bruno OpenAPI](chat-service/openapi.yaml) and
-  [completed checklist](docs/superpowers/plans/2026-11-13-realtime-chat.md) are ready.
+  [chat verification guide](docs/specs/chat/realtime-chat-design.md#8-kiểm-thử-chấp-nhận) are ready.
   Two real accounts on two emulator UIs have **not** been exercised; automation
   uses real PostgreSQL/socket clients with IAM/profile fixtures. Native iOS build
   remains blocked by main's Firebase/AppCheck versus GoogleSignIn dependency
@@ -1635,7 +1635,7 @@ Mobile API layer now includes all existing Auth endpoints and Post create/delete
 - Verification: 7 PostReactionApiTests passed, including persistence and legacy self-reaction exclusion; 5 Flutter interaction/chat tests passed.
 
 ### 2026-11-16 — Post replies with image context
-- Approved design: docs/superpowers/specs/2026-11-16-chat-post-image-design.md; ADR-019 records the stable reference approach.
+- [ADR-019](docs/adr/ADR-019-chat-post-image.md) records the approved image-reference design.
 - Home opens author chat with image preview; first queued reply includes postId. ChatMessage carries nullable postAttachment in optimistic state, retries, history and realtime. Subsequent text messages do not inherit the attachment. Images resolve only validated /posts/media/UUID paths against the configured gateway origin and have an unavailable fallback.
 - post-service GET /posts/{id}/chat-reference verifies JWT audience, peer ownership constraint and deletion; returns stable postId/ownerId/mediaKey. chat-service verifies recipient ownership and persists metadata in messages.post_attachment via additive migration AddPostAttachment1794787200000. A committed retry deduplicates before source revalidation; changing/removing attachment with the same client ID returns 409.
 - Spring gateway previously lacked chat REST routing. Added /chat and /chat/** to CHAT_SERVICE_URL (default 127.0.0.1:8083), preserving JWT/body/query. Socket.IO still uses direct 8083.
