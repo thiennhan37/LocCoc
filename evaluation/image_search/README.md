@@ -1,5 +1,7 @@
 # Đánh giá tìm kiếm ảnh
 
+Báo cáo và kết quả benchmark được lưu trong [thư mục kết quả cục bộ](../../docs/reports/README.md).
+
 ## Đối chứng xếp hạng theo vật thể trên COCO val2017
 
 Dùng Python của AI service, Java 21+, Maven, Docker, Redis và bản build Nest Gateway. [Ảnh và chú thích COCO](https://docs.ultralytics.com/datasets/detect/coco/) được đọc từ các nguồn công khai có trong script. Tải dữ liệu và thu tín hiệu một lần. Lệnh thu cần cấu hình Gemini, dùng hạn mức LocCoc riêng cho tiến trình, ghi nhận trên bộ đếm chung Redis. Mức ngày là 610, gồm tối đa 210 lượt mô tả. Dự kiến 464 lượt cho 160 ảnh và 72 câu khi không có lỗi hoặc cache hit. Có thể chạy tiếp từ kết quả đã lưu sau khi bị ngắt.
@@ -22,7 +24,7 @@ Kết quả từng câu và khoảng tin cậy nằm trong `docs/reports/2026-12
 
 ## COCO128 và truy vấn tự nhiên ngày 15/12/2026
 
-[Báo cáo](../../docs/reports/2026-12-15-coco-search.md) · [Câu hỏi và các lớp cần khớp](coco_queries.tsv). Chạy từ thư mục gốc với các phụ thuộc CLIP bên dưới. Cần hai mô hình ONNX, tokenizer và cấu hình ảnh. Dùng bản COCO128 đã kiểm SHA-256 trong `coco_data.py`. Mã đọc trực tiếp tệp zip.
+`docs/reports/2026-12-15-coco-search.md` · [Câu hỏi và các lớp cần khớp](coco_queries.tsv). Chạy từ thư mục gốc với các phụ thuộc CLIP bên dưới. Cần hai mô hình ONNX, tokenizer và cấu hình ảnh. Dùng bản COCO128 đã kiểm SHA-256 trong `coco_data.py`. Mã đọc trực tiếp tệp zip.
 
 ```powershell
 curl.exe -fL https://github.com/ultralytics/assets/releases/download/v0.0.0/coco128.zip -o logs/coco128-loccoc.zip
@@ -45,7 +47,7 @@ Khi đã có đủ tín hiệu và `gateway.json`, chỉ cần chạy lệnh ch�
 
 ## Các phép đo ngày 14/12/2026
 
-Đọc [báo cáo 14/12/2026](../../docs/reports/2026-12-14-smart-image-search.md) để xem kết quả, cấu hình và giới hạn suy rộng. Các tệp JSON cùng báo cáo chứa câu truy vấn, đáp án, chỉ số từng câu và số đo Gateway. Ảnh và vector đầu vào nằm trong `logs/`.
+Đọc `docs/reports/2026-12-14-smart-image-search.md` để xem kết quả, cấu hình và giới hạn suy rộng. Các tệp JSON cùng báo cáo chứa câu truy vấn, đáp án, chỉ số từng câu và số đo Gateway. Ảnh và vector đầu vào nằm trong `logs/`.
 
 ## Chạy bộ đánh giá cục bộ
 

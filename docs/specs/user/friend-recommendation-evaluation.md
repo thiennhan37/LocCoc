@@ -56,9 +56,9 @@ defines the separately versioned candidate selection experiments and launch gate
 ## Deliverables and verification
 
 `evaluation/friend_recommendation/` contains the CLI, dependency declaration,
-tests, provenance instructions and reproduction commands. Local artifacts go
-under ignored `evaluation/data/` and `evaluation/results/`. A sanitized aggregate
-JSON and a Vietnamese interpretation report are checked into `docs/reports/`.
+tests, provenance instructions and reproduction commands. Local data and detailed
+results go under `evaluation/data/` and `evaluation/results/`. Aggregate JSON and
+the Vietnamese report are local artifacts in the [reports directory](../../reports/README.md).
 
 Verify parser failures, split leakage in both directions, hand-calculated
 metrics, path counts versus an independent simple-path enumerator, candidate

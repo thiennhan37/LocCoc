@@ -1,8 +1,8 @@
 # Kế hoạch cải thiện tìm kiếm ảnh thông minh LocCoc
 
-**Kết quả 14/12/2026** · Đã triển khai mô tả ảnh chạy nền, truy hồi theo nhãn, RRF có trọng số và lọc theo cấu hình thử nghiệm. Chọn hybrid hiện tại làm cấu hình vận hành sau khi kiểm định ngưỡng và lặp lại phép đo trên kho ảnh độc lập. [Báo cáo đánh giá](../../reports/2026-12-14-smart-image-search.md) · [Quy trình tái lập](../../../evaluation/image_search/README.md)
+**Kết quả 14/12/2026** · Đã triển khai mô tả ảnh chạy nền, truy hồi theo nhãn, RRF có trọng số và lọc theo cấu hình thử nghiệm. Chọn hybrid hiện tại làm cấu hình vận hành sau khi kiểm định ngưỡng và lặp lại phép đo trên kho ảnh độc lập. `docs/reports/2026-12-14-smart-image-search.md` · [Quy trình tái lập](../../../evaluation/image_search/README.md)
 
-**Kiểm thử trên Pixel 9** · Đã chép 20 ảnh vào thư viện Android, lưu một ảnh qua giao diện LocCoc, xác nhận vector Gemini 768 chiều trong Qdrant và tìm lại bằng `meo`. Đã kiểm tra thêm xếp hạng xe đạp trước ảnh đối chứng qua Gateway thật. Bộ đếm Gemini đạt 100/100 trong lượt thử. [Báo cáo Pixel 9](../../reports/2026-12-14-pixel9-gemini-live.md)
+**Kiểm thử trên Pixel 9** · Đã chép 20 ảnh vào thư viện Android, lưu một ảnh qua giao diện LocCoc, xác nhận vector Gemini 768 chiều trong Qdrant và tìm lại bằng `meo`. Đã kiểm tra thêm xếp hạng xe đạp trước ảnh đối chứng qua Gateway thật. Bộ đếm Gemini đạt 100/100 trong lượt thử. `docs/reports/2026-12-14-pixel9-gemini-live.md`
 
 **Trạng thái** · Kế hoạch triển khai và kiểm thử. Đợt đầu thực hiện bộ đánh giá (mục 1), mô tả và nhãn ảnh cùng hệ phân cấp `category`/`subject` (mục 2 và 3.1), rồi xếp hạng lại và hiệu chỉnh cơ chế trả kết quả rỗng (mục 4). Thử nghiệm nhiều cách diễn đạt (mục 3.2–3.3) chạy sau khi có đường cơ sở. Kiểm tra điều kiện về phủ định, số lượng và quan hệ trong ảnh được hoãn.
 

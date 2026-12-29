@@ -15,7 +15,7 @@
 | Người có đủ 10 gợi ý | 99,45% | 99,45% | 0,00 |
 | Recall của tập tối đa 500 ứng viên | 98,10% | 98,10% | 0,00 |
 
-Nguồn gồm [báo cáo so sánh](../../reports/2026-12-13-adamic-adar.md) và [bảng theo seed](../../reports/2026-12-13-adamic-adar.csv). B2 tăng nDCG@10 ở cả 5 lần chia, từ +2,04 đến +2,35 điểm phần trăm. Tuy vậy, mỗi lần có 157–183 người giảm Recall@10. Năm lần chia dùng chung một mạng. Độ lệch chuẩn 0,28 điểm phần trăm của B2 mô tả biến động giữa các lần chia. Không dùng nó để suy ra khoảng tin cậy về người dùng LocCoc.
+Nguồn gồm `docs/reports/2026-12-13-adamic-adar.md` và `docs/reports/2026-12-13-adamic-adar.csv`. B2 tăng nDCG@10 ở cả 5 lần chia, từ +2,04 đến +2,35 điểm phần trăm. Tuy vậy, mỗi lần có 157–183 người giảm Recall@10. Năm lần chia dùng chung một mạng. Độ lệch chuẩn 0,28 điểm phần trăm của B2 mô tả biến động giữa các lần chia. Không dùng nó để suy ra khoảng tin cậy về người dùng LocCoc.
 
 | Phép đo ngày 13/12 | Kết quả quan sát | Phạm vi áp dụng |
 |---|---|---|
@@ -24,7 +24,7 @@ Nguồn gồm [báo cáo so sánh](../../reports/2026-12-13-adamic-adar.md) và 
 | Tích hợp trên toàn đồ thị huấn luyện | Từng có truy vấn ba bước quá 3 giây. Lần đo riêng sau đó có 0 lỗi/180 mẫu trên ba phiên bản | Cần giữ cả lần lỗi khi đánh giá |
 | Hành vi người dùng | Chưa có số đo chuyển đổi từ hiển thị đến kết bạn trong các báo cáo trên | Chưa thể dự báo tỷ lệ chấp nhận từ SNAP |
 
-Xem [báo cáo thao tác qua Gateway](../../reports/2026-12-13-b2-snap-social.md) và [mốc chạy ứng dụng cục bộ](../../../PROJECT_CONTEXT.md#b2-snap-local-app-demo-2026-12-13). Mã nguồn mặc định là B0 `cn_v1`, cấu hình UserService cục bộ chọn B2 `aa_pool_v1`. Phải ghi lại phiên bản thực sự phục vụ từng phép đo. [Ứng dụng Flutter](../../../MobileApp/lib/features/users/data/user_api_client.dart) lấy 20 mục mỗi trang. Vì vậy cần đo cả 10 và 20 mục.
+Xem `docs/reports/2026-12-13-b2-snap-social.md` và [mốc chạy ứng dụng cục bộ](../../../PROJECT_CONTEXT.md#b2-snap-local-app-demo-2026-12-13). Mã nguồn mặc định là B0 `cn_v1`, cấu hình UserService cục bộ chọn B2 `aa_pool_v1`. Phải ghi lại phiên bản thực sự phục vụ từng phép đo. [Ứng dụng Flutter](../../../MobileApp/lib/features/users/data/user_api_client.dart) lấy 20 mục mỗi trang. Vì vậy cần đo cả 10 và 20 mục.
 
 ## 2. Đo lại để tìm nguyên nhân trước khi sửa thuật toán
 

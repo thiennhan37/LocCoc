@@ -31,5 +31,5 @@ quay lại B0. Xem [đặc tả](../specs/user/adamic-adar-recommendations.md).
 Chọn B2 cho pilot và giữ B0 mặc định. nDCG@10 của B2 tăng 2,178 điểm phần
 trăm so với B0 trên SNAP. Phần chênh của B3 so với B2 là 0,014 điểm phần
 trăm. Độ trễ plan-cold ở hub và tải trên cap vượt ngưỡng trong lần đầu của
-B2, rồi đạt khi đo lại. Xem [báo cáo](../reports/2026-12-13-adamic-adar.md)
+B2, rồi đạt khi đo lại. Xem `docs/reports/2026-12-13-adamic-adar.md`
 để đối chiếu cả hai lần đo.

@@ -12,4 +12,4 @@ Khi cache chưa sẵn, Flutter hiện yêu cầu người dùng tự tải lại
 
 Đo Gateway với cache sẵn cho thấy p95 B2 trang 20 là 81,09 ms so với 63,32 ms ở B0. Cả hai gọi một giao dịch PostgreSQL cho mỗi mục để lấy bạn chung. Với danh sách gợi ý, gom các kiểm tra cuối vào một câu lệnh có cùng ảnh chụp dữ liệu, chỉ lấy mẫu bạn chung được cả Neo4j và PostgreSQL xác nhận. Giữ nguyên truy vấn chi tiết để đối chiếu, giữ nguyên luồng tìm kiếm và hồ sơ. Không lưu cache thông tin quyền riêng tư.
 
-[Kết quả](../reports/2026-12-16-snap-b0-b2.md) xác nhận khớp 3.826.502 vị trí. Giữ thay đổi cho cả hai bản. P95 trang 20 sau tối ưu là 50,94 ms ở B2 và 35,04 ms ở B0. B2 chưa đạt ngưỡng tương đối nên không thay mặc định.
+`docs/reports/2026-12-16-snap-b0-b2.md` xác nhận khớp 3.826.502 vị trí. Giữ thay đổi cho cả hai bản. P95 trang 20 sau tối ưu là 50,94 ms ở B2 và 35,04 ms ở B0. B2 chưa đạt ngưỡng tương đối nên không thay mặc định.

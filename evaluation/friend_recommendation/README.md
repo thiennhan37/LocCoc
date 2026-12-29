@@ -99,7 +99,7 @@ only the training edge topology from seed 3101 using deterministic anonymous
 IDs. It selects load users by training degree/near count, with UUID order for
 ties. Use the report for the distinction between plan-cold cycles, cache-miss
 HTTP, and refresh completion. The Neo4j plan files and per-user output are
-local artifacts. See the [B0–B4 report](../../docs/reports/2026-12-13-adamic-adar.md).
+local artifacts. See the `docs/reports/2026-12-13-adamic-adar.md`.
 
 ## B2 friendship actions on a SNAP training slice
 
@@ -130,12 +130,12 @@ $env:DISCOVERY_TEST_AA_COLD_RECHECK = 'true'
 node scripts/verify-discovery-e2e.mjs discovery-aa.e2e-spec.ts --no-file-parallelism
 ```
 
-See the [run report](../../docs/reports/2026-12-13-b2-snap-social.md) for the
+See the `docs/reports/2026-12-13-b2-snap-social.md` for the
 observed states and latency results.
 
 ## Paired B0/B2 replay and full viewer comparison
 
-The [16 December report](../../docs/reports/2026-12-16-snap-b0-b2.md) covers the
+The `docs/reports/2026-12-16-snap-b0-b2.md` covers the
 offline rerun, the three-hop query change and the Gateway checks. From the repo
 root, use the environment above. Choose a fresh output directory for each run.
 
@@ -150,6 +150,8 @@ $timer.Elapsed.TotalSeconds.ToString([cultureinfo]::InvariantCulture) | Set-Cont
 & $py evaluation/friend_recommendation/export_b0_b2.py $out "$out/paired" --reference docs/reports/2026-12-16-snap-b0-b2.csv
 ```
 
+Before exporting, make the local December 13 manifest and reference CSV
+available as described in the [reports guide](../../docs/reports/README.md).
 The exporter checks split hashes against the December 13 manifest and every
 B0/B2 metric against the reference CSV. Omit `--reference` to use the local
 original `adamic-adar-snap-facebook/per-split.csv` when available. It refuses

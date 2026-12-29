@@ -193,7 +193,7 @@ to the algorithm. Watch preparation rate, queue age, timeout counts, p95 and
 graph freshness against the baseline. Use `cn_v1` for rollback and let the
 unused versioned Redis keys expire through the existing TTL. Current PostgreSQL
 eligibility applies throughout. See the [ranking spec](adamic-adar-recommendations.md)
-and [evaluation](../../reports/2026-12-13-adamic-adar.md).
+and `docs/reports/2026-12-13-adamic-adar.md`.
 
 Apply UserService migration `1797120000000` with the 14-day dismissal policy.
 It caps active `DISMISS` feedback at 14 days from `created_at`, so an older
