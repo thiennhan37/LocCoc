@@ -25,6 +25,9 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   final _text = TextEditingController();
   final _focus = FocusNode();
   final _items = <PostComment>[];
+  final _revealed = <String>{};
+  CommentView _view = CommentView.standard;
+  bool _canViewAll = false;
   PostComment? _parent;
   PostComment? _editing;
   String? _cursor;
@@ -61,10 +64,15 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
         widget.postId,
         parentId: _parent?.id,
         cursor: append ? _cursor : null,
+        view: _view,
       );
       if (!mounted) return;
       setState(() {
-        if (!append) _items.clear();
+        if (!append) {
+          _items.clear();
+          _revealed.clear();
+        }
+        _canViewAll = page.canViewAll;
         for (final item in page.items) {
           _put(item);
         }
@@ -88,6 +96,21 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   bool _accessLost(Object error) =>
       error is AuthApiException &&
       const [401, 403, 404].contains(error.statusCode);
+
+  void _changeView(CommentView view) {
+    if (view == _view) return;
+    setState(() {
+      _view = view;
+      _items.clear();
+      _cursor = null;
+      _revealed.clear();
+      if (_editing != null) {
+        _editing = null;
+        _text.clear();
+      }
+    });
+    _load();
+  }
 
   void _switchThread(PostComment? parent) {
     if (_loading || _writing) return;
@@ -115,6 +138,12 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
     });
   }
 
+  bool _matchesView(PostComment item) => switch (item.displayLevel) {
+    'HATE' => _view == CommentView.all,
+    'OFFENSIVE' => _view != CommentView.standard,
+    _ => true,
+  };
+
   Future<void> _submit() async {
     final body = _text.text.trim();
     if (_writing || _loading || _unavailable || body.isEmpty) return;
@@ -131,17 +160,31 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
               _requestId ??= _newRequestId(),
               body,
               parentId: _parent?.id,
+              view: _view,
             )
-          : await widget.comments.edit(widget.postId, editing.id, body);
+          : await widget.comments.edit(
+              widget.postId,
+              editing.id,
+              body,
+              view: _view,
+            );
       if (!mounted) return;
       setState(() {
-        _put(item);
+        _revealed.remove(item.id);
+        if (_matchesView(item)) {
+          _put(item);
+        } else {
+          _items.removeWhere((current) => current.id == item.id);
+        }
         _editing = null;
         _requestId = null;
         _text.clear();
         if (_parent == null) _draftRoot = null;
       });
       _focus.unfocus();
+      if (!_matchesView(item)) {
+        _notice('Bình luận được hiển thị ở chế độ xem phù hợp.');
+      }
     } catch (error) {
       _writeError(error, 'Không thể lưu bình luận. Hãy thử lại.');
     } finally {
@@ -249,6 +292,31 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                   icon: const Icon(Icons.close),
                 ),
               ),
+              if (parent == null &&
+                  (!_unavailable || _view != CommentView.standard))
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: DropdownButton<CommentView>(
+                    isExpanded: true,
+                    value: _view,
+                    onChanged: locked ? null : (view) => _changeView(view!),
+                    items: [
+                      const DropdownMenuItem(
+                        value: CommentView.standard,
+                        child: Text('Hiển thị mặc định'),
+                      ),
+                      const DropdownMenuItem(
+                        value: CommentView.expanded,
+                        child: Text('Xem bình luận có thể gây khó chịu'),
+                      ),
+                      if (_canViewAll || _view == CommentView.all)
+                        const DropdownMenuItem(
+                          value: CommentView.all,
+                          child: Text('Xem tất cả'),
+                        ),
+                    ],
+                  ),
+                ),
               if (parent != null && !_unavailable)
                 ListTile(
                   title: Text(
@@ -305,6 +373,8 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   }
 
   Widget _commentTile(PostComment item, bool locked) {
+    final concealed =
+        item.displayLevel == 'HATE' && !_revealed.contains(item.id);
     final date = item.createdAt.toLocal();
     final time = MaterialLocalizations.of(context).formatShortDate(date);
     return ListTile(
@@ -315,9 +385,24 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(item.body),
+          if (concealed)
+            TextButton(
+              onPressed: locked
+                  ? null
+                  : () => setState(() => _revealed.add(item.id)),
+              child: const Text('Hiện bình luận thù ghét'),
+            )
+          else
+            Text(item.body),
+          if (item.moderationStatus == 'PENDING_REVIEW')
+            const Text('Đang chờ duyệt'),
+          if (item.moderationStatus == 'UNKNOWN')
+            const Text('Bình luận chưa được hiển thị'),
+          if (item.moderationStatus == 'REJECTED') const Text('Đã bị từ chối'),
           Text(item.editedAt == null ? time : '$time · Đã sửa'),
-          if (_parent == null)
+          if (!concealed &&
+              _parent == null &&
+              item.moderationStatus == 'APPROVED')
             TextButton(
               onPressed: locked ? null : () => _switchThread(item),
               child: Text(
@@ -328,7 +413,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
             ),
         ],
       ),
-      trailing: item.canEdit || item.canHide
+      trailing: !concealed && (item.canEdit || item.canHide)
           ? PopupMenuButton<_Action>(
               tooltip: 'Thao tác bình luận',
               enabled: !locked,

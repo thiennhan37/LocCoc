@@ -1,3 +1,16 @@
+## Kiểm duyệt bình luận v3 · feature/comment-moderation
+
+**Luồng demo dùng kiểm duyệt tự động `auto-v1` với ViSoBERT.** Post tự xác định phạm vi hiển thị theo ngưỡng. Bình luận chưa đủ cơ sở giữ `UNKNOWN` và chỉ tác giả thấy khi còn truy cập được chuỗi. [Đặc tả v3 và checklist demo](docs/specs/comment-moderation-v3.md) · [ADR-031](docs/adr/ADR-031-comment-moderation.md)
+
+- Phase 1 dùng checkpoint `duydotpy/visobert-vihsd-moderation` revision `a11680d4d8d3b423cdcd859c0ff7daeebec8620e`. Đã xác thực quyền đọc ViHSD. Macro-F1 với giới hạn 128 token đạt 64,16% trên dev và 59,94% trên test. Ca “Mày đúng là đồ vô dụng” bị dự đoán CLEAN (0,8232). Đã thử ngưỡng trên dev cho chính sách tự động. [Chạy lại tại máy demo](ai-service/README.md)
+- Phase 2 lưu bình luận mới hoặc vừa sửa ở `UNKNOWN` trước khi gọi AI. `CLEAN` cần điểm ≥ 0,99, `OFFENSIVE` và `HATE` cần ≥ 0,90. Điểm thấp, văn bản bị cắt, AI lỗi hoặc chưa hoàn tất đều giữ `UNKNOWN`. Tác giả thấy “Bình luận chưa được hiển thị” và có thể sửa để hệ thống phân loại lại.
+- Trên ViHSD dev, cấu hình này để lọt 57/482 mẫu vi phạm và giữ 782/2.190 mẫu sạch khỏi mặc định. Trong số đó, 760 mẫu sạch thành `UNKNOWN`, 22 mẫu nhận mức hạn chế. [Quét ngưỡng và triển khai](docs/specs/comment-moderation-v3.md)
+- Phase 3 áp dụng phạm vi theo từng phiên bản. `CLEAN` hiện mặc định, `OFFENSIVE` hiện trong chế độ mở rộng hoặc **Xem tất cả**, `HATE` chỉ hiện trong **Xem tất cả** của chủ bài khi mở từng bình luận. Post kiểm tra vai trò và lọc trước khi phân trang, đếm trả lời và truy cập luồng con.
+- Ngày 29/12/2026, đã áp dụng 004–007 trên database demo `posts` của Compose và xác nhận 218 bài có sẵn vẫn giữ nguyên. Kiểm thử qua Auth, Gateway, User, Post, PostgreSQL và FastAPI ViSoBERT thật đạt ma trận hiển thị. Client Flutter dùng phiên Auth thật cũng xác nhận UNKNOWN chỉ hiện với tác giả. Dữ liệu kiểm thử tạm đã dọn.
+- Phase 3 đã đạt kịch bản Android trên Pixel 9 giả lập với ba vai trò và AI thật. Khi tạm dừng FastAPI, Post lưu `UNKNOWN/AI_UNAVAILABLE` và chỉ tác giả thấy. Sau khi khôi phục AI, sửa nội dung được phân loại lại. Ngưỡng demo giữ 0,99 cho CLEAN và 0,90 cho OFFENSIVE/HATE, chốt theo dev. Trên test, 136/1.132 mẫu vi phạm lọt mặc định, 1.981/5.548 mẫu sạch bị giữ khỏi mặc định và 2.667/6.680 mẫu thành UNKNOWN.
+- Phase 4 đã nghiệm thu hai lượt liên tiếp trên máy demo Windows với Pixel 9 giả lập (Android 17). Lượt hai chạy sau khi khởi động lại Auth, User, Gateway, Post và FastAPI. Cả hai lượt đạt kiểm tra phạm vi hiển thị, sửa, ẩn chuỗi, AI gián đoạn, khôi phục và gửi trùng. Đã lưu video dự phòng. Đo lại trên 6.680 mẫu ViHSD test cho Macro-F1 59,94% ở đầu ra ViSoBERT và 44,02% khi áp dụng `auto-v1`. [Biên bản nghiệm thu Phase 4](docs/specs/comment-moderation-v3.md#kết-quả-nghiệm-thu-trên-máy-demo--29122026)
+- Phase 4 nghiệm thu trên máy trình bày với ba vai trò gồm tác giả bình luận, bạn bè và chủ bài. Kiểm tra cả ba mức hiển thị, `UNKNOWN`, sửa nội dung, AI gián đoạn và gửi lại cùng `requestId`. Phần thuyết trình tập trung vào luồng kiểm duyệt tự động và Self-Attention trong ViSoBERT.
+
 ## Bình luận bài viết (2026-12-29)
 
 - Post lưu bình luận và một cấp trả lời với quyền chủ bài và bạn bè. Flutter mở danh sách từ bảng tin. Tác giả được sửa, xóa và chủ bài được ẩn. Xem [hợp đồng API và migration](docs/specs/post-comments.md) và [ADR-030](docs/adr/ADR-030-post-comments.md).

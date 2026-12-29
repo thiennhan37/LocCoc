@@ -1,5 +1,6 @@
 package com.loccoc.post_service.service;
 import com.loccoc.post_service.dto.MomentSearch;
+import com.loccoc.post_service.entity.CommentDisplayLevel;
 import com.loccoc.post_service.entity.Post;
 import java.net.*;
 import java.net.http.*;
@@ -45,17 +46,18 @@ public class MomentAiClient {
   }
   private String encode(byte[] bytes) { return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); }
   private JsonNode call(UUID owner,String op,String method,String path,byte[] body,Map<String,Object> metadata) {
-    if(!enabled()) throw new Unavailable("SEMANTIC_DISABLED");
+    if(!op.equals("moderation") && !enabled()) throw new Unavailable("SEMANTIC_DISABLED");
     String token=env.getProperty("post.ai-token",""),secret=env.getProperty("post.ai-actor-secret","");
     if(token.length()<32 || secret.length()<32 || token.equals(secret)) throw new Unavailable("SEMANTIC_CONFIGURATION_ERROR");
     try {
       URI origin=URI.create(env.getProperty("post.ai-url","http://127.0.0.1:8087"));
       if(!Set.of("http","https").contains(origin.getScheme()) || origin.getHost()==null || origin.getUserInfo()!=null || origin.getQuery()!=null || origin.getFragment()!=null || !(origin.getPath().isEmpty() || origin.getPath().equals("/"))) throw unavailable();
-      var builder=HttpRequest.newBuilder(origin.resolve(path)).timeout(Duration.ofSeconds(op.startsWith("describe-v1:")?25:op.equals("search")?10:12))
+      var builder=HttpRequest.newBuilder(origin.resolve(path)).timeout(Duration.ofSeconds(op.startsWith("describe-v1:")?25:op.equals("moderation")?3:op.equals("search")?10:12))
         .header("x-service-token",token).header("x-ai-actor",capability(owner,op,secret))
         .header("Content-Type",metadata==null?"application/json":"image/jpeg");
       if(metadata!=null) builder.header("x-ai-metadata",encode(json.writeValueAsBytes(metadata)));
-      var response=http.send(builder.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofByteArray(body)).build(),boundedBody());
+      var request = builder.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofByteArray(body)).build();
+      var response = op.equals("moderation") ? sendModeration(request) : http.send(request, boundedBody());
       if(response.body().length>128*1024) throw unavailable();
       if(response.statusCode()!=200) {
         String code=json.readTree(response.body()).path("code").asText();
@@ -66,6 +68,41 @@ public class MomentAiClient {
     catch(InterruptedException e) { Thread.currentThread().interrupt();throw unavailable(); }
     catch(Exception e) { throw unavailable(); }
   }
+  private HttpResponse<byte[]> sendModeration(HttpRequest request) throws Exception {
+    var response = http.sendAsync(request, boundedBody());
+    try {
+      return response.get(3, java.util.concurrent.TimeUnit.SECONDS);
+    } finally {
+      if (!response.isDone()) response.cancel(true);
+    }
+  }
+
+  public record CommentPrediction(CommentDisplayLevel label, double confidence, boolean truncated, String json) {}
+
+  public CommentPrediction predictComment(UUID owner, String text) {
+    try {
+      var result = call(owner, "moderation", "POST", "/api/v1/moderation/predict",
+          json.writeValueAsBytes(Map.of("text", text)), null);
+      var labels = Set.of("CLEAN", "OFFENSIVE", "HATE");
+      var scores = result.path("probabilities");
+      if (!labels.contains(result.path("label").asText()) || scores.size() != 3
+          || !result.path("truncated").isBoolean() || result.path("model_version").asText("").isBlank()) return null;
+      double sum = 0;
+      for (String label : labels) {
+        var score = scores.path(label);
+        if (!score.isNumber() || !Double.isFinite(score.asDouble()) || score.asDouble() < 0 || score.asDouble() > 1) return null;
+        sum += score.asDouble();
+      }
+      var label = CommentDisplayLevel.valueOf(result.path("label").asText());
+      double confidence = scores.path(label.name()).asDouble();
+      if (Math.abs(sum - 1) >= 0.00001 || labels.stream().anyMatch(key -> scores.path(key).asDouble() > confidence))
+        return null;
+      return new CommentPrediction(label, confidence, result.path("truncated").asBoolean(), result.toString());
+    } catch (RuntimeException unavailable) {
+      return null;
+    }
+  }
+
   public List<Hit> search(UUID owner,MomentSearch query) {
     var body=new HashMap<String,Object>();body.put("query",query.query().isBlank()?"ảnh":query.query());body.put("limit",200);
     body.put("album_id",query.albumId());body.put("place",query.place());body.put("date_from",query.dateFrom());body.put("date_to",query.dateTo());

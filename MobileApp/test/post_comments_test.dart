@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/features/home/application/camera_session.dart';
 import 'package:mobile_app/features/home/presentation/screens/home_screen.dart';
 
+import 'package:mobile_app/features/posts/data/post_comment_api.dart';
+import 'package:mobile_app/features/posts/presentation/post_comments_sheet.dart';
+
 import 'home_screen_test.dart' show FakeCameraSession;
 import 'user_social_test.dart' as fixtures;
 
@@ -71,6 +74,7 @@ void main() {
       }
       if (path == '/posts/$postId/comments/root' && request.method == 'PATCH') {
         roots.single['body'] = jsonDecode(request.body)['body'];
+        roots.single['moderationStatus'] = 'UNKNOWN';
         roots.single['editedAt'] = '2026-12-29T09:00:00Z';
         return fixtures.json(roots.single);
       }
@@ -143,6 +147,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ảnh hoàng hôn đẹp quá!'), findsOneWidget);
     expect(find.textContaining('Đã sửa'), findsOneWidget);
+    expect(find.text('Bình luận chưa được hiển thị'), findsOneWidget);
+    expect(find.text('Trả lời (1)'), findsNothing);
     final peer = {
       ...roots.single,
       'id': 'peer',
@@ -185,4 +191,79 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     camera.dispose();
   });
+
+  for (final owner in [false, true]) {
+    testWidgets('shows comment modes for ${owner ? 'owner' : 'friend'}', (
+      tester,
+    ) async {
+      final requests = <String>[];
+      final api = fixtures.apiFor((request) async {
+        final view = request.url.queryParameters['view'] ?? 'DEFAULT';
+        requests.add(view);
+        expect(owner || view != 'ALL', isTrue);
+        return fixtures.json({
+          'canViewAll': owner,
+          'items': [
+            for (final (level, body) in [
+              ('CLEAN', 'Ảnh đẹp quá'),
+              if (view != 'DEFAULT') ('OFFENSIVE', 'Bình luận hạn chế'),
+              if (view == 'ALL') ('HATE', 'Nội dung chỉ chủ bài xem'),
+            ])
+              {
+                'id': level,
+                'displayLevel': level,
+                'authorName': 'Bạn bè',
+                'createdAt': '2026-12-29T08:00:00Z',
+                'body': body,
+                'canEdit': false,
+                'canHide': owner,
+                'replyCount': 0,
+              },
+          ],
+        });
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PostCommentsSheet(
+              postId: 'sample',
+              comments: PostCommentApi(api),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final modes = find.byType(DropdownButton<CommentView>);
+      expect(find.text('Ảnh đẹp quá'), findsOneWidget);
+      expect(find.text('Bình luận hạn chế'), findsNothing);
+      await tester.tap(modes);
+      await tester.pumpAndSettle();
+      expect(find.text('Xem tất cả'), owner ? findsOneWidget : findsNothing);
+      await tester.tap(find.text('Xem bình luận có thể gây khó chịu').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Bình luận hạn chế'), findsOneWidget);
+      expect(find.text('Nội dung chỉ chủ bài xem'), findsNothing);
+      expect(requests, ['DEFAULT', 'EXPANDED']);
+
+      if (owner) {
+        await tester.tap(modes);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Xem tất cả').last);
+        await tester.pumpAndSettle();
+        expect(requests.last, 'ALL');
+        expect(find.text('Nội dung chỉ chủ bài xem'), findsNothing);
+        await tester.tap(find.text('Hiện bình luận thù ghét'));
+        await tester.pumpAndSettle();
+        expect(find.text('Nội dung chỉ chủ bài xem'), findsOneWidget);
+        await tester.tap(modes);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Hiển thị mặc định').last);
+        await tester.pumpAndSettle();
+        expect(requests.last, 'DEFAULT');
+        expect(find.text('Nội dung chỉ chủ bài xem'), findsNothing);
+        expect(find.text('Bình luận hạn chế'), findsNothing);
+      }
+    });
+  }
 }

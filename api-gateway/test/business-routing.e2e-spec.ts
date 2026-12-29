@@ -54,6 +54,17 @@ describe.each([
     expect(init?.method).toBe('GET');
   });
 
+  it('forwards the admin-selected comment display level and bearer token', async () => {
+    const path = '/admin/comment-reviews/post-id/comment-id';
+    const decision = { version: 2, status: 'APPROVED', displayLevel: 'HATE' };
+    upstream.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await request(app.getHttpServer()).post(path).set('Authorization', 'Bearer reviewer').send(decision).expect(204);
+    const [url, init] = upstream.mock.calls[0];
+    expect(String(url)).toBe(admin + path);
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer reviewer');
+    expect(JSON.parse(String(init?.body))).toEqual(decision);
+  });
+
   it('returns 502 when Payment is unavailable', async () => {
     upstream.mockRejectedValueOnce(new Error('connection refused'));
     const response = await request(app.getHttpServer()).get('/payments/orders').expect(502);

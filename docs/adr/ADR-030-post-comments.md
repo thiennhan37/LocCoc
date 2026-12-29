@@ -6,6 +6,6 @@ Trạng thái: Đã chốt phạm vi phiên bản đầu.
 
 Bài viết xã hội áp dụng quyền chủ bài và bạn bè theo `PostAccess`. Mỗi thao tác kiểm tra phiên đăng nhập và quyền truy cập hiện tại. Bình luận có tối đa một cấp trả lời. Tác giả được sửa và xóa, chủ bài được ẩn.
 
-Danh sách dùng phân trang theo thời điểm và ID. Các thao tác ghi dùng khóa bài viết trong giao dịch để phối hợp với thao tác xóa bài. Phiên bản đầu hoãn thông báo và tích hợp kiểm duyệt AI.
+Danh sách dùng phân trang theo thời điểm và ID. Các thao tác ghi dùng khóa bài viết trong giao dịch để phối hợp với thao tác xóa bài. [ADR-031](ADR-031-comment-moderation.md) bổ sung chính sách kiểm duyệt tự động `auto-v1` và trạng thái `UNKNOWN`.
 
 Xem [đặc tả bình luận](../specs/post-comments.md) để biết hợp đồng và cách kiểm thử.

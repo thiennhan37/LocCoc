@@ -12,6 +12,7 @@ class Settings(BaseSettings):
         env_file=_SERVICE_ENV_FILE, extra="ignore", hide_input_in_errors=True
     )
 
+    MODERATION_MODEL_DIR: Path | None = None
     IMAGE_ENHANCEMENT_ENABLED: bool = False
     GEMINI_API_KEY: SecretStr = SecretStr("")
     GEMINI_IMAGE_MODEL: str = ""
@@ -79,6 +80,10 @@ class Settings(BaseSettings):
             or url.path not in ("", "/")
         ):
             raise ValueError("QDRANT_URL must be an HTTP origin")
+        if self.MODERATION_MODEL_DIR and any(
+            len(secret.get_secret_value()) < 32 for secret in (self.AI_SERVICE_TOKEN, self.AI_ACTOR_SECRET)
+        ):
+            raise ValueError("Moderation requires service and actor secrets of at least 32 characters")
         if self.IMAGE_ENHANCEMENT_ENABLED:
             if (
                 not self.GEMINI_API_KEY.get_secret_value().strip()

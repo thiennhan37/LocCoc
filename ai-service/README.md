@@ -143,3 +143,17 @@ From root, `npm run start:ai`, `npm run dev:ai` and `npm run test:ai` use the Py
 venv on Windows or Linux. The `moments` Compose profile already builds the same
 Python image, so no second image runtime/container is required. Port 8082 is
 retired. See [unified deployment guide](../docs/specs/unified-ai.md).
+
+### Kiểm duyệt bình luận · Phase 1
+
+Chạy từ thư mục `ai-service`, trong môi trường Python đã cài `requirements.txt`. Lần đầu tải đúng revision và các tệp cần thiết. FastAPI sau đó chỉ đọc bản cục bộ. Các lệnh dưới đây dùng PowerShell.
+
+```powershell
+python -m pip install -r requirements-moderation.txt
+$revision = 'a11680d4d8d3b423cdcd859c0ff7daeebec8620e'
+$env:MODERATION_MODEL_DIR = Join-Path "$env:USERPROFILE/.cache/loccoc" $revision
+hf download duydotpy/visobert-vihsd-moderation --revision $revision --local-dir $env:MODERATION_MODEL_DIR config.json model.safetensors sentencepiece.bpe.model special_tokens_map.json tokenizer_config.json
+python -m scripts.smoke_moderation $env:MODERATION_MODEL_DIR
+```
+
+Để phục vụ dự đoán, cấu hình `AI_SERVICE_TOKEN` và `AI_ACTOR_SECRET` dùng chung với Post theo cơ chế nội bộ hiện có rồi chạy `python -m uvicorn app.main:app --port 8087`. Endpoint `POST /api/v1/moderation/predict` nhận JSON `{"text":"Ảnh đẹp quá"}`, service token và actor JWT có scope `moderation`. Phiên bản này giữ nguyên văn bản, dùng tokenizer đi cùng checkpoint, giới hạn 128 token và trả cờ `truncated` khi cắt. Bỏ cấu hình thư mục để tắt chức năng. Script smoke tự tạo thông tin xác thực tạm và khởi động ứng dụng hai lần.

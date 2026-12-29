@@ -27,7 +27,7 @@ Postman: `postman/LocCoc IAM - API Gateway.postman_collection.json` remains the 
 
 ## Comments
 
-Comments use the existing `/posts` Gateway route. Apply [migration 004](migrations/004-post-comments.sql) to an existing Post database. [Comment API and access rules](../docs/specs/post-comments.md)
+Comments use the existing `/posts` Gateway route. Apply [migration 004](migrations/004-post-comments.sql), [005](migrations/005-comment-moderation.sql), [006](migrations/006-comment-display-level.sql), and [007](migrations/007-auto-comment-moderation.sql) in order where pending. [Comment API and access rules](../docs/specs/post-comments.md)
 
 ## AI preview before publishing (2026-11-17)
 

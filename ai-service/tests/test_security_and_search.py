@@ -312,3 +312,12 @@ async def test_quota_failure_prevents_provider_call():
     redis.eval.side_effect = RuntimeError("connection secret=SHOULD_NOT_ESCAPE")
     with pytest.raises(SemanticError, match="QUOTA_UNAVAILABLE"):
         await Quota(settings(), redis).reserve("query")
+
+
+def test_moderation_requires_its_own_scope_and_a_loaded_model():
+    config = Settings(_env_file=None, AI_SERVICE_TOKEN="s" * 40, AI_ACTOR_SECRET="a" * 40)
+    path = "/api/v1/moderation/predict"
+    with TestClient(create_app(config)) as client:
+        assert client.post(path, headers=headers("search"), json={"text": "hello"}).status_code == 401
+        assert client.post(path, headers=headers("moderation"), json={"text": "  "}).status_code == 422
+        assert client.post(path, headers=headers("moderation"), json={"text": "hello"}).status_code == 503

@@ -4,9 +4,11 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.Getter;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Getter
+@DynamicUpdate
 @Table(name = "post_comments",
     uniqueConstraints = @UniqueConstraint(name = "uq_post_comments_request",
         columnNames = {"post_id", "author_id", "request_id"}),
@@ -27,10 +29,43 @@ public class PostComment {
   @Column(name = "hidden_at") private Instant hiddenAt;
   @Column(name = "deleted_at") private Instant deletedAt;
 
+  @Column(nullable=false, columnDefinition="varchar(24) default 'APPROVED'")
+  private String moderationStatus = "PENDING_REVIEW";
+  @Column(nullable=false, columnDefinition="varchar(24) default 'legacy'")
+  private String moderationPolicy = "manual-v1";
+  @Column(nullable=false, columnDefinition="integer default 1")
+  private int contentVersion = 1;
+  @Column(columnDefinition="text") private String prediction;
+  @Column(length=32) private String moderationReason;
+
+  @Enumerated(EnumType.STRING)
+  @Column(length=16) private CommentDisplayLevel displayLevel;
+
+  public void recordPrediction(String value) { prediction = value; }
+  public void recordAutomaticDecision(CommentDisplayLevel level, String reason, String prediction) {
+    this.displayLevel = level;
+    this.moderationReason = reason;
+    this.prediction = prediction;
+    moderationStatus = level == null ? "UNKNOWN" : "APPROVED";
+  }
+
+  private void startModeration(boolean manualReview) {
+    moderationPolicy = manualReview ? "manual-v1" : "auto-v1";
+    moderationStatus = manualReview ? "PENDING_REVIEW" : "UNKNOWN";
+    moderationReason = manualReview ? null : "AI_PENDING";
+    displayLevel = null;
+    prediction = null;
+  }
+
+  public void review(CommentDisplayLevel level) {
+    displayLevel = level;
+    moderationStatus = level == null ? "REJECTED" : "APPROVED";
+  }
+
   protected PostComment() {}
 
   public PostComment(UUID postId, UUID parentId, UUID authorId, UUID requestId,
-      String authorName, String body) {
+      String authorName, String body, boolean manualReview) {
     this.id = UUID.randomUUID();
     this.postId = postId;
     this.parentId = parentId;
@@ -39,15 +74,18 @@ public class PostComment {
     this.authorName = authorName;
     this.body = body;
     this.createdAt = Instant.now();
+    startModeration(manualReview);
   }
 
   public boolean visible() {
     return hiddenAt == null && deletedAt == null;
   }
 
-  public void edit(String body) {
+  public void edit(String body, boolean manualReview) {
     if (body.equals(this.body)) return;
     this.body = body;
+    contentVersion++;
+    startModeration(manualReview);
     editedAt = Instant.now();
   }
 
@@ -59,5 +97,6 @@ public class PostComment {
     if (deletedAt != null) return;
     deletedAt = Instant.now();
     body = null;
+    prediction = null;
   }
 }
