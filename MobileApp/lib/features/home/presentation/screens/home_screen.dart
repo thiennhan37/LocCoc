@@ -5,6 +5,7 @@ import '../../../posts/presentation/photo_gallery_screen.dart';
 import '../../application/memories_controller.dart';
 import '../widgets/memories_calendar.dart';
 import '../../../chat/domain/chat_models.dart';
+import '../../../posts/data/post_comment_api.dart';
 import '../../../posts/data/post_reaction_api.dart';
 import '../../application/camera_session.dart';
 import '../../../posts/application/feed_controller.dart';
@@ -79,6 +80,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     AuthorFeedApi(SessionFeedApi(_effectiveUserApi), () => _selectedAuthor.id),
   );
   late final PostReactionApi _reactions = PostReactionApi(_effectiveUserApi);
+  late final PostCommentApi _comments = PostCommentApi(_effectiveUserApi);
   late final MemoriesController _calendar = MemoriesController(
     SessionFeedApi(_effectiveUserApi),
     session.user.id,
@@ -998,6 +1000,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             pageController: _homePages,
             selectedPage: _homePage,
             reactions: _realSession ? _reactions : null,
+            comments: _realSession ? _comments : null,
             onMessage: _messageAuthor,
             postHeader: _buildHomeHeader(),
             active:

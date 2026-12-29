@@ -181,7 +181,7 @@ try {
     if (!r.ok) throw new Error();
   });
   // Validate the production SQL, twice, before Hibernate validate and concurrency tests.
-  for (const file of ["post-service/schema-postgresql.sql", "post-service/migrations/002-unified-moments.sql", "post-service/migrations/002-unified-moments.sql", "post-service/migrations/003-image-descriptions.sql"]) {
+  for (const file of ["post-service/schema-postgresql.sql", "post-service/migrations/002-unified-moments.sql", "post-service/migrations/002-unified-moments.sql", "post-service/migrations/003-image-descriptions.sql", "post-service/migrations/004-post-comments.sql"]) {
     execFileSync("docker", ["exec", "-i", `${prefix}-postgres`, "psql", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "moment_test"], {
       input: readFileSync(resolve(root, file)), stdio: ["pipe", "pipe", "pipe"], timeout: 30000,
     });

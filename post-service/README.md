@@ -23,6 +23,10 @@ Postman: `postman/LocCoc IAM - API Gateway.postman_collection.json` remains the 
 
 ## Feed pagination
 
+Post comments use the existing `/posts` gateway route. Apply
+`migrations/004-post-comments.sql` to an existing Post database. See the
+[comment API and access rules](../docs/specs/post-comments.md).
+
 `GET /posts/feed` sorts by capture time (falling back to creation time), newest first, independently of seen state. `ownerId` selects an authorized author and uses creation-time order with the `(owner_id, deleted_at, created_at DESC, id DESC)` index. Both paths enforce active state, current audience and visibility; private moments are visible only to their owner. Pages use bounded keyset cursors with a one-hour snapshot; author cursors are scoped to that owner.
 
 ## AI preview before publishing (2026-11-17)

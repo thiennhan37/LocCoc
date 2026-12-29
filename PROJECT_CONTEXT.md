@@ -1,3 +1,7 @@
+## Bình luận bài viết (2026-12-29)
+
+- Post lưu bình luận và một cấp trả lời với quyền chủ bài và bạn bè. Flutter mở danh sách từ bảng tin. Tác giả được sửa, xóa và chủ bài được ẩn. Xem [hợp đồng API và migration](docs/specs/post-comments.md) và [ADR-030](docs/adr/ADR-030-post-comments.md).
+
 ## Cached HTTP and Android follow-up (2026-12-16)
 
 - The later [B2 paired benchmark](docs/reports/2026-12-16-b2-http-flutter.md) supersedes the earlier single-viewer HTTP decision for this test scope. First-page viewer/session SQL drops from five statements to two. All 2,000 validated warm reads passed, maximum paired p95 ratio 1.040x at 25 viewers. A fresh before-edit replay also passed, so do not attribute the full change to code. B2 publish p95 ratio was 1.464x (not graph-only). Keep B0 as default.
