@@ -10,11 +10,13 @@ class PostActions extends StatefulWidget {
     required this.reactions,
     required this.active,
     this.onMessage,
+    this.onComments,
   });
   final FeedPost post;
   final PostReactionsRepository reactions;
   final bool active;
   final Future<void> Function(FeedPost)? onMessage;
+  final VoidCallback? onComments;
   @override
   State<PostActions> createState() => _PostActionsState();
 }
@@ -175,6 +177,14 @@ class _PostActionsState extends State<PostActions> {
                     ),
                   ),
           ),
+          if (widget.onComments != null)
+            IconButton(
+              tooltip: 'Bình luận',
+              onPressed: widget.active ? widget.onComments : null,
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
+              padding: const EdgeInsets.all(4),
+              icon: const Icon(Icons.mode_comment_outlined),
+            ),
           for (final emoji in postReactionEmoji.take(3))
             Semantics(
               selected: _summary?.myReaction == emoji,

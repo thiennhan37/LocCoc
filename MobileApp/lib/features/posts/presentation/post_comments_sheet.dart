@@ -1,0 +1,403 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../../auth/data/services/auth_api_client.dart';
+import '../data/post_comment_api.dart';
+
+class PostCommentsSheet extends StatefulWidget {
+  const PostCommentsSheet({
+    super.key,
+    required this.postId,
+    required this.comments,
+  });
+
+  final String postId;
+  final PostCommentsRepository comments;
+
+  @override
+  State<PostCommentsSheet> createState() => _PostCommentsSheetState();
+}
+
+enum _Action { edit, delete, hide }
+
+class _PostCommentsSheetState extends State<PostCommentsSheet> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+  final _items = <PostComment>[];
+  PostComment? _parent;
+  PostComment? _editing;
+  String? _cursor;
+  String? _requestId;
+  String? _loadError;
+  String? _draftRoot;
+  bool _loading = false;
+  bool _writing = false;
+  bool _unavailable = false;
+  bool _retryAppend = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool append = false}) async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+      _retryAppend = append;
+    });
+    try {
+      final page = await widget.comments.list(
+        widget.postId,
+        parentId: _parent?.id,
+        cursor: append ? _cursor : null,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (!append) _items.clear();
+        for (final item in page.items) {
+          _put(item);
+        }
+        _cursor = page.nextCursor;
+        _unavailable = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _unavailable = _accessLost(error);
+        if (_unavailable) _items.clear();
+        _loadError = _unavailable
+            ? 'Bình luận hiện không khả dụng.'
+            : 'Không thể tải bình luận.';
+      });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  bool _accessLost(Object error) =>
+      error is AuthApiException &&
+      const [401, 403, 404].contains(error.statusCode);
+
+  void _switchThread(PostComment? parent) {
+    if (_loading || _writing) return;
+    _focus.unfocus();
+    setState(() {
+      if (_parent == null && _editing == null) _draftRoot = _text.text;
+      _parent = parent;
+      _editing = null;
+      _requestId = null;
+      _text.text = parent == null ? _draftRoot ?? '' : '';
+      _items.clear();
+      _cursor = null;
+      _unavailable = false;
+    });
+    _load();
+  }
+
+  void _put(PostComment item) {
+    _items.removeWhere((current) => current.id == item.id);
+    _items.add(item);
+    _items.sort((a, b) {
+      final time = a.createdAt.compareTo(b.createdAt);
+      final order = time == 0 ? a.id.compareTo(b.id) : time;
+      return _parent == null ? -order : order;
+    });
+  }
+
+  Future<void> _submit() async {
+    final body = _text.text.trim();
+    if (_writing || _loading || _unavailable || body.isEmpty) return;
+    if (body.runes.length > 1000) {
+      _notice('Bình luận tối đa 1.000 ký tự.');
+      return;
+    }
+    final editing = _editing;
+    setState(() => _writing = true);
+    try {
+      final item = editing == null
+          ? await widget.comments.create(
+              widget.postId,
+              _requestId ??= _newRequestId(),
+              body,
+              parentId: _parent?.id,
+            )
+          : await widget.comments.edit(widget.postId, editing.id, body);
+      if (!mounted) return;
+      setState(() {
+        _put(item);
+        _editing = null;
+        _requestId = null;
+        _text.clear();
+        if (_parent == null) _draftRoot = null;
+      });
+      _focus.unfocus();
+    } catch (error) {
+      _writeError(error, 'Không thể lưu bình luận. Hãy thử lại.');
+    } finally {
+      if (mounted) setState(() => _writing = false);
+    }
+  }
+
+  Future<void> _act(PostComment item, _Action action) async {
+    if (_writing || _loading) return;
+    if (action == _Action.edit) {
+      setState(() {
+        _editing = item;
+        _text.value = TextEditingValue(
+          text: item.body,
+          selection: TextSelection.collapsed(offset: item.body.length),
+        );
+        _requestId = null;
+      });
+      _focus.requestFocus();
+      return;
+    }
+    final hide = action == _Action.hide;
+    final label = hide ? 'Ẩn bình luận' : 'Xóa bình luận';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$label?'),
+        content: item.replyCount == 0
+            ? null
+            : const Text('Các trả lời trong chuỗi này cũng sẽ bị ẩn.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hủy'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(hide ? 'Ẩn' : 'Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() => _writing = true);
+    try {
+      if (hide) {
+        await widget.comments.hide(widget.postId, item.id);
+      } else {
+        await widget.comments.delete(widget.postId, item.id);
+      }
+      if (!mounted) return;
+      setState(() {
+        _items.removeWhere((current) => current.id == item.id);
+        if (_editing?.id == item.id) {
+          _editing = null;
+          _text.clear();
+        }
+      });
+    } catch (error) {
+      _writeError(error, 'Không thể cập nhật bình luận. Hãy thử lại.');
+    } finally {
+      if (mounted) setState(() => _writing = false);
+    }
+  }
+
+  void _writeError(Object error, String message) {
+    if (!mounted) return;
+    if (_accessLost(error)) {
+      _load();
+    }
+    _notice(message);
+  }
+
+  void _notice(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final parent = _parent;
+    final locked = _writing || _loading;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: keyboard),
+        child: FractionallySizedBox(
+          heightFactor: 0.86,
+          child: Column(
+            children: [
+              ListTile(
+                leading: parent == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'Về danh sách bình luận',
+                        onPressed: locked ? null : () => _switchThread(null),
+                        icon: const Icon(Icons.arrow_back),
+                      ),
+                title: Text(parent == null ? 'Bình luận' : 'Trả lời'),
+                trailing: IconButton(
+                  tooltip: 'Đóng',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+              if (parent != null && !_unavailable)
+                ListTile(
+                  title: Text(
+                    parent.authorName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    parent.body,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              if (_loading) const LinearProgressIndicator(),
+              Expanded(
+                child: ListView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: [
+                    for (final item in _items) _commentTile(item, locked),
+                    if (_loadError case final error?)
+                      ListTile(
+                        title: Text(error),
+                        trailing: TextButton(
+                          onPressed: locked
+                              ? null
+                              : () => _load(append: _retryAppend),
+                          child: const Text('Thử lại'),
+                        ),
+                      )
+                    else if (_cursor != null)
+                      TextButton(
+                        onPressed: locked ? null : () => _load(append: true),
+                        child: const Text('Xem thêm'),
+                      )
+                    else if (!_loading && _items.isEmpty)
+                      ListTile(
+                        title: Text(
+                          parent == null
+                              ? 'Chưa có bình luận.'
+                              : 'Chưa có trả lời.',
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (!_unavailable) _composer(locked),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _commentTile(PostComment item, bool locked) {
+    final date = item.createdAt.toLocal();
+    final time = MaterialLocalizations.of(context).formatShortDate(date);
+    return ListTile(
+      title: Text(
+        item.authorName,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(item.body),
+          Text(item.editedAt == null ? time : '$time · Đã sửa'),
+          if (_parent == null)
+            TextButton(
+              onPressed: locked ? null : () => _switchThread(item),
+              child: Text(
+                item.replyCount == 0
+                    ? 'Trả lời'
+                    : 'Trả lời (${item.replyCount})',
+              ),
+            ),
+        ],
+      ),
+      trailing: item.canEdit || item.canHide
+          ? PopupMenuButton<_Action>(
+              tooltip: 'Thao tác bình luận',
+              enabled: !locked,
+              onSelected: (action) => _act(item, action),
+              itemBuilder: (_) => [
+                if (item.canEdit) ...const [
+                  PopupMenuItem(value: _Action.edit, child: Text('Sửa')),
+                  PopupMenuItem(value: _Action.delete, child: Text('Xóa')),
+                ],
+                if (item.canHide)
+                  const PopupMenuItem(value: _Action.hide, child: Text('Ẩn')),
+              ],
+            )
+          : null,
+    );
+  }
+
+  Widget _composer(bool locked) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
+      child: Row(
+        children: [
+          if (_editing != null)
+            IconButton(
+              tooltip: 'Hủy sửa',
+              onPressed: locked
+                  ? null
+                  : () => setState(() {
+                      _editing = null;
+                      _text.clear();
+                    }),
+              icon: const Icon(Icons.close),
+            ),
+          Expanded(
+            child: TextField(
+              key: const ValueKey('comment-composer'),
+              controller: _text,
+              focusNode: _focus,
+              enabled: !_writing,
+              maxLength: 1000,
+              maxLines: 3,
+              minLines: 1,
+              onChanged: (_) => _requestId = null,
+              decoration: InputDecoration(
+                hintText: _editing != null
+                    ? 'Sửa bình luận…'
+                    : _parent != null
+                    ? 'Viết trả lời…'
+                    : 'Viết bình luận…',
+                counterText: '',
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: _editing == null ? 'Gửi bình luận' : 'Lưu chỉnh sửa',
+            onPressed: locked ? null : _submit,
+            icon: Icon(_editing == null ? Icons.send_outlined : Icons.check),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _newRequestId() {
+    final random = Random.secure();
+    final bytes = List.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+}

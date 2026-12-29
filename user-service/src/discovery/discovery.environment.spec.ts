@@ -14,6 +14,7 @@ describe('discovery environment validation', () => {
   it('permits test environments without live graph credentials', () => {
     expect(validateUserEnvironment(base)).toMatchObject({
       DISCOVERY_ENABLED: 'true',
+      DISCOVERY_RECOMMENDATION_ALGORITHM: 'cn_v1',
       DISCOVERY_CACHE_TTL_SECONDS: 600,
       DISCOVERY_MAX_LAG_SECONDS: 30,
     });
@@ -40,6 +41,7 @@ describe('discovery environment validation', () => {
   });
   it.each([
     { DISCOVERY_ENABLED: 'yes' },
+    { DISCOVERY_RECOMMENDATION_ALGORITHM: 'adamic_adar' },
     { DISCOVERY_CACHE_TTL_SECONDS: 0 },
     { DISCOVERY_CACHE_TTL_SECONDS: 3601 },
     { DISCOVERY_MAX_LAG_SECONDS: -1 },

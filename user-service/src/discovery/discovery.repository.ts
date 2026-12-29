@@ -30,14 +30,14 @@ const textMatch = `(u.username=$2 OR u.username LIKE $3 ESCAPE E'\\\\'
   OR u.display_name_norm LIKE $4 ESCAPE E'\\\\' OR u.display_name_norm % $2)`;
 const recommendationEligible = `u.recommendable AND f.id IS NULL AND r.id IS NULL
   AND NOT EXISTS(SELECT 1 FROM suggestion_feedback sf WHERE sf.viewer_id=$1 AND sf.target_id=u.id AND sf.expires_at>clock_timestamp())`;
-const mutualVisible = `w.username IS NOT NULL AND w.deleted_at IS NULL AND w.account_status='active'
-  AND w.mutual_friends_visibility AND w.id<>$1 AND w.id<>$2
+const mutualVisible = (target: '$2' | 'u.id') => `w.username IS NOT NULL AND w.deleted_at IS NULL AND w.account_status='active'
+  AND w.mutual_friends_visibility AND w.id<>$1 AND w.id<>${target}
   AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
-    (b.blocker_id=w.id AND b.blocked_id IN ($1,$2)) OR (b.blocked_id=w.id AND b.blocker_id IN ($1,$2)))`;
+    (b.blocker_id=w.id AND b.blocked_id IN ($1,${target})) OR (b.blocked_id=w.id AND b.blocker_id IN ($1,${target})))`;
 const intersection = `FROM users w
   JOIN friendships fa ON fa.user_low_id=LEAST($1::uuid,w.id) AND fa.user_high_id=GREATEST($1::uuid,w.id)
   JOIN friendships fb ON fb.user_low_id=LEAST($2::uuid,w.id) AND fb.user_high_id=GREATEST($2::uuid,w.id)
-  WHERE ${mutualVisible}`;
+  WHERE ${mutualVisible('$2')}`;
 
 @Injectable()
 export class DiscoveryRepository {
@@ -67,10 +67,11 @@ export class DiscoveryRepository {
     );
     if (!rows.length) throw new NotFoundException('User not found');
     await this.db!.query(
-      `INSERT INTO suggestion_feedback(viewer_id,target_id,reason,expires_at)
-      VALUES($1,$2,'DISMISS',clock_timestamp()+interval '90 days')
-      ON CONFLICT(viewer_id,target_id,reason) DO UPDATE SET expires_at=EXCLUDED.expires_at,created_at=clock_timestamp()
-      WHERE suggestion_feedback.expires_at<=clock_timestamp()`,
+      `INSERT INTO suggestion_feedback(viewer_id,target_id,reason,created_at,expires_at)
+      VALUES($1,$2,'DISMISS',statement_timestamp(),statement_timestamp()+interval '14 days')
+      ON CONFLICT(viewer_id,target_id,reason) DO UPDATE
+        SET expires_at=EXCLUDED.expires_at,created_at=EXCLUDED.created_at
+      WHERE suggestion_feedback.expires_at<=statement_timestamp()`,
       [id, target],
     );
   }
@@ -148,6 +149,40 @@ export class DiscoveryRepository {
     );
     return `${row!.id}:0`;
   }
+  // A fresh first page already has a bounded, validated ID list from Redis.
+  // Filter it in PostgreSQL and persist that same snapshot only if the caller
+  // can paginate. Subsequent requests still validate viewer, algorithm and TTL.
+  async firstRecommendationPage(
+    id: string,
+    query: string,
+    ids: string[],
+    limit: number,
+  ) {
+    const rows: (DiscoveryProfile & { position: number; session: string | null })[] =
+      await this.db!.query(
+        `WITH eligible AS MATERIALIZED (
+          SELECT ${safeColumns},i.position::int
+          FROM unnest($3::uuid[]) WITH ORDINALITY AS i(id,position)
+          JOIN users u ON u.id=i.id ${relations}
+          WHERE ${visible} AND ${recommendationEligible}
+          ORDER BY i.position LIMIT ($4::int + 1)
+        ), saved AS (
+          INSERT INTO discovery_search_sessions(viewer_id,query,candidates,degraded)
+          SELECT $1,$2,$3,false WHERE EXISTS (SELECT 1 FROM eligible OFFSET $4)
+          RETURNING id
+        )
+        SELECT e.*, (SELECT id FROM saved) AS session
+        FROM eligible e ORDER BY e.position LIMIT $4`,
+        [id, query, ids.slice(0, 500), limit],
+      );
+    const last = rows.at(-1);
+    return {
+      data: rows.map(({ position: _position, session: _session, ...profile }) => profile),
+      hasMore: !!last?.session,
+      nextCursor: last?.session ? `${last.session}:${last.position}` : null,
+      degraded: false,
+    };
+  }
   async page(
     id: string,
     query: string,
@@ -188,6 +223,56 @@ export class DiscoveryRepository {
         rows.length > limit ? `${sessionId}:${shown.at(-1)!.position}` : null,
       degraded: session.degraded,
     };
+  }
+  async recommendationMutuals(
+    id: string,
+    targets: string[],
+    graphIds: Record<string, string[]>,
+  ): Promise<Map<string, MutualEvidence>> {
+    if (!targets.length) return new Map();
+    // One statement snapshot for both visibility and counts. The graph
+    // restricts the preview identities, never the exact permitted count.
+    const rows: {
+      id: string;
+      allowed: boolean;
+      total: number;
+      verified: number;
+      samples: SafeProfile[];
+    }[] = await this.db!.query(
+      `WITH viewer_friends AS MATERIALIZED (
+        SELECT user_high_id AS id FROM friendships WHERE user_low_id=$1
+        UNION ALL
+        SELECT user_low_id FROM friendships WHERE user_high_id=$1
+      )
+      SELECT u.id,u.mutual_friends_visibility AS allowed,m.total,cardinality(m.ids) AS verified,
+        ARRAY(SELECT jsonb_build_object(
+          'id',s.id,'username',s.username,'displayName',s.display_name,
+          'avatarUrl',s.avatar_url,'coverUrl',s.cover_url,
+          'relationshipStatus','FRIENDS','friendRequestId',NULL)
+          FROM users s WHERE s.id=ANY((m.ids)[1:3]) ORDER BY s.id) AS samples
+      FROM jsonb_to_recordset($2::jsonb) AS i(target uuid,bridges uuid[])
+      JOIN users u ON u.id=i.target ${relations}
+      CROSS JOIN LATERAL (
+        SELECT count(*)::int AS total,
+          COALESCE(array_agg(w.id ORDER BY w.id) FILTER (WHERE w.id=ANY(i.bridges)), '{}'::uuid[]) AS ids
+        FROM viewer_friends vf JOIN users w ON w.id=vf.id
+        JOIN friendships fb ON fb.user_low_id=LEAST(u.id,w.id) AND fb.user_high_id=GREATEST(u.id,w.id)
+        WHERE u.mutual_friends_visibility AND ${mutualVisible('u.id')}
+      ) m
+      WHERE ${visible} AND ${recommendationEligible}`,
+      [id, JSON.stringify(targets.map((target) => ({ target, bridges: graphIds[target] ?? [] })))],
+    );
+    return new Map(rows.map(({ id, allowed, total, verified, samples }) => {
+      const hasMore = allowed && verified > 3;
+      const evidence = {
+        hasMore,
+        nextCursor: hasMore ? samples[2]!.id : null,
+        ...(allowed
+          ? { state: 'available' as const, count: total, data: samples, partial: total > verified }
+          : { state: 'hidden' as const, count: null, data: [] }),
+      };
+      return [id, evidence] as const;
+    }));
   }
   async mutual(
     id: string,

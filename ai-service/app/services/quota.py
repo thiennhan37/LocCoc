@@ -49,17 +49,17 @@ class Quota:
             f"moments:gemini:month:{now:%Y%m}",
         ]
         limit = self.settings.GEMINI_QUERY_RPM if operation == "query" else self.settings.GEMINI_INGEST_RPM
+        limits = [limit,120,self.daily_request_cap(now),172800,self.settings.GEMINI_MONTHLY_REQUEST_CAP,32*86400]
+        if operation == "description":
+            limits[0] = min(limit,self.settings.GEMINI_DESCRIPTION_RPM)
+            keys.append(f"moments:gemini:description:day:{now:%Y%m%d}")
+            limits.extend([self.settings.GEMINI_DESCRIPTION_DAILY_CAP,172800])
         try:
             allowed = await self.redis.eval(
                 RESERVE,
-                3,
+                len(keys),
                 *keys,
-                limit,
-                120,
-                self.daily_request_cap(now),
-                172800,
-                self.settings.GEMINI_MONTHLY_REQUEST_CAP,
-                32 * 86400,
+                *limits,
             )
         except Exception:
             raise SemanticError("QUOTA_UNAVAILABLE") from None

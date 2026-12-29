@@ -15,6 +15,7 @@ public class MomentService {
   private final PostRepository posts;
   private final MomentRepository gallery;
   private final MomentTextSearch textSearch;
+  private final ObjectReranker objectReranker;
   private final PhotoStorage storage;
   private final MomentImages images;
   private final UserIdentityClient identity;
@@ -23,7 +24,13 @@ public class MomentService {
   private final PostAccounts accounts;
   private final TransactionTemplate tx;
   private final JsonMapper json=JsonMapper.builder().build();
-  public MomentService(PostRepository posts,MomentRepository gallery,MomentTextSearch textSearch,PhotoStorage storage,MomentImages images,UserIdentityClient identity,MomentAiClient ai,MediaJobs jobs,PostAccounts accounts,PlatformTransactionManager manager) {
+  @org.springframework.beans.factory.annotation.Value("${post.search-description-weight:0}") private double descriptionWeight;
+  @org.springframework.beans.factory.annotation.Value("${post.search-object-rerank-enabled:true}") private boolean objectRerankEnabled;
+  @org.springframework.beans.factory.annotation.Value("${post.search-min-fused-score:0}") private double minFusedScore;
+  @org.springframework.beans.factory.annotation.Value("${post.search-evaluation-owner:}") private String evaluationOwner;
+  private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(MomentService.class);
+  public MomentService(PostRepository posts,MomentRepository gallery,MomentTextSearch textSearch,ObjectReranker objectReranker,PhotoStorage storage,MomentImages images,UserIdentityClient identity,MomentAiClient ai,MediaJobs jobs,PostAccounts accounts,PlatformTransactionManager manager) {
+    this.objectReranker=objectReranker;
     this.textSearch=textSearch;
     this.posts=posts;this.gallery=gallery;this.storage=storage;this.images=images;this.identity=identity;this.ai=ai;this.jobs=jobs;this.accounts=accounts;tx=new TransactionTemplate(manager);
   }
@@ -107,15 +114,27 @@ public class MomentService {
     var scores=new HashMap<UUID,Double>();var versions=new HashMap<UUID,Integer>();var meta=new HashSet<UUID>();
     for(int i=0;i<metadata.size();i++) { UUID asset=metadata.get(i).asset();meta.add(asset);scores.merge(asset,1.0/(61+i),Double::sum); }
     for(int i=0;i<semantic.size();i++) { var hit=semantic.get(i);if(versions.putIfAbsent(hit.assetId(),hit.assetVersion())==null) scores.merge(hit.assetId(),1.0/(61+i),Double::sum); }
+    var visual=descriptionWeight>0?textSearch.find(owner,query,true):List.<Post>of();
+    for(int i=0;i<visual.size();i++) {
+      UUID asset=visual.get(i).asset();meta.add(asset);scores.merge(asset,descriptionWeight/(61+i),Double::sum);
+    }
     // Rehydrate after AI call: vectors can never grant access or revive a deletion.
     var fresh=gallery.search(identity.resolve(token),query,scores.keySet());
     var byAsset=new HashMap<UUID,Post>();for(var p:fresh) byAsset.put(p.asset(),p);
-    var items=scores.keySet().stream().sorted(Comparator.<UUID>comparingDouble(scores::get).reversed().thenComparing(UUID::toString)).map(byAsset::get)
+    final double cutoff=available && descriptionWeight>0?minFusedScore:0;
+    var calibratedAssets=cutoff>0?textSearch.described(fresh):Set.<UUID>of();
+    var ordered=scores.keySet().stream().filter(id->!calibratedAssets.contains(id) || scores.get(id)>=cutoff).sorted(Comparator.<UUID>comparingDouble(scores::get).reversed().thenComparing(UUID::toString)).map(byAsset::get)
       .filter(Objects::nonNull).filter(p->meta.contains(p.asset()) || ("ready".equals(p.getIndexStatus()) && Objects.equals(versions.get(p.asset()),p.getAssetVersion())))
-      .limit(query.size()).map(this::view).toList();
+      .toList();
+    if (available && objectRerankEnabled) ordered = objectReranker.rank(query.query(), ordered, scores);
+    var items = ordered.stream().limit(query.size()).map(this::view).toList();
     var result=new LinkedHashMap<String,Object>();result.put("items",items);result.put("mode",available?"hybrid":"metadata_only");result.put("semanticStatus",available?"available":"unavailable");
     if(!available) result.put("reason",unavailableReason);
     var filters=new LinkedHashMap<String,Object>();filters.put("albumId",query.albumId());filters.put("place",query.place());filters.put("dateFrom",query.dateFrom());filters.put("dateTo",query.dateTo());
-    result.put("appliedFilters",filters);result.put("nextCursor",null);result.put("requestId",UUID.randomUUID());return result;
+    UUID requestId=UUID.randomUUID();
+    if(owner.toString().equals(evaluationOwner)) LOG.info("Moment evaluation request={} available={} vectors={} metadata={} descriptions={} scores={} returned={}",
+      requestId,available,semantic,metadata.stream().map(Post::asset).toList(),visual.stream().map(Post::asset).toList(),scores,
+      items.stream().map(row->row.get("id")).toList());
+    result.put("appliedFilters",filters);result.put("nextCursor",null);result.put("requestId",requestId);return result;
   }
 }

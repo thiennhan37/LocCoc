@@ -234,11 +234,25 @@ async def test_qdrant_real_local_tenant_isolation_and_scoped_delete():
     vector = [1.0] + [0.0] * 767
     await v.upsert(OWNER, ASSET, 1, vector, {"capturedAt": "2026-11-14T00:00:00Z"})
     await v.upsert(OTHER, ASSET, 1, vector, {"capturedAt": "2026-11-14T00:00:00Z"})
-    assert await v.search(OWNER, vector, 10) == [{"assetId": ASSET, "assetVersion": 1}]
+    assert await v.search(OWNER, vector, 10) == [{"assetId": ASSET, "assetVersion": 1, "score": pytest.approx(1)}]
     await v.delete(OWNER, ASSET)
     assert await v.search(OWNER, vector, 10) == []
     assert len(await v.search(OTHER, vector, 10)) == 1
     await client.close()
+
+
+def test_description_requires_its_own_capability_and_valid_jpeg():
+    provider = SimpleNamespace(close=AsyncMock(), describe=AsyncMock(return_value={
+        "description":"Xe", "subjects":["bicycle"], "categories":["vehicle"], "objects":[]}))
+    path = f"/internal/assets/{ASSET}/1/description/v1"
+    with TestClient(create_app(settings(IMAGE_DESCRIPTION_ENABLED=True), provider, vectors(), redis_mock())) as client:
+        image = io.BytesIO()
+        Image.new("RGB", (8,8)).save(image,"JPEG")
+        for operation, status in [(f"index:{ASSET}:1",401), (f"describe-v1:{ASSET}:1",200)]:
+            h = {**headers(operation),"Content-Type":"image/jpeg"}
+            assert client.put(path, headers=h, content=image.getvalue()).status_code == status
+        assert client.put(path, headers=h, content=b"invalid").status_code == 400
+    provider.describe.assert_awaited_once()
 
 
 async def test_existing_schema_mismatch_is_rejected_without_reset():

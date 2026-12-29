@@ -101,9 +101,32 @@ export class SocialRepository {
         'SELECT username,account_status FROM users WHERE id=$1 AND deleted_at IS NULL',
         [id],
       );
-    if (!rows[0] || rows[0].account_status !== 'active')
+    this.assertReady(rows[0]);
+  }
+
+  // One snapshot and a short-circuiting semi-join rather than counting the
+  // entire friend list just to distinguish cold start from a cache miss.
+  async hasRecommendationFriends(id: string): Promise<boolean> {
+    const [viewer]: { account_status: string; username: string | null; hasFriends: boolean }[] =
+      await this.db!.query(
+        `SELECT v.account_status,v.username,EXISTS (
+          SELECT 1 FROM (
+            SELECT user_high_id AS id FROM friendships WHERE user_low_id=$1
+            UNION ALL
+            SELECT user_low_id FROM friendships WHERE user_high_id=$1
+          ) f JOIN users u ON u.id=f.id WHERE ${visible}
+        ) AS "hasFriends"
+        FROM users v WHERE v.id=$1 AND v.deleted_at IS NULL`,
+        [id],
+      );
+    this.assertReady(viewer);
+    return viewer!.hasFriends;
+  }
+
+  private assertReady(viewer?: { username: string | null; account_status: string }): void {
+    if (!viewer || viewer.account_status !== 'active')
       throw new ForbiddenException('Account is unavailable');
-    if (!rows[0].username)
+    if (!viewer.username)
       throw new ForbiddenException({
         code: 'USERNAME_REQUIRED',
         message: 'Choose your username first',
