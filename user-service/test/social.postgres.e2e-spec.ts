@@ -7,7 +7,10 @@ import { DiscoveryController } from '../src/discovery/discovery.controller.js';
 import { DiscoveryService } from '../src/discovery/discovery.service.js';
 import { DiscoveryRepository } from '../src/discovery/discovery.repository.js';
 import { DiscoveryRuntime } from '../src/discovery/discovery.runtime.js';
-import { GraphClient } from '../src/discovery/graph.client.js';
+import { GraphClient, RECOMMENDATION_ALGORITHMS } from '../src/discovery/graph.client.js';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { distribution } from './discovery-measurements.js';
 import 'reflect-metadata';
 import {
   afterAll,
@@ -61,8 +64,15 @@ import { GatewayAccountAccessGuard } from '../../api-gateway/src/account-access.
 import { ServiceProxyController } from '../../api-gateway/src/service-proxy.controller.js';
 import { AccountEventsPublisher } from '../../auth-service/src/auth/account-events.publisher.js';
 import { Kafka, logLevel } from 'kafkajs';
+import { measurePaired, type LivePage } from './discovery-paired.js';
+import { measureColdBurst } from './discovery-cold-burst.js';
+import { verifySnapActions, type SnapSocialFixture } from './discovery-snap-scenario.js';
 
 const url = process.env.SOCIAL_TEST_DB_URL;
+const snapFixturePath = process.env.DISCOVERY_TEST_SNAP_SOCIAL_DATA;
+const coldBurst = process.env.DISCOVERY_TEST_SNAP_COLD_BURST === 'true';
+const snapVariants = process.env.DISCOVERY_TEST_SNAP_B0_REPORT ? ['B0', 'B2'] : ['B2'];
+if (process.env.DISCOVERY_TEST_SNAP_B2_FIRST === 'true') snapVariants.reverse();
 describe.skipIf(!url)(
   'social graph on real PostgreSQL and HTTP authority',
   () => {
@@ -95,6 +105,44 @@ describe.skipIf(!url)(
     const config = new ConfigService(settings);
     function bearer(index: number) {
       return `Bearer ${tokens[index]}`;
+    }
+    async function issueToken(id: string, role: string) {
+      const sid = randomUUID();
+      await authDb.query(
+        "INSERT INTO sessions(id,user_id,refresh_token_hash,expires_at) VALUES($1,$2,$3,now()+interval '1 hour')",
+        [sid, id, createHash('sha256').update(sid).digest('hex')],
+      );
+      const enc = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
+      const now = Math.floor(Date.now() / 1000);
+      const input = `${enc({ alg: 'RS256', kid: 'loccoc-2026-01', typ: 'JWT' })}.${enc({ sub: id, sid, role, iat: now, exp: now + 900, iss: 'loccoc-auth', aud: 'loccoc-api' })}`;
+      return `${input}.${createSign('RSA-SHA256').update(input).end().sign(privateKey).toString('base64url')}`;
+    }
+    async function discoveryApp(realConfig: ConfigService, graph: GraphClient, runtime: DiscoveryRuntime, discoveryRepo: DiscoveryRepository) {
+      const module = await Test.createTestingModule({
+        controllers: [DiscoveryController, SocialController],
+        providers: [
+          { provide: SocialRepository, useValue: repo },
+          { provide: DiscoveryRepository, useValue: discoveryRepo },
+          { provide: DiscoveryRuntime, useValue: runtime },
+          { provide: GraphClient, useValue: graph },
+          { provide: ConfigService, useValue: realConfig },
+          { provide: AccountAuthorityClient, useValue: client },
+          DiscoveryService,
+          SocialService,
+          Reflector,
+          JwtVerifier,
+          { provide: APP_GUARD, useClass: JwtAuthGuard },
+          { provide: APP_GUARD, useClass: AccountAccessGuard },
+          { provide: APP_GUARD, useClass: RolesGuard },
+          { provide: APP_GUARD, useClass: OwnershipGuard },
+        ],
+      }).compile();
+      const app = module.createNestApplication();
+      app.useGlobalPipes(new ValidationPipe({
+        transform: true, whitelist: true, forbidNonWhitelisted: true,
+      }));
+      app.useGlobalFilters(new ApiExceptionFilter());
+      return app;
     }
     async function count(table: string) {
       return Number(
@@ -241,7 +289,9 @@ describe.skipIf(!url)(
       }).compile();
       gateway = g.createNestApplication();
       gateway.useGlobalFilters(new ApiExceptionFilter());
-      await gateway.init();
+      // Keep one loopback listener for the whole suite. Otherwise SuperTest
+      // starts/stops the server per burst and times its listener setup too.
+      await gateway.listen(0, '127.0.0.1');
     }, 30000);
     beforeEach(async () => {
       await db.query(
@@ -255,18 +305,7 @@ describe.skipIf(!url)(
           "INSERT INTO accounts(id,email,password_hash,status,role) VALUES($1,$2,'hash','active',$3)",
           [ids[i], `${i}@test.example`, i === 3 ? 'admin' : 'user'],
         );
-        const sid = randomUUID();
-        await authDb.query(
-          "INSERT INTO sessions(id,user_id,refresh_token_hash,expires_at) VALUES($1,$2,$3,now()+interval '1 hour')",
-          [sid, ids[i], createHash('sha256').update(sid).digest('hex')],
-        );
-        const enc = (v: unknown) =>
-          Buffer.from(JSON.stringify(v)).toString('base64url');
-        const now = Math.floor(Date.now() / 1000);
-        const input = `${enc({ alg: 'RS256', kid: 'loccoc-2026-01', typ: 'JWT' })}.${enc({ sub: ids[i], sid, role: i === 3 ? 'admin' : 'user', iat: now, exp: now + 900, iss: 'loccoc-auth', aud: 'loccoc-api' })}`;
-        tokens.push(
-          `${input}.${createSign('RSA-SHA256').update(input).end().sign(privateKey).toString('base64url')}`,
-        );
+        tokens.push(await issueToken(ids[i]!, i === 3 ? 'admin' : 'user'));
       }
       await rebuildUsers();
     });
@@ -388,9 +427,9 @@ describe.skipIf(!url)(
       !process.env.DISCOVERY_TEST_NEO4J_URL ||
         !process.env.DISCOVERY_TEST_REDIS_URL ||
         !process.env.DISCOVERY_TEST_KAFKA_BROKERS,
-    )(
-      'serves real graph search and recommendation lifecycle through authenticated Gateway without losing remaining candidates',
-      async () => {
+    ).each(RECOMMENDATION_ALGORITHMS)(
+      '%s serves real graph search and recommendation lifecycle through authenticated Gateway',
+      async (algorithm) => {
         const extraId = randomUUID(),
           allIds = [...ids, extraId];
         const topicSuffix = randomUUID(),
@@ -407,6 +446,7 @@ describe.skipIf(!url)(
         const realConfig = new ConfigService({
           ...settings,
           DISCOVERY_ENABLED: 'true',
+          DISCOVERY_RECOMMENDATION_ALGORITHM: algorithm,
           KAFKA_BROKERS: process.env.DISCOVERY_TEST_KAFKA_BROKERS,
           SOCIAL_GRAPH_EVENTS_TOPIC: graphTopic,
           ACCOUNT_EVENTS_TOPIC: accountTopic,
@@ -418,6 +458,7 @@ describe.skipIf(!url)(
         const graph = new GraphClient(realConfig),
           runtime = new DiscoveryRuntime(realConfig, graph, db, redis);
         const discoveryRepo = new DiscoveryRepository(db);
+        const cacheKey = (id: string) => algorithm === 'cn_v1' ? `rec:${id}` : `rec:${algorithm}:${id}`;
         let realApp: INestApplication | undefined;
         const oldUrl = settings.USER_SERVICE_URL;
         try {
@@ -444,34 +485,7 @@ describe.skipIf(!url)(
             const r = await repo.send(ids[1]!, target);
             await repo.resolve(target, r.id, 'ACCEPTED');
           }
-          const module = await Test.createTestingModule({
-            controllers: [DiscoveryController, SocialController],
-            providers: [
-              { provide: SocialRepository, useValue: repo },
-              { provide: DiscoveryRepository, useValue: discoveryRepo },
-              { provide: DiscoveryRuntime, useValue: runtime },
-              { provide: GraphClient, useValue: graph },
-              { provide: ConfigService, useValue: realConfig },
-              { provide: AccountAuthorityClient, useValue: client },
-              DiscoveryService,
-              SocialService,
-              Reflector,
-              JwtVerifier,
-              { provide: APP_GUARD, useClass: JwtAuthGuard },
-              { provide: APP_GUARD, useClass: AccountAccessGuard },
-              { provide: APP_GUARD, useClass: RolesGuard },
-              { provide: APP_GUARD, useClass: OwnershipGuard },
-            ],
-          }).compile();
-          realApp = module.createNestApplication();
-          realApp.useGlobalPipes(
-            new ValidationPipe({
-              transform: true,
-              whitelist: true,
-              forbidNonWhitelisted: true,
-            }),
-          );
-          realApp.useGlobalFilters(new ApiExceptionFilter());
+          realApp = await discoveryApp(realConfig, graph, runtime, discoveryRepo);
           await realApp.listen(0, '127.0.0.1');
           settings.USER_SERVICE_URL = await realApp.getUrl();
           for (let i = 0; i < 30; i++) {
@@ -524,7 +538,7 @@ describe.skipIf(!url)(
               .get('/users/recommendations')
               .set('Authorization', bearer(0))
               .expect(200);
-          await redis.del(`rec:${ids[0]}`);
+          await redis.del(cacheKey(ids[0]!));
           expect((await read()).body.state).toBe('preparing');
           for (let i = 0; i < 15; i++) {
             await runtime.tick();
@@ -537,7 +551,60 @@ describe.skipIf(!url)(
           expect(
             new Set(ready.body.data.map((u: { id: string }) => u.id)),
           ).toEqual(new Set([ids[2], ids[3], extraId]));
-          const ttl = await redis.pttl(`rec:${ids[0]}`);
+          expect(ready.body.data[0]).not.toHaveProperty('score');
+          const perfDirectory = process.env.DISCOVERY_TEST_AA_HTTP_PERF;
+          if (perfDirectory) {
+            const samples = { ready: [] as number[], preparing: [] as number[],
+              refreshing: [] as number[], refresh_after_release: [] as number[] };
+            const timedRead = async (phase: 'ready' | 'preparing' | 'refreshing') => {
+              const start = performance.now();
+              try {
+                const response = await read();
+                if (response.body.state === (phase === 'refreshing' ? 'preparing' : phase))
+                  samples[phase].push(performance.now() - start);
+              } catch { /* fall through to the per-phase error count */ }
+            };
+            for (let i = 0; i < 5; i++) await read();
+            for (let i = 0; i < 100; i++) {
+              if (i % 10 === 0) await runtime.tick();
+              await timedRead('ready');
+            }
+            for (let i = 0; i < 10; i++) {
+              await runtime.tick();
+              await redis.del(cacheKey(ids[0]!));
+              await timedRead('preparing');
+              const entered = Promise.withResolvers<void>();
+              const resume = Promise.withResolvers<void>();
+              const runCandidates = graph.candidates.bind(graph);
+              const gate = vi.spyOn(graph, 'candidates').mockImplementation(async (...args) => {
+                if (args[0] === ids[0]) {
+                  entered.resolve();
+                  await resume.promise;
+                }
+                return runCandidates(...args);
+              });
+              const work = runtime.compute(ids[0]!);
+              try {
+                const inFlight = await Promise.race([entered.promise.then(() => true), work.then(() => false)]);
+                if (inFlight) await timedRead('refreshing');
+              } finally {
+                const start = performance.now();
+                resume.resolve();
+                try {
+                  if (await work === 'published') samples.refresh_after_release.push(performance.now() - start);
+                } finally {
+                  gate.mockRestore();
+                }
+              }
+            }
+            await writeFile(join(perfDirectory, `adamic-adar-http-${algorithm}.json`), JSON.stringify({
+              algorithm, warmups: 5, concurrency: 1,
+              ready: distribution(samples.ready, 100), preparing: distribution(samples.preparing, 10),
+              refreshing: distribution(samples.refreshing, 10),
+              refresh_after_release: distribution(samples.refresh_after_release, 10),
+            }, null, 2));
+          }
+          const ttl = await redis.pttl(cacheKey(ids[0]!));
           await request(gateway.getHttpServer())
             .post('/users/friend-requests')
             .send({ receiverId: ids[2] })
@@ -563,7 +630,7 @@ describe.skipIf(!url)(
           expect(dismissed.body.data.map((u: { id: string }) => u.id)).toEqual([
             extraId,
           ]);
-          expect(await redis.pttl(`rec:${ids[0]}`)).toBeLessThanOrEqual(ttl);
+          expect(await redis.pttl(cacheKey(ids[0]!))).toBeLessThanOrEqual(ttl);
           await db.query(
             `INSERT INTO graph_outbox(partition_key,payload,created_at) VALUES($1,'{}',clock_timestamp()-interval '31 seconds')`,
             [extraId],
@@ -580,7 +647,7 @@ describe.skipIf(!url)(
           await kafkaAdmin.deleteTopics({ topics: [graphTopic, accountTopic] });
           await kafkaAdmin.disconnect();
           for (const id of allIds)
-            await redis.del(`rec:${id}`, `rec:gen:${id}`, `rec:lock:${id}`);
+            await redis.del(cacheKey(id), `rec:gen:${id}`, `rec:lock:${id}`);
           await redis.quit();
           await graph.query(
             'MATCH (u:User) WHERE u.id IN $ids DETACH DELETE u',
@@ -592,8 +659,167 @@ describe.skipIf(!url)(
           );
         }
       },
-      60000,
+      90000,
     );
+
+    it.skipIf(
+      !snapFixturePath || !process.env.DISCOVERY_TEST_NEO4J_URL ||
+        !process.env.DISCOVERY_TEST_REDIS_URL || !process.env.DISCOVERY_TEST_KAFKA_BROKERS,
+    ).each(snapVariants)(
+      coldBurst ? 'measures %s cold recommendation burst' : 'replays %s friendship actions on a SNAP Facebook training slice', async (variant) => {
+      const fixture = JSON.parse(await readFile(snapFixturePath!, 'utf8')) as SnapSocialFixture;
+      const allIds = fixture.users.map((user) => user.id);
+      const emails = fixture.users.map((user) => `${user.username}@snap.test.example`);
+      await authDb.query(
+        `INSERT INTO accounts(id,email,password_hash,status,role)
+         SELECT id,email,'hash','active','user' FROM unnest($1::uuid[],$2::text[]) AS r(id,email)`,
+        [allIds, emails],
+      );
+      await db.transaction(async (m) => {
+        await m.query(
+          `INSERT INTO users(id,email,username,display_name,account_status,account_version)
+           SELECT id,email,username,name,'active',1
+           FROM unnest($1::uuid[],$2::text[],$3::text[],$4::text[]) AS r(id,email,username,name)`,
+          [allIds, emails, fixture.users.map((u) => u.username), fixture.users.map((u) => u.displayName)],
+        );
+        await m.query(
+          `INSERT INTO friendships(user_low_id,user_high_id)
+           SELECT LEAST(a,b),GREATEST(a,b) FROM unnest($1::uuid[],$2::uuid[]) AS r(a,b)`,
+          [fixture.friendships.map(([a]) => a), fixture.friendships.map(([, b]) => b)],
+        );
+        // Load the baseline through the normal runtime bootstrap. Subsequent
+        // API mutations still use the real outbox, Kafka and consumer.
+        await m.query('UPDATE graph_outbox SET published_at=clock_timestamp()');
+      });
+      const actors = [fixture.viewerId, ...Object.values(fixture.roles)];
+      const auth = new Map(await Promise.all(actors.map(async (id) => [id, await issueToken(id, 'user')] as const)));
+      const brokers = process.env.DISCOVERY_TEST_KAFKA_BROKERS!;
+      const topicSuffix = randomUUID();
+      const graphTopic = `b2-snap-graph-${topicSuffix}`;
+      const accountTopic = `b2-snap-account-${topicSuffix}`;
+      const admin = new Kafka({ brokers: brokers.split(','), logLevel: logLevel.NOTHING }).admin();
+      const redis = new Redis(process.env.DISCOVERY_TEST_REDIS_URL!);
+      const realConfig = new ConfigService({
+        ...settings,
+        DISCOVERY_ENABLED: 'true',
+        DISCOVERY_RECOMMENDATION_ALGORITHM: variant === 'B0' ? 'cn_v1' : 'aa_pool_v1',
+        NODE_ENV: coldBurst ? 'development' : 'test',
+        KAFKA_BROKERS: brokers,
+        SOCIAL_GRAPH_EVENTS_TOPIC: graphTopic,
+        ACCOUNT_EVENTS_TOPIC: accountTopic,
+        GRAPH_CONSUMER_GROUP: `b2-snap-${topicSuffix}`,
+        NEO4J_HTTP_URL: process.env.DISCOVERY_TEST_NEO4J_URL,
+        NEO4J_PASSWORD: process.env.DISCOVERY_TEST_NEO4J_PASSWORD,
+      });
+      const graph = new GraphClient(realConfig);
+      const runtime = new DiscoveryRuntime(realConfig, graph, db, redis);
+      let realApp: INestApplication | undefined;
+      const oldUrl = settings.USER_SERVICE_URL;
+      const restore: Array<(() => void) | undefined> = [];
+      try {
+        await admin.connect();
+        await admin.createTopics({ topics: [
+          { topic: graphTopic, numPartitions: 3 }, { topic: accountTopic, numPartitions: 1 },
+        ] });
+        const phases: Record<string, number[]> = {};
+        const trace = (obj: object, method: string) => {
+          const target = obj as Record<string, (...args: unknown[]) => Promise<unknown>>;
+          const original = target[method];
+          if (!original) return;
+          target[method] = async function (...args) {
+            const t = performance.now();
+            try { return await original.apply(this, args); }
+            finally { (phases[method] ??= []).push(performance.now() - t); }
+          };
+          return () => { target[method] = original; };
+        };
+        const discovery = new DiscoveryRepository(db);
+        if (process.env.DISCOVERY_TEST_SNAP_STAGES === 'true') restore.push(
+          trace(repo, 'hasRecommendationFriends'), trace(runtime, 'cache'),
+          trace(discovery, 'firstRecommendationPage'),
+          trace(graph, 'mutualCandidates'), trace(discovery, 'recommendationMutuals'),
+        );
+        realApp = await discoveryApp(realConfig, graph, runtime, discovery);
+        await realApp.listen(0, '127.0.0.1');
+        settings.USER_SERVICE_URL = await realApp.getUrl();
+        expect(runtime.algorithm).toBe(variant === 'B0' ? 'cn_v1' : 'aa_pool_v1');
+        if (coldBurst) {
+          const actors = [fixture.viewerId, ...allIds.filter(id => id !== fixture.viewerId)].slice(0, 50);
+          expect(new Set(actors).size).toBe(50);
+          for (const id of actors) if (!auth.has(id)) auth.set(id, await issueToken(id, 'user'));
+          await vi.waitFor(() => expect(runtime.mutualAvailable).toBe(true), { timeout: 60_000, interval: 100 });
+          const keys = actors.map(id => variant === 'B0' ? `rec:${id}` : `rec:aa_pool_v1:${id}`);
+          await redis.del(...keys);
+          const cold = await measureColdBurst(fixture, actors, async id =>
+            (await request(gateway.getHttpServer()).get('/users/recommendations').query({ limit: 20 })
+              .set('Authorization', `Bearer ${auth.get(id)}`).expect(200)).body as LivePage,
+            () => redis.mget(...keys));
+          const path = variant === 'B0' ? process.env.DISCOVERY_TEST_SNAP_B0_REPORT : process.env.DISCOVERY_TEST_SNAP_SOCIAL_REPORT;
+          if (path) await writeFile(path, JSON.stringify({ algorithm: runtime.algorithm, ...cold }, null, 2));
+          return;
+        }
+        let paired: Awaited<ReturnType<typeof measurePaired>> | undefined;
+        const beforeMutations = async () => {
+          for (const cleanup of restore.splice(0)) cleanup?.();
+          if (process.env.DISCOVERY_TEST_SNAP_MULTI !== 'true' || variant !== 'B2') return;
+          const b0Config = new ConfigService({
+            ...settings, DISCOVERY_ENABLED: 'true', DISCOVERY_RECOMMENDATION_ALGORITHM: 'cn_v1',
+            KAFKA_BROKERS: brokers, SOCIAL_GRAPH_EVENTS_TOPIC: graphTopic,
+            ACCOUNT_EVENTS_TOPIC: accountTopic, GRAPH_CONSUMER_GROUP: `b0-paired-${topicSuffix}`,
+            NEO4J_HTTP_URL: process.env.DISCOVERY_TEST_NEO4J_URL,
+            NEO4J_PASSWORD: process.env.DISCOVERY_TEST_NEO4J_PASSWORD,
+          });
+          const b0Graph = new GraphClient(b0Config);
+          const b0Runtime = new DiscoveryRuntime(b0Config, b0Graph, db, redis);
+          const b0App = await discoveryApp(b0Config, b0Graph, b0Runtime, new DiscoveryRepository(db));
+          const primary = settings.USER_SERVICE_URL;
+          try {
+            await b0App.listen(0, '127.0.0.1');
+            const b0Url = await b0App.getUrl();
+            for (const id of allIds) if (!auth.has(id)) auth.set(id, await issueToken(id, 'user'));
+            for (let n = 0; n < 50; n++) {
+              await b0Runtime.tick();
+              await runtime.tick();
+              if (runtime.mutualAvailable && b0Runtime.mutualAvailable) break;
+              await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            paired = await measurePaired(fixture, {
+              B0: { runtime: b0Runtime, select: () => { settings.USER_SERVICE_URL = b0Url; } },
+              B2: { runtime, select: () => { settings.USER_SERVICE_URL = primary; } },
+            }, async (actor, limit) => (await request(gateway.getHttpServer())
+              .get('/users/recommendations').query({ limit })
+              .set('Authorization', `Bearer ${auth.get(actor)}`).expect(200)).body as LivePage);
+          } finally {
+            settings.USER_SERVICE_URL = primary;
+            await b0App.close();
+            await admin.deleteGroups([`b0-paired-${topicSuffix}`]).catch(() => undefined);
+          }
+        };
+        const report = await verifySnapActions(fixture, db, runtime, (actor, method, path) =>
+          request(gateway.getHttpServer())[method](`/users/${path}`)
+            .set('Authorization', `Bearer ${auth.get(actor)}`), phases, beforeMutations,
+        );
+        const reportPath = variant === 'B0'
+          ? process.env.DISCOVERY_TEST_SNAP_B0_REPORT
+          : process.env.DISCOVERY_TEST_SNAP_SOCIAL_REPORT;
+        if (reportPath) await writeFile(reportPath, JSON.stringify({ ...report, paired }, null, 2) + '\n');
+      } finally {
+        for (const cleanup of restore) cleanup?.();
+        settings.USER_SERVICE_URL = oldUrl;
+        if (realApp) await realApp.close();
+        else await runtime.onModuleDestroy();
+        await admin.deleteGroups([`b2-snap-${topicSuffix}`]).catch(() => undefined);
+        await admin.deleteTopics({ topics: [graphTopic, accountTopic] }).catch(() => undefined);
+        await admin.disconnect();
+        await redis.del(...[...allIds, ...ids].flatMap((id) => [
+          `rec:${id}`, `rec:aa_pool_v1:${id}`, `rec:gen:${id}`, `rec:lock:${id}`,
+        ]));
+        await redis.quit();
+        const projectedIds = [...allIds, ...ids];
+        await graph.query('MATCH (u:User) WHERE u.id IN $ids DETACH DELETE u', { ids: projectedIds });
+        await graph.query("MATCH (w:PairWatermark) WHERE split(w.pairKey,':')[0] IN $ids DELETE w", { ids: projectedIds });
+      }
+    }, process.env.DISCOVERY_TEST_SNAP_MULTI === 'true' ? 300_000 : 150_000);
 
     const rename = (name: unknown, actor = 0, target = 'me', other = {}) =>
       request(gateway.getHttpServer())

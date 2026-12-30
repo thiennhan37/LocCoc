@@ -32,6 +32,9 @@ public class MediaJob {
   /** Xóa chỉ mục của ảnh bên ai-service. */
   public static final String DELETE_INDEX = "delete";
 
+  /** Nhờ AI mô tả các vật thể trong ảnh; số phiên bản đổi khi cách mô tả thay đổi. */
+  public static final String DESCRIBE = "describe_image_v1";
+
   private static final int LEASE_SECONDS = 120;
   private static final int DEFER_SECONDS = 60;
   private static final int MAX_RETRY_DELAY_SECONDS = 3600;

@@ -10,6 +10,7 @@ class FeedPost {
   final DateTime? capturedAt;
   DateTime get occurredAt => capturedAt ?? createdAt;
   final bool mine, seen;
+  final bool canComment;
   final int mediaType;
   final int? durationMs;
   const FeedPost({
@@ -24,6 +25,7 @@ class FeedPost {
     required this.seen,
     required this.mediaType,
     this.durationMs,
+    this.canComment = false,
   });
   factory FeedPost.fromJson(Map<String, dynamic> json) => FeedPost(
     id: json['id'] as String,
@@ -37,6 +39,7 @@ class FeedPost {
     seen: json['seen'] as bool,
     mediaType: json['mediaType'] as int,
     durationMs: (json['durationMs'] as num?)?.toInt(),
+    canComment: json['canComment'] == true,
   );
 }
 

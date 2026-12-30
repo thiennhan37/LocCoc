@@ -124,12 +124,15 @@ class FeedApiTests {
     jdbc.update("UPDATE moments SET state='draft' WHERE id=?",draft);
     var first=authorPage(FRIEND,null,1);
     assertThat(first.get("data").get(0).get("id").asText()).isEqualTo(newer.toString());
+    assertThat(first.get("data").get(0).get("canComment").asBoolean()).isTrue();
     var last=authorPage(FRIEND,first.get("nextCursor").asText(),1);
     assertThat(last.get("data").get(0).get("id").asText()).isEqualTo(older.toString());
     assertThat(last.get("nextCursor").isNull()).isTrue();
     UUID own=seed(SELF,0);
     jdbc.update("UPDATE moments SET visibility='PRIVATE' WHERE id=?",own);
-    assertThat(authorPage(SELF,null,10).get("data").get(0).get("id").asText()).isEqualTo(own.toString());
+    var ownItem=authorPage(SELF,null,10).get("data").get(0);
+    assertThat(ownItem.get("id").asText()).isEqualTo(own.toString());
+    assertThat(ownItem.get("canComment").asBoolean()).isFalse();
   }
   @Test void newestFirstAcrossOwnersAndSeenStateExcludesStrangersAndDeleted() throws Exception {
     UUID self=seed(SELF,2),friend=seed(FRIEND,1),old=seed(SELF,25),seen=seed(FRIEND,0);

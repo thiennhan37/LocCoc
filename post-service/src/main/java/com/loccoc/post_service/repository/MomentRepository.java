@@ -22,8 +22,6 @@ public class MomentRepository {
   /** Số dòng mỗi lượt khi duyệt toàn bộ thư viện để so khớp chữ. */
   public static final int TEXT_PAGE_SIZE = 200;
 
-  private static final int MAX_SEARCH_RESULTS = 400;
-
   private static final String CAPTURED_AT = "coalesce(p.capturedAt, p.createdAt)";
   private static final String NEWEST_FIRST = " order by " + CAPTURED_AT + " desc, p.id desc";
 
@@ -64,7 +62,7 @@ public class MomentRepository {
 
   /** Lấy các bài ứng với danh sách mã ảnh, vẫn áp dụng đầy đủ bộ lọc và quyền sở hữu. */
   public List<Post> search(UUID owner, MomentSearch filter, Collection<UUID> assets) {
-    return assets.isEmpty() ? List.of() : search(owner, filter, assets, 0, MAX_SEARCH_RESULTS);
+    return assets.isEmpty() ? List.of() : search(owner, filter, assets, 0, assets.size());
   }
 
   private List<Post> search(

@@ -1,7 +1,9 @@
 package com.loccoc.post_service.service;
 
+import com.loccoc.post_service.entity.ImageDescription;
 import com.loccoc.post_service.entity.MediaJob;
 import com.loccoc.post_service.entity.Post;
+import com.loccoc.post_service.repository.ImageDescriptionRepository;
 import com.loccoc.post_service.repository.MediaJobRepository;
 import com.loccoc.post_service.repository.PostRepository;
 import java.time.Duration;
@@ -16,9 +18,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Xử lý các {@link MediaJob} trong nền: đánh chỉ mục ảnh cho AI, xóa file và xóa chỉ mục.
+ * Xử lý các {@link MediaJob} trong nền: đánh chỉ mục và mô tả ảnh bằng AI, xóa file và xóa chỉ mục.
  *
  * <p>Mỗi việc đi qua ba bước:
  *
@@ -34,7 +37,7 @@ public class MediaWorker {
   private static final Logger LOG = LoggerFactory.getLogger(MediaWorker.class);
 
   private static final int MAX_JOBS_PER_TICK = 10;
-  private static final int MAX_INDEX_ATTEMPTS = 8;
+  private static final int MAX_AI_ATTEMPTS = 8;
   private static final Duration DRAFT_LIFETIME = Duration.ofDays(1);
 
   /** Việc đã nhận, kèm mã thuê để đối chiếu khi ghi kết quả. */
@@ -43,6 +46,16 @@ public class MediaWorker {
     boolean isIndex() {
       return operation.equals(MediaJob.INDEX);
     }
+
+    boolean isDescription() {
+      return operation.equals(MediaJob.DESCRIBE);
+    }
+  }
+
+  /** Kết quả một việc; {@code labelsJson} chỉ có ở việc mô tả ảnh. */
+  private record Outcome(boolean success, String labelsJson) {
+
+    static final Outcome FAILED = new Outcome(false, null);
   }
 
   private final PostRepository posts;
@@ -53,6 +66,8 @@ public class MediaWorker {
   private final MomentAiClient ai;
   private final Environment env;
   private final TransactionTemplate tx;
+  private final ImageDescriptionRepository descriptions;
+  private final JsonMapper json = JsonMapper.builder().build();
 
   public MediaWorker(
       PostRepository posts,
@@ -62,7 +77,8 @@ public class MediaWorker {
       MomentImages images,
       MomentAiClient ai,
       Environment env,
-      PlatformTransactionManager manager) {
+      PlatformTransactionManager manager,
+      ImageDescriptionRepository descriptions) {
     this.posts = posts;
     this.jobs = jobs;
     this.queue = queue;
@@ -71,6 +87,7 @@ public class MediaWorker {
     this.ai = ai;
     this.env = env;
     this.tx = new TransactionTemplate(manager);
+    this.descriptions = descriptions;
   }
 
   @Scheduled(fixedDelayString = "${post.worker-delay-ms:2000}")
@@ -97,8 +114,7 @@ public class MediaWorker {
     }
     Work work = claim(candidates.getFirst());
     if (work != null) {
-      boolean success = execute(work);
-      settle(work, success);
+      settle(work, execute(work));
     }
     return true;
   }
@@ -152,7 +168,18 @@ public class MediaWorker {
             job.complete();
             return null;
           }
-          if (!isIndex && !post.isDeleted()) {
+          boolean isDescription = job.getOperation().equals(MediaJob.DESCRIBE);
+          if (isDescription) {
+            if (post.isDeleted() || !post.isActive() || !post.isPhoto() || isDescribed(post)) {
+              job.complete();
+              return null;
+            }
+            if (!env.getProperty("post.image-description-enabled", Boolean.class, false)) {
+              job.defer();
+              return null;
+            }
+          }
+          if (!isIndex && !isDescription && !post.isDeleted()) {
             // Tuyệt đối không dọn dữ liệu của một bài vẫn còn tồn tại.
             job.complete();
             return null;
@@ -167,16 +194,26 @@ public class MediaWorker {
         });
   }
 
-  /** Trả về true nếu thành công. Lỗi được ghi log rồi để {@link #settle} hẹn giờ thử lại. */
-  private boolean execute(Work work) {
+  private boolean isDescribed(Post post) {
+    return descriptions.existsByAssetIdAndConfigVersion(
+        post.asset(), MediaJobs.DESCRIPTION_VERSION);
+  }
+
+  /** Lỗi được ghi log rồi để {@link #settle} hẹn giờ thử lại. */
+  private Outcome execute(Work work) {
     Post post = work.post();
+    String labelsJson = null;
     try {
       switch (work.operation()) {
-        // Video không được đánh chỉ mục nên hai việc liên quan tới AI chỉ áp dụng cho ảnh.
+        // Video không được đánh chỉ mục nên các việc liên quan tới AI chỉ áp dụng cho ảnh.
         case MediaJob.INDEX -> {
           if (post.isPhoto()) {
             ai.index(post, images.jpeg(storage.read(post.getId())));
           }
+        }
+        case MediaJob.DESCRIBE -> {
+          VisualLabels labels = ai.describe(post, images.jpeg(storage.read(post.getId())));
+          labelsJson = json.writeValueAsString(Objects.requireNonNull(labels));
         }
         case MediaJob.DELETE_INDEX -> {
           if (post.isPhoto()) {
@@ -192,18 +229,18 @@ public class MediaWorker {
         }
         default -> throw new IllegalStateException("Invalid media operation");
       }
-      return true;
+      return new Outcome(true, labelsJson);
     } catch (RuntimeException e) {
       LOG.debug(
           "Media job failed operation={} postId={} cause={}",
           work.operation(),
           post.getId(),
           e.getClass().getSimpleName());
-      return false;
+      return Outcome.FAILED;
     }
   }
 
-  private void settle(Work work, boolean success) {
+  private void settle(Work work, Outcome outcome) {
     tx.executeWithoutResult(
         status -> {
           Post post = posts.lockById(work.post().getId()).orElse(null);
@@ -216,13 +253,17 @@ public class MediaWorker {
             job.complete();
             return;
           }
+          if (work.isDescription()) {
+            settleDescription(work, outcome, post, job);
+            return;
+          }
           if (work.isIndex() && post.isDeleted()) {
             // Bài bị xóa trong lúc đang đánh chỉ mục: việc xóa có thể đã chạy xong trước, xóa lại.
             queue.enqueue(post, MediaJob.DELETE_INDEX);
             job.complete();
             return;
           }
-          if (success) {
+          if (outcome.success()) {
             job.complete();
             if (work.isIndex()) {
               post.indexStatus(Post.INDEX_READY);
@@ -233,10 +274,32 @@ public class MediaWorker {
           if (work.isIndex()) {
             post.indexStatus(Post.INDEX_FAILED);
             // Đánh chỉ mục thì bỏ cuộc sau vài lần; riêng việc xóa dữ liệu phải thử tới khi được.
-            if (job.getAttempts() >= MAX_INDEX_ATTEMPTS) {
+            if (job.getAttempts() >= MAX_AI_ATTEMPTS) {
               job.complete();
             }
           }
         });
+  }
+
+  private void settleDescription(Work work, Outcome outcome, Post post, MediaJob job) {
+    // Ảnh đã bị xóa hoặc thay bản khác trong lúc AI đang mô tả: bỏ kết quả.
+    if (post.isDeleted()
+        || !post.isActive()
+        || post.getAssetVersion() != work.post().getAssetVersion()) {
+      job.complete();
+      return;
+    }
+    if (outcome.success()) {
+      if (!isDescribed(post)) {
+        descriptions.save(
+            new ImageDescription(post, MediaJobs.DESCRIPTION_VERSION, outcome.labelsJson()));
+      }
+      job.complete();
+      return;
+    }
+    job.retry();
+    if (job.getAttempts() >= MAX_AI_ATTEMPTS) {
+      job.complete();
+    }
   }
 }

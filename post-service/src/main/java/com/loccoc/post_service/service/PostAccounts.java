@@ -5,6 +5,7 @@ import com.loccoc.post_service.entity.PostAccount;
 import com.loccoc.post_service.exception.AppException;
 import com.loccoc.post_service.exception.ErrorCode;
 import com.loccoc.post_service.repository.PostAccountRepository;
+import com.loccoc.post_service.repository.PostCommentRepository;
 import com.loccoc.post_service.repository.PostRepository;
 import java.time.Instant;
 import java.util.UUID;
@@ -29,6 +30,7 @@ public class PostAccounts {
 
   private final PostAccountRepository accounts;
   private final PostRepository posts;
+  private final PostCommentRepository comments;
   private final MediaJobs jobs;
   private final TransactionTemplate newTransaction;
   private final int maxPosts;
@@ -37,6 +39,7 @@ public class PostAccounts {
   public PostAccounts(
       PostAccountRepository accounts,
       PostRepository posts,
+      PostCommentRepository comments,
       MediaJobs jobs,
       PlatformTransactionManager manager,
       Environment env) {
@@ -47,6 +50,7 @@ public class PostAccounts {
     }
     this.accounts = accounts;
     this.posts = posts;
+    this.comments = comments;
     this.jobs = jobs;
     this.newTransaction = new TransactionTemplate(manager);
     // REQUIRES_NEW: commit riêng, không phụ thuộc vào transaction của nơi gọi.
@@ -96,7 +100,7 @@ public class PostAccounts {
     }
   }
 
-  /** Đánh dấu tài khoản đã xóa và xóa toàn bộ bài. Gọi nhiều lần cũng cho kết quả như nhau. */
+  /** Đánh dấu tài khoản đã xóa, xóa toàn bộ bài và bình luận. Gọi nhiều lần cũng cho kết quả như nhau. */
   public void delete(UUID owner, long version) {
     ensure(owner);
     newTransaction.executeWithoutResult(
@@ -109,6 +113,7 @@ public class PostAccounts {
               jobs.erase(locked);
             }
           }
+          comments.eraseAuthorContent(owner, Instant.now());
         });
   }
 

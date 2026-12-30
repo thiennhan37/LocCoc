@@ -122,7 +122,7 @@ Socket được tạo khi mở luồng Tin nhắn và dispose khi trở về Hom
 | 4 | Flutter model/API/controller/socket và ba màn hình; widget/unit test cho happy/error/reconnect, bàn phím và session switch |
 | 5 | Gateway route REST, OpenAPI, hoàn thiện runbook hai máy ảo, smoke test A ↔ B và ghi lại phần nào đã/chưa chạy thật |
 
-Checklist triển khai và kết quả kiểm chứng nằm trong [kế hoạch thực thi](../../superpowers/plans/2026-11-13-realtime-chat.md). Test tự động dùng PostgreSQL disposable, authority/profile fixture và client socket thật. Chưa thực hiện smoke test UI bằng hai tài khoản thật; [runbook](../../guides/chat-two-emulators.md) dùng hai Android AVD vì native iOS đang vướng dependency Firebase/Google Sign-In của nền main.
+Kiểm thử tự động dùng PostgreSQL tạm, fixture cho authority/profile và client Socket.IO thật. Xem [hướng dẫn chạy test của chat-service](../../../chat-service/README.md) và [runbook cho hai Android AVD](../../guides/chat-two-emulators.md).
 
 ## 8. Kiểm thử chấp nhận
 

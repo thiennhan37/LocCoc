@@ -13,19 +13,29 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * Tìm kiếm trong thư viện cá nhân bằng hai cách rồi trộn kết quả:
+ * Tìm kiếm trong thư viện cá nhân bằng nhiều cách rồi trộn kết quả:
  *
  * <ul>
  *   <li>Theo chữ: so câu tìm với chú thích, tag và địa điểm.
  *   <li>Theo nội dung ảnh: nhờ ai-service. Nếu AI hỏng thì vẫn trả kết quả tìm theo chữ.
+ *   <li>Theo mô tả ảnh do AI viết sẵn; chỉ dùng khi {@code post.search-description-weight > 0}.
  * </ul>
+ *
+ * <p>Cuối cùng {@link ObjectReranker} đẩy lên trên những ảnh có đủ vật thể được nhắc trong câu tìm.
  */
 @Service
 public class MomentSearchService {
+
+  private static final Logger LOG = LoggerFactory.getLogger(MomentSearchService.class);
 
   /**
    * Hằng số của công thức trộn hạng RRF (Reciprocal Rank Fusion): bài đứng hạng r trong một danh
@@ -47,18 +57,40 @@ public class MomentSearchService {
   private final MomentAiClient ai;
   private final UserIdentityClient identity;
   private final MomentViews views;
+  private final ObjectReranker objectReranker;
+
+  /** Mức đóng góp của mô tả ảnh so với hai cách tìm còn lại, 0 = không dùng. */
+  private final double descriptionWeight;
+
+  private final boolean objectRerankEnabled;
+
+  /** Điểm tối thiểu để được hiển thị, chỉ áp dụng cho ảnh đã có mô tả; 0 = không lọc. */
+  private final double minFusedScore;
+
+  /** Tài khoản dùng để đo chất lượng tìm kiếm: ghi log chi tiết cho riêng người này. */
+  private final String evaluationOwner;
 
   public MomentSearchService(
       MomentRepository gallery,
       MomentTextSearch textSearch,
       MomentAiClient ai,
       UserIdentityClient identity,
-      MomentViews views) {
+      MomentViews views,
+      ObjectReranker objectReranker,
+      @Value("${post.search-description-weight:0}") double descriptionWeight,
+      @Value("${post.search-object-rerank-enabled:true}") boolean objectRerankEnabled,
+      @Value("${post.search-min-fused-score:0}") double minFusedScore,
+      @Value("${post.search-evaluation-owner:}") String evaluationOwner) {
     this.gallery = gallery;
     this.textSearch = textSearch;
     this.ai = ai;
     this.identity = identity;
     this.views = views;
+    this.objectReranker = objectReranker;
+    this.descriptionWeight = descriptionWeight;
+    this.objectRerankEnabled = objectRerankEnabled;
+    this.minFusedScore = minFusedScore;
+    this.evaluationOwner = evaluationOwner;
   }
 
   public Map<String, Object> search(String token, MomentSearch input) {
@@ -87,14 +119,25 @@ public class MomentSearchService {
       }
     }
 
+    List<Post> descriptionMatches =
+        descriptionWeight > 0 ? textSearch.find(owner, query, true) : List.of();
+    for (int i = 0; i < descriptionMatches.size(); i++) {
+      UUID asset = descriptionMatches.get(i).asset();
+      matchedByText.add(asset);
+      scores.merge(asset, descriptionWeight * rankScore(i), Double::sum);
+    }
+
     // Luôn đọc lại từ database sau khi gọi AI: kết quả của AI không được phép cấp quyền xem hay làm
     // sống lại một ảnh đã xóa.
+    List<Post> freshPosts = gallery.search(identity.resolve(token), query, scores.keySet());
     var postsByAsset = new HashMap<UUID, Post>();
-    for (Post post : gallery.search(identity.resolve(token), query, scores.keySet())) {
+    for (Post post : freshPosts) {
       postsByAsset.put(post.asset(), post);
     }
-    List<Map<String, Object>> items =
+    Set<UUID> tooWeak = findTooWeak(freshPosts, scores, semantic.available());
+    List<Post> ordered =
         scores.keySet().stream()
+            .filter(asset -> !tooWeak.contains(asset))
             .sorted(
                 Comparator.<UUID>comparingDouble(scores::get)
                     .reversed()
@@ -105,10 +148,41 @@ public class MomentSearchService {
                 post ->
                     matchedByText.contains(post.asset())
                         || isIndexedAt(post, aiVersions.get(post.asset())))
-            .limit(query.size())
-            .map(views::toView)
             .toList();
-    return toResponse(items, semantic, query);
+    if (semantic.available() && objectRerankEnabled) {
+      ordered = objectReranker.rank(query.query(), ordered, scores);
+    }
+    List<Map<String, Object>> items =
+        ordered.stream().limit(query.size()).map(views::toView).toList();
+
+    UUID requestId = UUID.randomUUID();
+    if (owner.toString().equals(evaluationOwner)) {
+      LOG.info(
+          "Moment evaluation request={} available={} vectors={} metadata={} descriptions={}"
+              + " scores={} returned={}",
+          requestId,
+          semantic.available(),
+          semantic.hits(),
+          textMatches.stream().map(Post::asset).toList(),
+          descriptionMatches.stream().map(Post::asset).toList(),
+          scores,
+          items.stream().map(item -> item.get("id")).toList());
+    }
+    return toResponse(items, semantic, query, requestId);
+  }
+
+  /**
+   * Các ảnh có điểm quá thấp nên bị ẩn. Chỉ xét ảnh đã được AI mô tả, vì ngưỡng điểm được đo trên
+   * những ảnh có đủ cả ba nguồn điểm.
+   */
+  private Set<UUID> findTooWeak(
+      List<Post> posts, Map<UUID, Double> scores, boolean semanticAvailable) {
+    if (!semanticAvailable || descriptionWeight <= 0 || minFusedScore <= 0) {
+      return Set.of();
+    }
+    return textSearch.described(posts).stream()
+        .filter(asset -> scores.get(asset) < minFusedScore)
+        .collect(Collectors.toSet());
   }
 
   private SemanticResult searchByAi(UUID owner, MomentSearch query) {
@@ -133,7 +207,10 @@ public class MomentSearchService {
   }
 
   private static Map<String, Object> toResponse(
-      List<Map<String, Object>> items, SemanticResult semantic, MomentSearch query) {
+      List<Map<String, Object>> items,
+      SemanticResult semantic,
+      MomentSearch query,
+      UUID requestId) {
     var filters = new LinkedHashMap<String, Object>();
     filters.put("albumId", query.albumId());
     filters.put("place", query.place());
@@ -149,7 +226,7 @@ public class MomentSearchService {
     }
     response.put("appliedFilters", filters);
     response.put("nextCursor", null);
-    response.put("requestId", UUID.randomUUID());
+    response.put("requestId", requestId);
     return response;
   }
 }

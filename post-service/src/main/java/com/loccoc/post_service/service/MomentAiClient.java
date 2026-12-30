@@ -26,7 +26,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Gọi ai-service để tìm ảnh theo nội dung: đánh chỉ mục, tìm kiếm và xóa chỉ mục.
+ * Gọi ai-service để tìm ảnh theo nội dung: đánh chỉ mục, mô tả ảnh, tìm kiếm và xóa chỉ mục.
  *
  * <p>Mỗi lời gọi mang hai lớp xác thực: token chung giữa các service, và một "giấy phép" ký riêng
  * cho đúng một người dùng và một thao tác (xem {@link #capability}).
@@ -49,8 +49,17 @@ public class MomentAiClient {
     }
   }
 
-  /** Một ảnh khớp với câu tìm kiếm. */
-  public record Hit(UUID assetId, int assetVersion) {}
+  /**
+   * Một ảnh khớp với câu tìm kiếm.
+   *
+   * @param score độ giống do ai-service chấm, null nếu không có
+   */
+  public record Hit(UUID assetId, int assetVersion, Double score) {
+
+    public Hit(UUID assetId, int assetVersion) {
+      this(assetId, assetVersion, null);
+    }
+  }
 
   /**
    * Một lời gọi tới ai-service.
@@ -96,6 +105,7 @@ public class MomentAiClient {
   private static final int CAPABILITY_LIFETIME_SECONDS = 45;
   private static final Duration SEARCH_TIMEOUT = Duration.ofSeconds(10);
   private static final Duration ASSET_TIMEOUT = Duration.ofSeconds(12);
+  private static final Duration DESCRIBE_TIMEOUT = Duration.ofSeconds(25);
 
   private final Environment env;
   private final JsonMapper json = JsonMapper.builder().build();
@@ -175,6 +185,22 @@ public class MomentAiClient {
     requireStatus(result, "ready");
   }
 
+  /** Nhờ AI liệt kê những gì có trong ảnh. */
+  public VisualLabels describe(Post post, byte[] jpeg) {
+    UUID asset = post.asset();
+    int version = post.getAssetVersion();
+    JsonNode result =
+        send(
+            new Call(
+                post.getOwnerId(),
+                "describe-v1:" + asset + ":" + version,
+                "PUT",
+                "/internal/assets/" + asset + "/" + version + "/description/v1",
+                jpeg,
+                Map.of()));
+    return json.treeToValue(result, VisualLabels.class);
+  }
+
   /** Xóa chỉ mục của ảnh. */
   public void delete(Post post) {
     UUID asset = post.asset();
@@ -252,11 +278,10 @@ public class MomentAiClient {
   }
 
   private HttpRequest buildRequest(Call call, String token, String secret) {
-    boolean isSearch = call.operation().equals("search");
     boolean isImage = call.metadata() != null;
     var builder =
         HttpRequest.newBuilder(aiOrigin().resolve(call.path()))
-            .timeout(isSearch ? SEARCH_TIMEOUT : ASSET_TIMEOUT)
+            .timeout(timeoutFor(call.operation()))
             .header("x-service-token", token)
             .header("x-ai-actor", capability(call.owner(), call.operation(), secret))
             .header("Content-Type", isImage ? "image/jpeg" : "application/json");
@@ -270,6 +295,13 @@ public class MomentAiClient {
                 ? HttpRequest.BodyPublishers.noBody()
                 : HttpRequest.BodyPublishers.ofByteArray(call.body()))
         .build();
+  }
+
+  private static Duration timeoutFor(String operation) {
+    if (operation.equals("search")) {
+      return SEARCH_TIMEOUT;
+    }
+    return operation.startsWith("describe-v1:") ? DESCRIBE_TIMEOUT : ASSET_TIMEOUT;
   }
 
   /** Địa chỉ ai-service phải là origin thuần (scheme + host + port). */
@@ -294,13 +326,18 @@ public class MomentAiClient {
       try {
         int version = item.path("assetVersion").asInt();
         if (version > 0) {
-          hits.add(new Hit(UUID.fromString(item.path("assetId").asText()), version));
+          UUID asset = UUID.fromString(item.path("assetId").asText());
+          hits.add(new Hit(asset, version, parseScore(item.path("score"))));
         }
       } catch (IllegalArgumentException ignored) {
         // Một kết quả có id hỏng thì bỏ qua, không làm hỏng cả lượt tìm kiếm.
       }
     }
     return hits;
+  }
+
+  private static Double parseScore(JsonNode node) {
+    return node.isNumber() && Double.isFinite(node.asDouble()) ? node.asDouble() : null;
   }
 
   private void requireSameProfile(JsonNode result) {

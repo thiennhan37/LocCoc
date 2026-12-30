@@ -12,6 +12,7 @@ import java.util.UUID;
  * @param seen người xem đã xem bài này chưa
  * @param priority hiện luôn bằng 0, giữ lại để không đổi cấu trúc JSON mà client đang dùng
  * @param durationMs thời lượng video, null nếu là ảnh
+ * @param canComment có mở bình luận không; chỉ bài chia sẻ với bạn bè mới có
  */
 public record FeedItem(
     UUID id,
@@ -25,4 +26,5 @@ public record FeedItem(
     boolean mine,
     boolean seen,
     int priority,
-    Integer durationMs) {}
+    Integer durationMs,
+    boolean canComment) {}

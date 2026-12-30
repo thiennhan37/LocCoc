@@ -1,6 +1,7 @@
 package com.loccoc.post_service.repository;
 
 import com.loccoc.post_service.dto.FeedItem;
+import com.loccoc.post_service.entity.Post;
 import com.loccoc.post_service.service.FeedAudienceClient.Audience;
 import com.loccoc.post_service.service.FeedAudienceClient.Author;
 import com.loccoc.post_service.service.FeedCursor;
@@ -106,7 +107,8 @@ public class FeedRepository {
         owner.equals(audience.viewerId()),
         row.getInt("already_seen") == 1,
         0,
-        row.getObject("duration_ms", Integer.class));
+        row.getObject("duration_ms", Integer.class),
+        Post.FRIENDS.equals(row.getString("visibility")));
   }
 
   /** Người chưa đặt tên hiển thị thì dùng username. */

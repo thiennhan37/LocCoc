@@ -128,3 +128,9 @@ ai-service/models/
 # Local H2 database files (application services use PostgreSQL)
 data/*.mv.db
 data/*.trace.db
+
+# Public graph downloads and detailed reproducible evaluation outputs
+/evaluation/data/
+/evaluation/results/
+/docs/reports/*
+!/docs/reports/README.md

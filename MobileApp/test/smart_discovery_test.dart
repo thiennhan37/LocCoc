@@ -14,6 +14,109 @@ import 'package:mobile_app/features/auth/data/services/google_sign_in_service.da
 import 'user_social_test.dart' as f;
 
 void main() {
+  testWidgets('preparing automatically displays the first ready page once', (
+    tester,
+  ) async {
+    var reads = 0;
+    final api = f.apiFor((r) async {
+      expect(r.url.queryParameters['limit'], '20');
+      reads++;
+      return f.json({
+        'data': reads == 1 ? [] : [f.peer('an')],
+        'state': reads == 1 ? 'preparing' : 'ready',
+        'hasMore': false,
+      });
+    });
+    await tester.pumpWidget(
+      MaterialApp(home: FriendsScreen(api: api, initialTab: 5)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Đang chuẩn bị gợi ý cho bạn.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('@an'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 20));
+    expect(reads, 2);
+  });
+
+  testWidgets('preparing retries stop at three and never poll maintenance', (
+    tester,
+  ) async {
+    var reads = 0;
+    final api = f.apiFor(
+      (r) async => f.json({
+        'data': [],
+        'state': ++reads <= 4 ? 'preparing' : 'maintenance',
+        'hasMore': false,
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: FriendsScreen(api: api, initialTab: 5)),
+    );
+    await tester.pumpAndSettle();
+    for (final seconds in [2, 4, 8, 20]) {
+      await tester.pump(Duration(seconds: seconds));
+      await tester.pumpAndSettle();
+    }
+    expect(reads, 4);
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 20));
+    expect(reads, 5);
+    expect(find.text('Hệ thống gợi ý đang tạm bảo trì.'), findsOneWidget);
+  });
+
+  testWidgets('manual reload cancels the pending automatic read', (
+    tester,
+  ) async {
+    var reads = 0;
+    final api = f.apiFor((r) async {
+      reads++;
+      return f.json({
+        'data': [],
+        'state': reads == 1 ? 'preparing' : 'ready',
+        'hasMore': false,
+      });
+    });
+    await tester.pumpWidget(
+      MaterialApp(home: FriendsScreen(api: api, initialTab: 5)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 10));
+    expect(reads, 2);
+    expect(find.text('Chưa có gợi ý phù hợp.'), findsOneWidget);
+  });
+
+  testWidgets('inactive suggestions cancel retries and refresh on return', (
+    tester,
+  ) async {
+    var reads = 0;
+    final api = f.apiFor((r) async {
+      reads++;
+      return f.json({'data': [], 'state': 'preparing', 'hasMore': false});
+    });
+    Future<void> show(bool active) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FriendsScreen(api: api, active: active, initialTab: 5),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await show(true);
+    await show(false);
+    await tester.pump(const Duration(seconds: 10));
+    expect(reads, 1);
+    await show(true);
+    expect(reads, 2);
+    api.invalidate();
+    await tester.pump(const Duration(seconds: 10));
+    expect(reads, 2);
+  });
+
   testWidgets(
     'a read started during an in-flight block is discarded after acknowledgement',
     (tester) async {
