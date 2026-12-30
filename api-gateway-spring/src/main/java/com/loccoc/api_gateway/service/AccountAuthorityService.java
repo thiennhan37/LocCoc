@@ -18,12 +18,25 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * Xác thực người dùng cho các route cần đăng nhập.
+ *
+ * <p>Gateway không tự giải mã JWT mà hỏi auth-service ở mỗi request. Nhờ vậy tài khoản vừa bị khóa
+ * hoặc vừa đăng xuất sẽ mất quyền ngay, không phải chờ token hết hạn.
+ */
 @Service
 public class AccountAuthorityService {
+
+  /** Tên attribute chứa {@link AuthenticatedUser}, để ProxyService gửi danh tính đi tiếp. */
   public static final String AUTHENTICATED_USER_ATTR = "authenticatedUser";
+
   private static final Pattern BEARER_PATTERN = Pattern.compile("^Bearer \\S+$");
+  private static final Duration ACCESS_CHECK_TIMEOUT = Duration.ofSeconds(5);
+
+  /** Các endpoint POST phải gọi được khi chưa đăng nhập. */
   private static final Set<String> PUBLIC_POST_PATHS =
       Set.of(
+          "/health/echo",
           "/auth/register",
           "/auth/verify-otp",
           "/auth/resend-otp",
@@ -35,6 +48,8 @@ public class AccountAuthorityService {
           "/auth/logout-all",
           "/payments/webhook/payos");
 
+  private static final Set<String> PUBLIC_GET_PATHS = Set.of("/", "/health", "/health/error");
+
   private final HttpClient client;
   private final GatewayProperties properties;
   private final JsonMapper json = JsonMapper.builder().build();
@@ -44,102 +59,94 @@ public class AccountAuthorityService {
     this.properties = properties;
   }
 
-  /** Rejects encoded characters, backslashes, double slashes, and dot segments before routing. */
-  public static boolean isAmbiguousPath(String rawPath) {
-    if (rawPath == null || rawPath.isEmpty()) return true;
-    String normalized =
-        rawPath.length() > 1 && rawPath.endsWith("/")
-            ? rawPath.substring(0, rawPath.length() - 1)
-            : rawPath;
-    if (normalized.indexOf('%') >= 0
-        || normalized.indexOf('\\') >= 0
-        || normalized.contains("//")) {
-      return true;
-    }
-    for (String segment : normalized.split("/")) {
-      if (segment.equals(".") || segment.equals("..")) return true;
-    }
-    return false;
-  }
-
-  public void validatePath(String rawPath) {
-    if (isAmbiguousPath(rawPath)) {
+  /**
+   * Kiểm tra quyền truy cập của request.
+   *
+   * @return người dùng đã xác thực, hoặc rỗng nếu route là công khai
+   * @throws AppException nếu token thiếu, không hợp lệ, hoặc auth-service không trả lời được
+   */
+  public Optional<AuthenticatedUser> verify(HttpServletRequest request) {
+    String path = request.getRequestURI();
+    if (GatewayPaths.isAmbiguous(path)) {
       throw new AppException(ErrorCode.ROUTE_NOT_FOUND);
     }
-  }
-
-  public boolean isPublicRoute(String method, String rawPath) {
-    String path =
-        rawPath.length() > 1 && rawPath.endsWith("/")
-            ? rawPath.substring(0, rawPath.length() - 1)
-            : rawPath;
-    if (path.equals("/posts") || path.startsWith("/posts/")) return true;
-    if (path.equals("/ai") || path.startsWith("/ai/")) return true;
-    if (method.equals("GET")
-        && (path.equals("/") || path.equals("/health") || path.equals("/health/error")))
-      return true;
-    if (method.equals("GET") && path.matches("/chat/gifs/[a-z0-9_-]{1,40}\\.gif"))
-      return true;
-    if (method.equals("POST") && (path.equals("/health/echo") || PUBLIC_POST_PATHS.contains(path)))
-      return true;
-    return false;
-  }
-
-  public Optional<AuthenticatedUser> verify(HttpServletRequest request) {
-    String rawPath = request.getRequestURI();
-    validatePath(rawPath);
-    if (!properties.accountAccessEnabled() || isPublicRoute(request.getMethod(), rawPath)) {
+    if (!properties.accountAccessEnabled() || isPublicRoute(request.getMethod(), path)) {
       return Optional.empty();
     }
     String authorization = request.getHeader("Authorization");
     if (authorization == null || !BEARER_PATTERN.matcher(authorization).matches()) {
       throw new AppException(ErrorCode.UNAUTHENTICATED);
     }
-    URI authOrigin = properties.routes().get("auth");
-    URI target = URI.create(authOrigin.toString().replaceAll("/$", "") + "/internal/access");
+    HttpResponse<byte[]> response = askAuthService(authorization);
+    requireAccepted(response.statusCode());
+    AuthenticatedUser user = parseUser(response.body());
+    request.setAttribute(AUTHENTICATED_USER_ATTR, user);
+    return Optional.of(user);
+  }
+
+  /** Route công khai với gateway; service đích vẫn có thể tự kiểm tra quyền. */
+  public boolean isPublicRoute(String method, String rawPath) {
+    String path = GatewayPaths.stripTrailingSlash(rawPath);
+    // post-service tự xác thực token của từng request; ai-service được bảo vệ bằng token nội bộ.
+    if (GatewayPaths.isUnder(path, "/posts") || GatewayPaths.isUnder(path, "/ai")) {
+      return true;
+    }
+    return switch (method) {
+      case "GET" -> PUBLIC_GET_PATHS.contains(path) || GatewayPaths.isChatGif(method, path);
+      case "POST" -> PUBLIC_POST_PATHS.contains(path);
+      default -> false;
+    };
+  }
+
+  private HttpResponse<byte[]> askAuthService(String authorization) {
+    URI target = GatewayPaths.append(properties.routes().get("auth"), "/internal/access");
     HttpRequest accessRequest =
         HttpRequest.newBuilder(target)
-            .timeout(Duration.ofSeconds(5))
+            .timeout(ACCESS_CHECK_TIMEOUT)
             .header("Authorization", authorization)
             .header("x-service-token", properties.internalServiceToken())
             .header("Content-Type", "application/json")
             .GET()
             .build();
-    HttpResponse<byte[]> response;
     try {
-      response = client.send(accessRequest, HttpResponse.BodyHandlers.ofByteArray());
+      return client.send(accessRequest, HttpResponse.BodyHandlers.ofByteArray());
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
     } catch (IOException e) {
       throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
     }
-    int status = response.statusCode();
-    if (status == 401) throw new AppException(ErrorCode.UNAUTHENTICATED);
-    if (status == 403) throw new AppException(ErrorCode.ACCESS_DENIED);
-    if (status == 404) throw new AppException(ErrorCode.ROUTE_NOT_FOUND);
-    if (status < 200 || status >= 300) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
+  }
 
+  private void requireAccepted(int status) {
+    boolean success = status >= 200 && status < 300;
+    if (success) {
+      return;
+    }
+    throw new AppException(
+        switch (status) {
+          case 401 -> ErrorCode.UNAUTHENTICATED;
+          case 403 -> ErrorCode.ACCESS_DENIED;
+          case 404 -> ErrorCode.ROUTE_NOT_FOUND;
+          default -> ErrorCode.SERVICE_UNAVAILABLE;
+        });
+  }
+
+  /** Dữ liệu trả về sai định dạng thì từ chối luôn, không đoán danh tính người dùng. */
+  private AuthenticatedUser parseUser(byte[] body) {
     try {
-      JsonNode root = json.readTree(response.body());
-      JsonNode userNode = root.path("user");
-      JsonNode idNode = userNode.get("userId");
-      JsonNode roleNode = userNode.get("role");
-      if (idNode == null
-          || !idNode.isString()
-          || roleNode == null
-          || !roleNode.isString()
-          || idNode.asText().isBlank()
-          || roleNode.asText().isBlank()) {
-        throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
-      }
-      AuthenticatedUser user = new AuthenticatedUser(idNode.asText(), roleNode.asText());
-      request.setAttribute(AUTHENTICATED_USER_ATTR, user);
-      return Optional.of(user);
-    } catch (AppException e) {
-      throw e;
+      JsonNode user = json.readTree(body).path("user");
+      return new AuthenticatedUser(requireText(user, "userId"), requireText(user, "role"));
     } catch (Exception e) {
       throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
     }
+  }
+
+  private String requireText(JsonNode parent, String field) {
+    JsonNode node = parent.get(field);
+    if (node == null || !node.isString() || node.asText().isBlank()) {
+      throw new IllegalArgumentException("Invalid access response");
+    }
+    return node.asText();
   }
 }

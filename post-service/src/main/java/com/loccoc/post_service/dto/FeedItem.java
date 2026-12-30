@@ -1,11 +1,28 @@
 package com.loccoc.post_service.dto;
+
 import java.time.Instant;
 import java.util.UUID;
-public record FeedItem(UUID id, UUID ownerId, String mediaKey, short mediaType, String caption,
-    Instant createdAt, Instant capturedAt, String authorName, boolean mine, boolean seen, int priority,
-    Integer durationMs) {
-  public FeedItem(UUID id, UUID ownerId, String mediaKey, short mediaType, String caption,
-      Instant createdAt, Instant capturedAt, String authorName, boolean mine, boolean seen, int priority) {
-    this(id, ownerId, mediaKey, mediaType, caption, createdAt, capturedAt, authorName, mine, seen, priority, null);
-  }
-}
+
+/**
+ * Một bài trên bảng tin.
+ *
+ * @param mediaType 0 = ảnh, 1 = video
+ * @param capturedAt thời điểm chụp; nếu không có thì bằng {@code createdAt}
+ * @param mine bài của chính người xem
+ * @param seen người xem đã xem bài này chưa
+ * @param priority hiện luôn bằng 0, giữ lại để không đổi cấu trúc JSON mà client đang dùng
+ * @param durationMs thời lượng video, null nếu là ảnh
+ */
+public record FeedItem(
+    UUID id,
+    UUID ownerId,
+    String mediaKey,
+    short mediaType,
+    String caption,
+    Instant createdAt,
+    Instant capturedAt,
+    String authorName,
+    boolean mine,
+    boolean seen,
+    int priority,
+    Integer durationMs) {}
