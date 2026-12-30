@@ -1,102 +1,11 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'photo_filters.dart';
+import 'photo_stickers.dart';
 
-enum PhotoFilter {
-  original('Gốc', [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0]),
-  mono('Đen trắng', [
-    .2126,
-    .7152,
-    .0722,
-    0,
-    0,
-    .2126,
-    .7152,
-    .0722,
-    0,
-    0,
-    .2126,
-    .7152,
-    .0722,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  warm('Ấm', [
-    1.08,
-    0,
-    0,
-    0,
-    8,
-    0,
-    1.02,
-    0,
-    0,
-    3,
-    0,
-    0,
-    .9,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  cool('Lạnh', [
-    .93,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1.02,
-    0,
-    0,
-    3,
-    0,
-    0,
-    1.08,
-    0,
-    8,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  vintage('Vintage', [
-    .393,
-    .769,
-    .189,
-    0,
-    0,
-    .349,
-    .686,
-    .168,
-    0,
-    0,
-    .272,
-    .534,
-    .131,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]);
-
-  const PhotoFilter(this.label, this.matrix);
-  final String label;
-  final List<double> matrix;
-}
+export 'photo_filters.dart';
+export 'photo_stickers.dart';
 
 class PhotoRenderer {
   static const dimension = 1080;
@@ -105,8 +14,11 @@ class PhotoRenderer {
     Size size,
     ui.Image image,
     PhotoFilter filter,
-    String text,
-  ) {
+    String text, {
+    double strength = 1,
+    List<PhotoSticker> stickers = const [],
+    FilterQuality quality = FilterQuality.high,
+  }) {
     canvas.save();
     canvas.scale(size.width / dimension, size.height / dimension);
     const target = Rect.fromLTWH(0, 0, 1080, 1080);
@@ -121,14 +33,22 @@ class PhotoRenderer {
       side,
       side,
     );
-    canvas.drawImageRect(
-      image,
-      crop,
-      target,
-      Paint()
-        ..filterQuality = FilterQuality.high
-        ..colorFilter = ColorFilter.matrix(filter.matrix),
-    );
+    _paintPhoto(canvas, image, crop, target, filter.look, strength, quality);
+    for (final sticker in stickers) {
+      // Chibi thay cho người trong ảnh nên đổi màu theo filter; sticker thường
+      // thì giữ màu gốc cho nổi bật.
+      final tinted =
+          sticker.art is ChibiArt && filter != PhotoFilter.original;
+      if (tinted) {
+        canvas.saveLayer(
+          target,
+          Paint()
+            ..colorFilter = ColorFilter.matrix(filter.look.matrix(strength)),
+        );
+      }
+      sticker.paint(canvas);
+      if (tinted) canvas.restore();
+    }
     if (text.trim().isNotEmpty) {
       final painter = TextPainter(
         text: TextSpan(
@@ -162,38 +82,145 @@ class PhotoRenderer {
     canvas.restore();
   }
 
+  /// Vẽ ảnh đã đổi màu, sau đó tới lớp tỏa sáng và các lớp phủ của filter.
+  static void _paintPhoto(
+    Canvas canvas,
+    ui.Image image,
+    Rect crop,
+    Rect target,
+    PhotoLook look,
+    double strength,
+    FilterQuality quality,
+  ) {
+    final photo = Paint()
+      ..filterQuality = quality
+      ..colorFilter = ColorFilter.matrix(look.matrix(strength));
+    if (!look.hasEffects) {
+      canvas.drawImageRect(image, crop, target, photo);
+      return;
+    }
+    // Trộn mọi hiệu ứng trên một lớp riêng để không ảnh hưởng tới nền phía sau.
+    canvas.saveLayer(target, Paint());
+    canvas.drawImageRect(image, crop, target, photo);
+    if (look.glow > 0) {
+      // Chồng thêm bản mờ của chính ảnh: vùng sáng loang ra nhẹ nhàng.
+      canvas.saveLayer(
+        target,
+        Paint()
+          ..color = Color.fromRGBO(255, 255, 255, look.glow * strength)
+          ..blendMode = BlendMode.screen
+          ..imageFilter = ui.ImageFilter.blur(
+            sigmaX: 28,
+            sigmaY: 28,
+            tileMode: TileMode.decal,
+          ),
+      );
+      canvas.drawImageRect(image, crop, target, photo);
+      canvas.restore();
+    }
+    for (final overlay in look.overlays) {
+      canvas.drawRect(
+        target,
+        Paint()
+          ..blendMode = overlay.blend
+          ..shader = overlay.gradient.scale(strength).createShader(target),
+      );
+    }
+    // Cắt lại theo ảnh gốc, để nền trong suốt của sticker AI không bị nhuộm màu.
+    canvas.drawImageRect(
+      image,
+      crop,
+      target,
+      Paint()
+        ..filterQuality = quality
+        ..blendMode = BlendMode.dstIn,
+    );
+    canvas.restore();
+  }
+
+  /// Ảnh vuông hoàn chỉnh; nơi gọi phải tự `dispose` sau khi dùng.
+  static Future<ui.Image> renderImage(
+    ui.Image image,
+    PhotoFilter filter,
+    String text, {
+    double strength = 1,
+    List<PhotoSticker> stickers = const [],
+  }) async {
+    final recorder = ui.PictureRecorder();
+    paint(
+      Canvas(recorder),
+      const Size(1080, 1080),
+      image,
+      filter,
+      text,
+      strength: strength,
+      stickers: stickers,
+    );
+    final picture = recorder.endRecording();
+    try {
+      return await picture.toImage(dimension, dimension);
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  /// Ảnh PNG để gửi đi.
   static Future<Uint8List> render(
     ui.Image image,
     PhotoFilter filter,
-    String text,
-  ) async {
-    final recorder = ui.PictureRecorder();
-    paint(Canvas(recorder), const Size(1080, 1080), image, filter, text);
-    final picture = recorder.endRecording();
+    String text, {
+    double strength = 1,
+    List<PhotoSticker> stickers = const [],
+  }) async {
+    final rendered = await renderImage(
+      image,
+      filter,
+      text,
+      strength: strength,
+      stickers: stickers,
+    );
     try {
-      final rendered = await picture.toImage(dimension, dimension);
-      try {
-        final bytes = await rendered.toByteData(format: ui.ImageByteFormat.png);
-        if (bytes == null) throw StateError('PNG export failed');
-        return bytes.buffer.asUint8List();
-      } finally {
-        rendered.dispose();
-      }
+      final bytes = await rendered.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) throw StateError('PNG export failed');
+      return bytes.buffer.asUint8List();
     } finally {
-      picture.dispose();
+      rendered.dispose();
     }
   }
 }
 
 class PhotoPainter extends CustomPainter {
-  const PhotoPainter(this.image, this.filter, this.text);
+  const PhotoPainter(
+    this.image,
+    this.filter,
+    this.text, {
+    this.strength = 1,
+    this.stickers = const [],
+    this.quality = FilterQuality.high,
+  });
   final ui.Image image;
   final PhotoFilter filter;
   final String text;
+  final double strength;
+  final List<PhotoSticker> stickers;
+  final FilterQuality quality;
   @override
-  void paint(Canvas canvas, Size size) =>
-      PhotoRenderer.paint(canvas, size, image, filter, text);
+  void paint(Canvas canvas, Size size) => PhotoRenderer.paint(
+    canvas,
+    size,
+    image,
+    filter,
+    text,
+    strength: strength,
+    stickers: stickers,
+    quality: quality,
+  );
   @override
   bool shouldRepaint(PhotoPainter old) =>
-      old.image != image || old.filter != filter || old.text != text;
+      old.image != image ||
+      old.filter != filter ||
+      old.text != text ||
+      old.strength != strength ||
+      old.stickers != stickers ||
+      old.quality != quality;
 }

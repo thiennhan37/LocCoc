@@ -5,15 +5,30 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_client.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../../users/data/user_api_client.dart';
+import '../application/chibi_maker.dart';
+import '../application/chibi_painter.dart';
+import '../application/face_finder.dart';
 import '../application/photo_renderer.dart';
 import '../data/post_api.dart';
 import 'ai_preview_screen.dart';
+import 'photo_filter_picker.dart';
+import 'sticker_layer.dart';
+import 'sticker_panels.dart';
 
 class PublishedPhoto {
   const PublishedPhoto(this.bytes, this.postId, {this.mediaType = 0});
   final Uint8List bytes;
   final String postId;
   final int mediaType;
+}
+
+enum _EditorTool {
+  filter('Bộ lọc'),
+  chibi('Chibi'),
+  sticker('Sticker');
+
+  const _EditorTool(this.label);
+  final String label;
 }
 
 class PhotoEditorScreen extends StatefulWidget {
@@ -23,11 +38,15 @@ class PhotoEditorScreen extends StatefulWidget {
     this.api,
     this.ownerId,
     this.userApi,
+    this.findFaces = findFacesOnDevice,
   });
   final Uint8List photo;
   final PostApi? api;
   final String? ownerId;
   final UserApiClient? userApi;
+
+  /// Cách tìm khuôn mặt cho chibi; test thay bằng bản giả lập.
+  final FaceFinder findFaces;
   @override
   State<PhotoEditorScreen> createState() => _PhotoEditorScreenState();
 }
@@ -40,6 +59,15 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
   String _caption = '';
   final _captionController = TextEditingController();
   PhotoFilter _filter = PhotoFilter.original;
+  double _strength = 1;
+  _EditorTool _tool = _EditorTool.filter;
+
+  /// Theo thứ tự từ dưới lên trên. Luôn thay bằng danh sách mới khi có thay đổi.
+  List<PhotoSticker> _stickers = const [];
+  int? _selectedSticker;
+  int _nextStickerId = 1;
+  bool _findingFaces = false;
+  String? _notice;
   bool _sending = false;
   Uint8List? _exported;
   String? _requestId;
@@ -89,10 +117,146 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
     _exported = null;
     _requestId = null;
     _error = null;
+    _notice = null;
+  }
+
+  ChibiStyle? get _chibiStyle {
+    for (final sticker in _stickers) {
+      if (sticker.art case ChibiArt(:final look)) return look.style;
+    }
+    return null;
+  }
+
+  /// Chibi gắn với khuôn mặt trong ảnh hiện tại, nên phải bỏ đi khi đổi ảnh.
+  void _removeChibis() {
+    _stickers = [
+      for (final sticker in _stickers)
+        if (sticker.art is! ChibiArt) sticker,
+    ];
+    _selectedSticker = null;
+  }
+
+  Future<void> _selectChibi(ChibiStyle? style) async {
+    final image = _image;
+    if (_sending || _preparingAi || _findingFaces || image == null) return;
+    final current = _chibiStyle;
+    if (style == current) return;
+    if (style == null) {
+      setState(() {
+        _removeChibis();
+        _invalidate();
+      });
+      return;
+    }
+    if (current != null) {
+      // Đã có chibi: chỉ thay kiểu, giữ nguyên vị trí người dùng đã chỉnh.
+      setState(() {
+        _stickers = [
+          for (final sticker in _stickers)
+            if (sticker.art case ChibiArt(:final look))
+              sticker.copyWith(art: ChibiArt(look.withStyle(style)))
+            else
+              sticker,
+        ];
+        _invalidate();
+      });
+      return;
+    }
+    setState(() {
+      _findingFaces = true;
+      _notice = null;
+    });
+    var chibis = const <PhotoSticker>[];
+    try {
+      chibis = await makeChibis(
+        image: image,
+        style: style,
+        findFaces: widget.findFaces,
+        firstId: _nextStickerId,
+      );
+    } catch (_) {
+      // Máy không hỗ trợ nhận diện: vẫn cho đặt chibi bằng tay như bên dưới.
+    }
+    if (!mounted) return;
+    final found = chibis.isNotEmpty;
+    if (!found) {
+      chibis = [
+        PhotoSticker(
+          id: _nextStickerId,
+          art: ChibiArt(ChibiLook(style: style, smile: .8)),
+          center: const Offset(540, 500),
+          size: 600,
+        ),
+      ];
+    }
+    setState(() {
+      _findingFaces = false;
+      _nextStickerId += chibis.length;
+      // Chibi nằm dưới cùng để có thể đội vương miện, đeo kính cho nó.
+      _stickers = [...chibis, ..._stickers];
+      _selectedSticker = found ? null : chibis.first.id;
+      _invalidate();
+      if (!found) {
+        _notice = 'Không thấy khuôn mặt nào. Hãy kéo chibi vào đúng chỗ nhé.';
+      }
+    });
+  }
+
+  void _addSticker(StickerArt art) {
+    setState(() {
+      final id = _nextStickerId++;
+      // Lệch nhau một chút để các sticker thêm liên tiếp không đè khít lên nhau.
+      final shift = (id % 5 - 2) * 60.0;
+      _stickers = [
+        ..._stickers,
+        PhotoSticker(
+          id: id,
+          art: art,
+          center: Offset(540 + shift, 420 + shift),
+          // Nhãn chữ dẹt nên cần rộng hơn mới dễ đọc.
+          size: art is TextArt ? 460 : 300,
+        ),
+      ];
+      _selectedSticker = id;
+      _invalidate();
+    });
+  }
+
+  void _changeSticker(PhotoSticker changed) {
+    setState(() {
+      _stickers = [
+        for (final sticker in _stickers)
+          sticker.id == changed.id ? changed : sticker,
+      ];
+      _invalidate();
+    });
+  }
+
+  void _deleteSticker(int id) {
+    setState(() {
+      _stickers = [
+        for (final sticker in _stickers)
+          if (sticker.id != id) sticker,
+      ];
+      _selectedSticker = null;
+      _invalidate();
+    });
+  }
+
+  void _selectFilter(PhotoFilter filter) {
+    // Chọn lại filter cũ thì giữ nguyên ảnh đã xuất, để lần gửi lại không bị trùng.
+    if (_filter == filter) return;
+    setState(() {
+      _filter = filter;
+      _strength = 1;
+      _invalidate();
+    });
   }
 
   Future<void> _openAi() async {
-    if (_sending || _preparingAi || _originalImage == null) return;
+    if (_sending || _preparingAi || _findingFaces || _originalImage == null) {
+      return;
+    }
     setState(() => _preparingAi = true);
     try {
       final source = await PhotoRenderer.render(
@@ -127,6 +291,8 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
       setState(() {
         _image = next;
         _filter = PhotoFilter.original;
+        _strength = 1;
+        _removeChibis();
         _invalidate();
       });
       if (!identical(previous, _originalImage)) previous?.dispose();
@@ -203,7 +369,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
   }
 
   Future<void> _send() async {
-    if (_sending || _preparingAi || _image == null) return;
+    if (_sending || _preparingAi || _findingFaces || _image == null) return;
     final ownerId = widget.ownerId ?? widget.userApi?.session.user.id;
     if (ownerId == null || ownerId.isEmpty) {
       setState(() => _error = 'Hãy đăng nhập để gửi ảnh.');
@@ -214,7 +380,13 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
       _error = null;
     });
     try {
-      _exported ??= await PhotoRenderer.render(_image!, _filter, _caption);
+      _exported ??= await PhotoRenderer.render(
+        _image!,
+        _filter,
+        _caption,
+        strength: _strength,
+        stickers: _stickers,
+      );
       _requestId ??= _newId();
       final post = await _api.publishPhoto(
         ownerId: ownerId,
@@ -241,6 +413,23 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
     }
   }
 
+  Widget _toolTab(_EditorTool tool) {
+    final active = _tool == tool;
+    return TextButton(
+      key: ValueKey('tool-${tool.name}'),
+      onPressed: active ? null : () => setState(() => _tool = tool),
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white60,
+        disabledForegroundColor: Colors.white,
+        textStyle: TextStyle(
+          fontSize: 16,
+          fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+        ),
+      ),
+      child: Text(tool.label),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_sending,
@@ -256,7 +445,6 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
                 child: Column(
                   children: [
-                    const SizedBox(height: 12),
                     const Text(
                       'Khoảnh khắc của bạn',
                       style: TextStyle(
@@ -269,7 +457,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                       'Một chút màu. Một lời nhắn.',
                       style: TextStyle(color: Colors.white54, fontSize: 13),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 16),
                     AspectRatio(
                       aspectRatio: 1,
                       child: ClipRRect(
@@ -286,6 +474,8 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                                     _image!,
                                     _filter,
                                     _caption,
+                                    strength: _strength,
+                                    stickers: _stickers,
                                   ),
                                 )
                               else if (_error == null)
@@ -293,6 +483,16 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                                   child: CircularProgressIndicator(
                                     color: Colors.white,
                                   ),
+                                ),
+                              if (_stickers.isNotEmpty)
+                                StickerLayer(
+                                  key: const ValueKey('sticker-layer'),
+                                  stickers: _stickers,
+                                  selectedId: _selectedSticker,
+                                  enabled: !_sending,
+                                  onSelected: (id) =>
+                                      setState(() => _selectedSticker = id),
+                                  onChanged: _changeSticker,
                                 ),
                               if (_caption.isEmpty && _image != null)
                                 Align(
@@ -312,14 +512,36 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                                     ),
                                   ),
                                 ),
+                              if (_selectedSticker case final id?)
+                                Positioned(
+                                  top: 20,
+                                  right: 20,
+                                  child: IconButton.filled(
+                                    tooltip: 'Xóa sticker',
+                                    onPressed: _sending
+                                        ? null
+                                        : () => _deleteSticker(id),
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: Colors.black54,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 8),
                     TextButton.icon(
-                      onPressed: _sending || _preparingAi || _image == null
+                      onPressed:
+                          _sending ||
+                              _preparingAi ||
+                              _findingFaces ||
+                              _image == null
                           ? null
                           : _openAi,
                       icon: const Icon(Icons.auto_awesome),
@@ -327,52 +549,66 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                     ),
                     if (_image != _originalImage)
                       TextButton(
-                        onPressed: _sending || _preparingAi
+                        onPressed: _sending || _preparingAi || _findingFaces
                             ? null
                             : () {
                                 final previous = _image;
                                 setState(() {
                                   _image = _originalImage;
+                                  _removeChibis();
                                   _invalidate();
                                 });
                                 previous?.dispose();
                               },
                         child: const Text('Khôi phục ảnh gốc'),
                       ),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                    // Tự thu nhỏ khi màn hình hẹp hoặc cỡ chữ hệ thống lớn.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
                       child: Row(
-                        children: PhotoFilter.values
-                            .map(
-                              (filter) => Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                child: ChoiceChip(
-                                  label: Text(filter.label),
-                                  selected: _filter == filter,
-                                  selectedColor: const Color(0xFFFFC23A),
-                                  labelStyle: TextStyle(
-                                    color: _filter == filter
-                                        ? Colors.black
-                                        : Colors.white,
-                                  ),
-                                  onSelected: _sending
-                                      ? null
-                                      : (_) {
-                                          if (_filter == filter) return;
-                                          setState(() {
-                                            _filter = filter;
-                                            _invalidate();
-                                          });
-                                        },
-                                ),
-                              ),
-                            )
-                            .toList(),
+                        children: [
+                          for (final tool in _EditorTool.values) _toolTab(tool),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    if (_image != null && _tool == _EditorTool.chibi)
+                      ChibiPanel(
+                        selected: _chibiStyle,
+                        busy: _findingFaces,
+                        enabled: !_sending && !_preparingAi,
+                        onSelected: _selectChibi,
+                      ),
+                    if (_image != null && _tool == _EditorTool.sticker)
+                      StickerPanel(
+                        enabled: !_sending && !_findingFaces,
+                        onAdd: _addSticker,
+                      ),
+                    if (_notice != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          _notice!,
+                          key: const ValueKey('photo-notice'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFFFFC23A),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    if (_image != null && _tool == _EditorTool.filter)
+                      PhotoFilterPicker(
+                        image: _image!,
+                        selected: _filter,
+                        strength: _strength,
+                        enabled: !_sending,
+                        onSelected: _selectFilter,
+                        onStrengthChanged: (value) => setState(() {
+                          _strength = value;
+                          _invalidate();
+                        }),
+                      ),
+                    const SizedBox(height: 16),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
@@ -388,7 +624,8 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                           height: 96,
                           child: FilledButton(
                             key: const ValueKey('send-photo'),
-                            onPressed: _sending || _image == null
+                            onPressed:
+                                _sending || _findingFaces || _image == null
                                 ? null
                                 : _send,
                             style: FilledButton.styleFrom(

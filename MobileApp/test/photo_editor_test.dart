@@ -7,6 +7,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/features/auth/data/auth_api.dart';
+import 'package:mobile_app/features/posts/application/chibi_painter.dart';
+import 'package:mobile_app/features/posts/application/face_finder.dart';
+import 'package:mobile_app/features/posts/application/photo_renderer.dart';
+import 'package:mobile_app/features/posts/application/sticker_shapes.dart';
 import 'package:mobile_app/features/posts/data/post_api.dart';
 import 'package:mobile_app/features/posts/presentation/photo_editor_screen.dart';
 
@@ -49,7 +53,150 @@ Future<void> loaded(WidgetTester tester) async {
   expect(find.byKey(const ValueKey('edited-photo')), findsOneWidget);
 }
 
+Future<void> openEditor(WidgetTester tester, {FaceFinder? findFaces}) async {
+  tester.view.physicalSize = const Size(390, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: PhotoEditorScreen(
+        photo: sample,
+        findFaces: findFaces ?? (_) async => const [],
+      ),
+    ),
+  );
+  await loaded(tester);
+  await tester.pumpAndSettle();
+}
+
+List<PhotoSticker> stickersOf(WidgetTester tester) =>
+    (tester
+                .widget<CustomPaint>(find.byKey(const ValueKey('edited-photo')))
+                .painter!
+            as PhotoPainter)
+        .stickers;
+
+/// Chọn kiểu chibi rồi chờ phần đọc ảnh và nhận diện chạy xong.
+Future<void> chooseChibi(WidgetTester tester, String style) async {
+  final option = find.byKey(ValueKey('chibi-$style'));
+  await tester.ensureVisible(option);
+  await tester.pumpAndSettle();
+  await tester.tap(option);
+  await tester.pump();
+  for (
+    var i = 0;
+    i < 100 && find.text('Đang tìm khuôn mặt…').evaluate().isNotEmpty;
+    i++
+  ) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+}
+
 void main() {
+  testWidgets('sticker can be added, dragged and deleted', (tester) async {
+    await openEditor(tester);
+    await tester.tap(find.byKey(const ValueKey('tool-sticker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sticker-heart')));
+    await tester.pumpAndSettle();
+    final before = stickersOf(tester).single;
+
+    final photo = tester.getRect(find.byKey(const ValueKey('edited-photo')));
+    final unit = photo.width / 1080;
+    await tester.dragFrom(
+      photo.topLeft + before.center * unit,
+      const Offset(0, 60),
+    );
+    await tester.pumpAndSettle();
+    final after = stickersOf(tester).single;
+    expect(after.center.dx, closeTo(before.center.dx, 1));
+    expect(after.center.dy, closeTo(before.center.dy + 60 / unit, 1));
+    // Trang không được cuộn theo khi đang kéo sticker.
+    expect(tester.getRect(find.byKey(const ValueKey('edited-photo'))), photo);
+
+    await tester.tap(find.byTooltip('Xóa sticker'));
+    await tester.pumpAndSettle();
+    expect(stickersOf(tester), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sticker groups can be browsed and text labels added', (
+    tester,
+  ) async {
+    await openEditor(tester);
+    await tester.tap(find.byKey(const ValueKey('tool-sticker')));
+    await tester.pumpAndSettle();
+    for (final (tab, sticker) in [
+      ('Phụ kiện', 'crown'),
+      ('Chữ', 'Xinh xỉu'),
+      ('Mặt cười', '😀'),
+      ('Đi chơi', '⚽'),
+    ]) {
+      final button = find.byKey(ValueKey('sticker-tab-$tab'));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      final tile = find.byKey(ValueKey('sticker-$sticker'));
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+    }
+    final arts = stickersOf(tester).map((sticker) => sticker.art).toList();
+    expect(arts, hasLength(4));
+    expect((arts[0] as ShapeArt).shape, StickerShape.crown);
+    expect((arts[1] as TextArt).text, 'Xinh xỉu');
+    expect((arts[3] as EmojiArt).emoji, '⚽');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('chibi covers each detected face and keeps its place', (
+    tester,
+  ) async {
+    await openEditor(
+      tester,
+      findFaces: (_) async => const [
+        FaceSpot(center: Offset(300, 400), width: 200, leftEyeOpen: false),
+        FaceSpot(center: Offset(800, 420), width: 150, angle: .2, smile: .9),
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('tool-chibi')));
+    await tester.pumpAndSettle();
+    await chooseChibi(tester, 'long');
+    final heads = stickersOf(tester);
+    expect(heads, hasLength(2));
+    expect(heads.first.size, closeTo(460, .01));
+    expect(heads.first.center, const Offset(300, 380));
+    expect((heads.first.art as ChibiArt).look.leftEyeOpen, isFalse);
+    expect(heads.last.angle, .2);
+    expect(find.byKey(const ValueKey('photo-notice')), findsNothing);
+
+    await chooseChibi(tester, 'cat');
+    final restyled = stickersOf(tester);
+    expect(restyled.first.center, heads.first.center);
+    expect((restyled.first.art as ChibiArt).look.style, ChibiStyle.cat);
+
+    await chooseChibi(tester, 'none');
+    expect(stickersOf(tester), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('chibi can be placed by hand when no face is found', (
+    tester,
+  ) async {
+    await openEditor(tester, findFaces: (_) => throw UnsupportedError('test'));
+    await tester.tap(find.byKey(const ValueKey('tool-chibi')));
+    await tester.pumpAndSettle();
+    await chooseChibi(tester, 'short');
+    expect(stickersOf(tester), hasLength(1));
+    expect(find.byKey(const ValueKey('photo-notice')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('caption text stays readable with the app light input theme', (
     tester,
   ) async {
@@ -165,6 +312,47 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('filter groups and strength update the preview', (tester) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(home: PhotoEditorScreen(photo: sample)),
+    );
+    await loaded(tester);
+    await tester.pumpAndSettle();
+    PhotoPainter preview() =>
+        tester
+                .widget<CustomPaint>(find.byKey(const ValueKey('edited-photo')))
+                .painter!
+            as PhotoPainter;
+    final slider = find.byKey(const ValueKey('filter-strength'));
+    expect(slider, findsNothing);
+
+    await tester.tap(find.text('Film'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gốc'), findsOneWidget);
+    expect(find.text('Đen trắng'), findsNothing);
+    await tester.tap(find.text('Vintage'));
+    await tester.pumpAndSettle();
+    expect(preview().filter, PhotoFilter.vintage);
+    expect(preview().strength, 1);
+
+    tester.widget<Slider>(slider).onChanged!(.4);
+    await tester.pump();
+    expect(preview().strength, .4);
+    expect(find.text('40%'), findsOneWidget);
+
+    // Đổi filter thì độ đậm trở về mặc định; chọn "Gốc" thì ẩn thanh trượt.
+    await tester.tap(find.text('Film nắng'));
+    await tester.pumpAndSettle();
+    expect(preview().strength, 1);
+    await tester.tap(find.text('Gốc'));
+    await tester.pumpAndSettle();
+    expect(slider, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('compact editor prevents unauthenticated publishing', (
     tester,
   ) async {
