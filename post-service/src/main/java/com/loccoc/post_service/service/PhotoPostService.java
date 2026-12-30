@@ -38,9 +38,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class PhotoPostService {
 
-  /** Nội dung file kèm kiểu dữ liệu để trả về cho client. */
-  public record MediaPayload(byte[] bytes, MediaType contentType) {}
-
   /** Phần chung của một yêu cầu đăng, dùng cho cả ảnh lẫn video. */
   private record Upload(
       UUID postId, UUID owner, short mediaType, String caption, byte[] bytes, String hash) {}

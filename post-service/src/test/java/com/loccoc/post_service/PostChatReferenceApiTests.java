@@ -64,6 +64,10 @@ class PostChatReferenceApiTests {
     jdbc.update("UPDATE moments SET deleted_at=NULL,owner_id=? WHERE id=?",SELF,post);
     mvc.perform(get("/posts/{id}/chat-reference",post).header("Authorization","Bearer self")).andExpect(status().isForbidden());
   }
+  @Test void hidesPrivateAndDraftPostsFromFriends() throws Exception {
+    jdbc.update("UPDATE moments SET visibility='PRIVATE' WHERE id=?",post); unavailable(post);
+    jdbc.update("UPDATE moments SET visibility='FRIENDS',state='draft' WHERE id=?",post); unavailable(post);
+  }
   @Test void rejectsUnsupportedMediaReference() throws Exception {
     jdbc.update("UPDATE moments SET media_key=? WHERE id=?","https://untrusted.example/image",post);
     unavailable(post);

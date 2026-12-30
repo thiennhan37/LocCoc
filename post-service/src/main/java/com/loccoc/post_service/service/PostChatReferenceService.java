@@ -29,9 +29,9 @@ public class PostChatReferenceService {
     var audience = audienceClient.resolve(token);
     Post post =
         posts.findById(id).orElseThrow(() -> new AppException(ErrorCode.ROUTE_NOT_FOUND));
-    if (post.isDeleted()
-        || !audience.authors().containsKey(post.getOwnerId())
-        || !MEDIA_KEY.matcher(post.getMediaKey()).matches()) {
+    // Dùng chung quy tắc xem bài, để moment riêng tư và bản nháp không lộ ra qua đường nhắn tin.
+    PostAccess.require(post, audience);
+    if (!MEDIA_KEY.matcher(post.getMediaKey()).matches()) {
       throw new AppException(ErrorCode.ROUTE_NOT_FOUND);
     }
     // Không thể tự nhắn tin trả lời bài của chính mình.

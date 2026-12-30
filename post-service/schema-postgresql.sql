@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS moments (
     caption VARCHAR(200),
     width INT CHECK (width > 0),
     height INT CHECK (height > 0),
+    duration_ms INTEGER, -- thời lượng video (ms), NULL nếu là ảnh
     created_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     deleted_at TIMESTAMPTZ(3)
 );

@@ -70,14 +70,16 @@ public class MomentController {
     return service.upload(token, id, bytes, mimeType);
   }
 
-  @GetMapping(value = "/{id}/image", produces = "image/png")
+  @GetMapping("/{id}/image")
   public ResponseEntity<byte[]> image(
       @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String token,
       @PathVariable UUID id) {
+    var media = service.image(token, id);
     return ResponseEntity.ok()
+        .contentType(media.contentType())
         .cacheControl(CacheControl.noStore())
         .header("X-Content-Type-Options", "nosniff")
-        .body(service.image(token, id));
+        .body(media.bytes());
   }
 
   @DeleteMapping("/{id}")

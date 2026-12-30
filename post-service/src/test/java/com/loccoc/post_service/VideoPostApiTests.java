@@ -267,6 +267,26 @@ class VideoPostApiTests {
   }
 
   @Test
+  void momentImageOfVideoDeclaresItsRealContentType() throws Exception {
+    UUID id = UUID.randomUUID();
+    mvc.perform(post("/posts/videos")
+            .header("Authorization", "Bearer valid")
+            .contentType("application/json")
+            .content(body(id, syntheticVideo("mp42", 3_000L, 720, 720, false, "vide"), "clip")))
+        .andExpect(status().isCreated());
+
+    byte[] card = mvc.perform(
+            get("/moments/{id}/image", id).header("Authorization", "Bearer valid"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentType("image/jpeg"))
+        .andReturn()
+        .getResponse()
+        .getContentAsByteArray();
+    // Hai byte đầu của mọi file JPEG là FF D8.
+    assertThat(card).startsWith((byte) 0xFF, (byte) 0xD8);
+  }
+
+  @Test
   void acceptsQuickTimeMovWithinSevenSeconds() throws Exception {
     UUID id = UUID.randomUUID();
     byte[] mov = syntheticVideo("qt  ", 4_200L, 720, 720, false, "vide");

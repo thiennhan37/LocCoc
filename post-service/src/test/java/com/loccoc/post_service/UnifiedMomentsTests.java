@@ -73,6 +73,11 @@ class UnifiedMomentsTests {
     mvc.perform(post("/moments/search").header("Authorization","Bearer friend").contentType("application/json").content("{\"query\":\"Coffee\"}"))
       .andExpect(status().isOk()).andExpect(jsonPath("items").isEmpty());
   }
+  @Test void momentImageOfPhotoStaysPng() throws Exception {
+    UUID id=privatePhoto("photo");
+    mvc.perform(get("/moments/{id}/image",id).header("Authorization","Bearer owner"))
+      .andExpect(status().isOk()).andExpect(content().contentType("image/png"));
+  }
   @Test void socialMediaUsesLiveFriendAndBlockAudience() throws Exception {
     UUID id=UUID.randomUUID();photos.publish(new PhotoPostRequest(id,owner,Base64.getEncoder().encodeToString(PhotoPostApiTests.png(8)),"Social"),"Bearer owner");
     mvc.perform(get("/posts/media/{id}",id).header("Authorization","Bearer friend")).andExpect(status().isOk());

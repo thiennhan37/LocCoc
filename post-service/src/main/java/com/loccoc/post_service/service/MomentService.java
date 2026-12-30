@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -132,14 +133,16 @@ public class MomentService {
     return views.toView(requireOwned(identity.resolve(token), id));
   }
 
-  /** Ảnh của moment; nếu là video thì trả về tấm thẻ đại diện. */
-  public byte[] image(String token, UUID id) {
+  /** Ảnh PNG của moment; nếu là video thì trả về tấm thẻ đại diện dạng JPEG. */
+  public MediaPayload image(String token, UUID id) {
     Post post = requireOwnedActive(identity.resolve(token), id);
-    byte[] bytes =
-        post.isVideo() ? images.videoPreview(post.getDurationMs()) : storage.read(id);
+    MediaPayload media =
+        post.isVideo()
+            ? new MediaPayload(images.videoPreview(post.getDurationMs()), MediaType.IMAGE_JPEG)
+            : new MediaPayload(storage.read(id), MediaType.IMAGE_PNG);
     // Kiểm tra lại sau khi đọc file: trong lúc đó bài có thể bị xóa hoặc phiên đăng nhập bị thu hồi.
     requireOwnedActive(identity.resolve(token), id);
-    return bytes;
+    return media;
   }
 
   public Map<String, Object> list(String token, int limit, String cursorValue) {
