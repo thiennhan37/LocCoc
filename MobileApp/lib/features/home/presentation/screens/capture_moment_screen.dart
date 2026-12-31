@@ -38,7 +38,7 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
     with WidgetsBindingObserver {
   late final CameraSession _camera = widget.camera ?? CameraSession();
   late final ProfileImagePicker _picker =
-      widget.imagePicker ?? ProfileImagePicker();
+      widget.imagePicker ?? ProfileImagePicker(picker: _camera.imagePicker);
   bool _editing = false;
   bool _mediaSuspended = false;
   bool _visible = false;
@@ -129,6 +129,7 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
         await _syncCamera();
         final picked = await _picker.pick(ImageSource.gallery, 'post');
         photo = picked?.bytes;
+        if (photo != null) _camera.photo = photo;
       } else {
         await _camera.capture();
         photo = _camera.photo;
@@ -236,33 +237,68 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
                                                       CameraStatus.loading &&
                                                   _running
                                               ? const CircularProgressIndicator()
-                                              : Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    const Icon(
-                                                      Icons.camera_alt_outlined,
-                                                      size: 40,
-                                                    ),
-                                                    const SizedBox(height: 12),
-                                                    Text(
-                                                      _camera.message.isEmpty
-                                                          ? 'Camera đang tạm dừng.'
-                                                          : _camera.message,
-                                                      textAlign:
-                                                          TextAlign.center,
-                                                    ),
-                                                    TextButton(
-                                                      onPressed:
-                                                          widget.active &&
-                                                              !_editing
-                                                          ? _camera.start
-                                                          : null,
-                                                      child: const Text(
-                                                        'Thử lại',
+                                              : SingleChildScrollView(
+                                                  primary: false,
+                                                  child: Column(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      const Icon(
+                                                        Icons
+                                                            .camera_alt_outlined,
+                                                        size: 40,
                                                       ),
-                                                    ),
-                                                  ],
+                                                      const SizedBox(
+                                                        height: 12,
+                                                      ),
+                                                      Text(
+                                                        _camera.message.isEmpty
+                                                            ? 'Camera đang tạm dừng.'
+                                                            : _camera.message,
+                                                        textAlign:
+                                                            TextAlign.center,
+                                                      ),
+                                                      if (_camera.status ==
+                                                          CameraStatus
+                                                              .unavailable) ...[
+                                                        const SizedBox(
+                                                          height: 12,
+                                                        ),
+                                                        FilledButton.icon(
+                                                          key: const ValueKey(
+                                                            'unavailable-gallery-fallback',
+                                                          ),
+                                                          onPressed:
+                                                              widget.active &&
+                                                                  !_editing
+                                                              ? () =>
+                                                                    _takePhoto(
+                                                                      gallery:
+                                                                          true,
+                                                                    )
+                                                              : null,
+                                                          icon: const Icon(
+                                                            Icons
+                                                                .photo_library_outlined,
+                                                            size: 18,
+                                                          ),
+                                                          label: const Text(
+                                                            'Chọn ảnh từ thư viện',
+                                                          ),
+                                                        ),
+                                                      ],
+                                                      TextButton(
+                                                        onPressed:
+                                                            widget.active &&
+                                                                !_editing
+                                                            ? _camera.start
+                                                            : null,
+                                                        child: const Text(
+                                                          'Thử lại',
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
                                         ),
                                       ),

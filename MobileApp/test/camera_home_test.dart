@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:mobile_app/features/home/presentation/screens/home_screen.dart';
 import 'package:mobile_app/features/auth/data/services/google_sign_in_service.dart';
+import 'package:mobile_app/features/posts/presentation/photo_editor_screen.dart';
 import 'user_social_test.dart' as fixtures;
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_app/features/users/data/profile_image_picker.dart';
@@ -9,7 +12,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/features/home/application/camera_session.dart';
 import 'package:mobile_app/features/home/presentation/screens/capture_moment_screen.dart';
 
+final _simulatorSamplePng = Uint8List.fromList(
+  base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAxSURBVFhH7c4hAQAACMAwItKI6OAJAGbi5mrRlf1Z7HEdAAAAAAAAAAAAAAAAAADAAPlINKZoOLjRAAAAAElFTkSuQmCC',
+  ),
+);
+
+class SimulatorGalleryPicker extends ImagePicker {
+  int calls = 0;
+  @override
+  Future<XFile?> pickImage({
+    required ImageSource source,
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    bool requestFullMetadata = true,
+  }) async {
+    calls++;
+    return XFile.fromData(_simulatorSamplePng);
+  }
+}
+
 class TestCamera extends CameraSession {
+  TestCamera({super.imagePicker});
   int starts = 0;
   int stops = 0;
   @override
@@ -308,4 +334,71 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     camera.dispose();
   });
+
+  testWidgets(
+    'unavailable camera on HomeScreen shows visible gallery fallback button into editor',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final picker = SimulatorGalleryPicker();
+      final camera = TestCamera(imagePicker: picker)
+        ..status = CameraStatus.unavailable
+        ..message = 'Thiết bị này chưa có camera khả dụng.';
+      final api = fixtures.apiFor(
+        (request) async => fixtures.json({
+          'friendCount': 0,
+          'unseenCount': 0,
+          'unreadCount': 0,
+          'data': [],
+          'hasMore': false,
+          'nextCursor': null,
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(
+            session: fixtures.session,
+            userApi: api,
+            camera: camera,
+            profile: const {'displayName': 'Phat Tran', 'username': 'phattran'},
+            googleAuthService: GoogleAuthService(apiClient: api.auth),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Thiết bị này chưa có camera khả dụng.'),
+        findsOneWidget,
+      );
+      expect(find.text('Chọn ảnh từ thư viện'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Chọn ảnh từ thư viện'));
+      await tester.tap(find.text('Chọn ảnh từ thư viện'));
+      await tester.pump();
+      for (
+        var i = 0;
+        i < 50 && find.byKey(const ValueKey('edited-photo')).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      expect(picker.calls, 1);
+      expect(find.byType(PhotoEditorScreen), findsOneWidget);
+      await tester.ensureVisible(find.byTooltip('Chụp lại'));
+      await tester.tap(find.byTooltip('Chụp lại'));
+      await tester.pumpAndSettle();
+      expect(camera.photo, isNull);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      camera.dispose();
+    },
+  );
 }
