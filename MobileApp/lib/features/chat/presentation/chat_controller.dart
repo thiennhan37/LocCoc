@@ -55,7 +55,14 @@ class ChatController extends ChangeNotifier {
   final _olderLoading = <String>{};
   final _older = <String, bool>{};
   final _rejectedTokens = <String>{};
-  Timer? _inboxDebounce, _typingStop, _reconnectTimer, _typingThrottle;
+  final _postImages = <String, Future<Uint8List>>{};
+  static const _maxCachedPostImages = 64;
+  Timer?
+  _inboxDebounce,
+  _typingStop,
+  _reconnectTimer,
+  _typingThrottle,
+  _proactiveAuthTimer;
   (String, bool)? _pendingTyping;
   bool _inboxRefreshPending = false;
   int _reconnectDelay = 1;
@@ -92,6 +99,57 @@ class ChatController extends ChangeNotifier {
       return null;
     }
     return origin.resolve(attachment.mediaKey);
+  }
+
+  Future<Uint8List>? postImage(
+    ChatPostAttachment attachment, {
+    bool preview = false,
+  }) {
+    if (!_valid) {
+      _postImages.clear();
+      return null;
+    }
+    if (_expired || postImageUri(attachment) == null) {
+      return null;
+    }
+    final cacheKey = preview
+        ? '${attachment.mediaKey}?preview=true'
+        : attachment.mediaKey;
+    final cached = _postImages.remove(cacheKey);
+    if (cached != null) {
+      _postImages[cacheKey] = cached;
+      return cached;
+    }
+    late final Future<Uint8List> pending;
+    pending = api
+        .postImage(attachment.mediaKey, preview: preview)
+        .then<Uint8List>(
+          (bytes) {
+            if (!_valid) {
+              _postImages.clear();
+              throw StateError('Chat session changed');
+            }
+            if (bytes.isEmpty) {
+              if (identical(_postImages[cacheKey], pending)) {
+                _postImages.remove(cacheKey);
+              }
+              throw const FormatException('Empty post image');
+            }
+            return bytes;
+          },
+          onError: (Object e, StackTrace stack) {
+            if (identical(_postImages[cacheKey], pending)) {
+              _postImages.remove(cacheKey);
+            }
+            if (!_valid) _postImages.clear();
+            Error.throwWithStackTrace(e, stack);
+          },
+        );
+    _postImages[cacheKey] = pending;
+    while (_postImages.length > _maxCachedPostImages) {
+      _postImages.remove(_postImages.keys.first);
+    }
+    return pending;
   }
 
   bool get foreground => _foreground;
@@ -207,6 +265,7 @@ class ChatController extends ChangeNotifier {
     _messages.clear();
     _drafts.clear();
     _conversations.clear();
+    _postImages.clear();
     for (final timer in _timers.values) {
       timer.cancel();
     }
@@ -588,6 +647,7 @@ class ChatController extends ChangeNotifier {
     _foreground = value;
     if (!value) {
       _reconnectTimer?.cancel();
+      _proactiveAuthTimer?.cancel();
       _typing.clear();
       for (final timer in _typingExpiry.values) {
         timer.cancel();
@@ -605,6 +665,26 @@ class ChatController extends ChangeNotifier {
       if (_visible != null) unawaited(resync(_visible!));
     }
     _notify();
+  }
+
+  // Rotates the access token in the background well before its TTL elapses,
+  // so the socket's next reconnect (and every other authenticated request)
+  // already carries a fresh credential instead of surfacing a session-expired
+  // error first. Runs only while connected; `_refreshAuth` below remains the
+  // reactive fallback if a token still goes stale between cycles.
+  void _schedulePeriodicTokenRefresh() {
+    _proactiveAuthTimer?.cancel();
+    _proactiveAuthTimer = Timer.periodic(const Duration(minutes: 10), (_) {
+      if (!_valid || _expired || !_foreground) return;
+      unawaited(() async {
+        try {
+          await api.proactiveTokenRefresh();
+        } catch (_) {
+          // The reactive auth:error path covers an actual expiry if this
+          // background attempt fails (e.g. offline, or no session coordinator).
+        }
+      }());
+    });
   }
 
   Future<void> _refreshAuth() async {
@@ -643,6 +723,7 @@ class ChatController extends ChangeNotifier {
 
   void _event(ChatEvent event) {
     if (!_valid) {
+      _postImages.clear();
       socket.disconnect();
       return;
     }
@@ -652,11 +733,13 @@ class ChatController extends ChangeNotifier {
         case 'connect':
           _reconnectTimer?.cancel();
           _reconnectDelay = 1;
+          _schedulePeriodicTokenRefresh();
           connected = true;
           error = null;
           unawaited(loadInbox());
           if (_visible != null) unawaited(resync(_visible!));
         case 'disconnect':
+          _proactiveAuthTimer?.cancel();
           connected = false;
         case 'auth:error':
           unawaited(_refreshAuth());
@@ -767,6 +850,7 @@ class ChatController extends ChangeNotifier {
     unawaited(_subscription.cancel());
     _inboxDebounce?.cancel();
     _reconnectTimer?.cancel();
+    _proactiveAuthTimer?.cancel();
     _typingStop?.cancel();
     _typingThrottle?.cancel();
     _pendingTyping = null;
@@ -777,6 +861,7 @@ class ChatController extends ChangeNotifier {
     _conversations.clear();
     _inboxIds.clear();
     _drafts.clear();
+    _postImages.clear();
     socket.disconnect();
     socket.dispose();
     super.dispose();
