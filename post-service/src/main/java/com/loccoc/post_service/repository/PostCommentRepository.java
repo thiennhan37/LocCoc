@@ -69,10 +69,28 @@ public interface PostCommentRepository extends JpaRepository<PostComment, UUID> 
       select c.parentId as parentId, count(c) as total from PostComment c
       where c.postId = :postId and c.parentId in :parentIds
         and c.hiddenAt is null and c.deletedAt is null
-      """ + READABLE + """
+        and c.moderationStatus = 'APPROVED' and c.displayLevel in :levels
       group by c.parentId
       """)
-  List<ReplyCount> countReplies(UUID postId, List<UUID> parentIds, UUID viewer, Set<CommentDisplayLevel> levels);
+  List<ReplyCount> countReplies(UUID postId, List<UUID> parentIds, Set<CommentDisplayLevel> levels);
+
+  interface CommentCount {
+    UUID getPostId();
+    long getTotal();
+  }
+
+  @Query("""
+      select c.postId as postId, count(c) as total from PostComment c
+      where c.postId in :postIds and c.hiddenAt is null and c.deletedAt is null
+        and c.moderationStatus = 'APPROVED' and c.displayLevel in :levels
+        and (c.parentId is null or exists (
+          select root.id from PostComment root
+          where root.id = c.parentId and root.postId = c.postId and root.parentId is null
+            and root.hiddenAt is null and root.deletedAt is null
+            and root.moderationStatus = 'APPROVED' and root.displayLevel in :levels))
+      group by c.postId
+      """)
+  List<CommentCount> countVisibleByPostIds(List<UUID> postIds, Set<CommentDisplayLevel> levels);
 
   @Modifying
   @Query("""

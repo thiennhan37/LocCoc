@@ -52,6 +52,15 @@ public class PostCommentController {
     return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
   }
 
+  @PutMapping("/{commentId}/moderation")
+  public ResponseEntity<PostCommentResponse> moderate(
+      @RequestHeader(value = "Authorization", required = false) String token, @PathVariable UUID postId,
+      @PathVariable UUID commentId, @RequestBody PostCommentResponse.Moderate request,
+      @RequestParam(defaultValue = "DEFAULT") View view) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        .body(comments.moderate(token, postId, commentId, request, view));
+  }
+
   @PutMapping("/{commentId}/hidden")
   public ResponseEntity<Void> hide(
       @RequestHeader(value = "Authorization", required = false) String token, @PathVariable UUID postId,

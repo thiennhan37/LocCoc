@@ -70,6 +70,17 @@ describe.each([
     const response = await request(app.getHttpServer()).get('/payments/orders').expect(502);
     expect(response.body).toMatchObject({ statusCode: 502, message: 'Upstream service unavailable' });
   });
+
+  it('forwards versioned comment moderation actions to Post', async () => {
+    const path = '/posts/post-id/comments/comment-id/moderation?view=EXPANDED';
+    const action = { contentVersion: 2, action: 'REQUEST_REVIEW' };
+    await request(app.getHttpServer()).put(path).set('Authorization', 'Bearer author').send(action).expect(200);
+    const [url, init] = upstream.mock.calls[0];
+    expect(String(url)).toBe('http://127.0.0.1:8089' + path);
+    expect(init?.method).toBe('PUT');
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer author');
+    expect(JSON.parse(String(init?.body))).toEqual(action);
+  });
 });
 
 describe('business upstream configuration validation', () => {

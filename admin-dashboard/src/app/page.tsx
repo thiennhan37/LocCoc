@@ -127,9 +127,7 @@ export default function AdminDashboardPage() {
         />
 
         <main className="flex-1 p-6 md:p-8 max-w-[1600px] w-full mx-auto">
-          {process.env.NEXT_PUBLIC_COMMENT_MANUAL_REVIEW_ENABLED === "true" && (
-            <Link href="/comment-reviews" className="inline-block mb-4 underline">Duyệt bình luận</Link>
-          )}
+          <Link href="/comment-reviews" className="inline-block mb-4 underline">Duyệt bình luận</Link>
           {currentTab === "overview" && (
             <OverviewTab
               kpis={kpis}

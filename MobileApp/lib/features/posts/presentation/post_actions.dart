@@ -11,12 +11,14 @@ class PostActions extends StatefulWidget {
     required this.active,
     this.onMessage,
     this.onComments,
+    this.commentCount,
   });
   final FeedPost post;
   final PostReactionsRepository reactions;
   final bool active;
   final Future<void> Function(FeedPost)? onMessage;
   final VoidCallback? onComments;
+  final int? commentCount;
   @override
   State<PostActions> createState() => _PostActionsState();
 }
@@ -138,6 +140,7 @@ class _PostActionsState extends State<PostActions> {
 
   @override
   Widget build(BuildContext context) {
+    final commentCount = widget.commentCount ?? widget.post.commentCount;
     final enabled =
         !widget.post.mine &&
         widget.active &&
@@ -179,11 +182,32 @@ class _PostActionsState extends State<PostActions> {
           ),
           if (widget.onComments != null)
             IconButton(
-              tooltip: 'Bình luận',
+              tooltip: commentCount == null
+                  ? 'Bình luận'
+                  : '$commentCount bình luận',
               onPressed: widget.active ? widget.onComments : null,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
               padding: const EdgeInsets.all(4),
-              icon: const Icon(Icons.mode_comment_outlined),
+              icon: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.mode_comment_outlined),
+                  if (commentCount != null)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: 32,
+                        maxHeight: 14,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '$commentCount',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           for (final emoji in postReactionEmoji.take(3))
             Semantics(

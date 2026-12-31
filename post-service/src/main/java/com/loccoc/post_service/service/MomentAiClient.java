@@ -77,30 +77,49 @@ public class MomentAiClient {
     }
   }
 
-  public record CommentPrediction(CommentDisplayLevel label, double confidence, boolean truncated, String json) {}
+  private static final String MODERATION_MODEL = "loccoc-hsd-v1.2@visobert-v12-colab-10e-01-epoch-02";
+  public sealed interface ModerationResult permits CommentPrediction, PredictionFailure {}
+  public enum PredictionFailure implements ModerationResult {
+    AI_UNAVAILABLE, MODEL_VERSION_MISMATCH, INVALID_PREDICTION
+  }
+  public record CommentPrediction(CommentDisplayLevel label, double confidence, double hateScore, boolean truncated, String json)
+      implements ModerationResult {}
 
-  public CommentPrediction predictComment(UUID owner, String text) {
+  public ModerationResult predictComment(UUID owner, String text) {
     try {
       var result = call(owner, "moderation", "POST", "/api/v1/moderation/predict",
           json.writeValueAsBytes(Map.of("text", text)), null);
-      var labels = Set.of("CLEAN", "OFFENSIVE", "HATE");
-      var scores = result.path("probabilities");
-      if (!labels.contains(result.path("label").asText()) || scores.size() != 3
-          || !result.path("truncated").isBoolean() || result.path("model_version").asText("").isBlank()) return null;
-      double sum = 0;
-      for (String label : labels) {
-        var score = scores.path(label);
-        if (!score.isNumber() || !Double.isFinite(score.asDouble()) || score.asDouble() < 0 || score.asDouble() > 1) return null;
-        sum += score.asDouble();
-      }
-      var label = CommentDisplayLevel.valueOf(result.path("label").asText());
-      double confidence = scores.path(label.name()).asDouble();
-      if (Math.abs(sum - 1) >= 0.00001 || labels.stream().anyMatch(key -> scores.path(key).asDouble() > confidence))
-        return null;
-      return new CommentPrediction(label, confidence, result.path("truncated").asBoolean(), result.toString());
+      return validatePrediction(result);
     } catch (RuntimeException unavailable) {
-      return null;
+      return PredictionFailure.AI_UNAVAILABLE;
     }
+  }
+
+  static ModerationResult validatePrediction(JsonNode result) {
+    if (!MODERATION_MODEL.equals(result.path("model_version").asText("")))
+      return PredictionFailure.MODEL_VERSION_MISMATCH;
+    var scores = result.path("probabilities");
+    var labels = CommentDisplayLevel.values();
+    if (result.size() != 4 || !scores.isObject() || scores.size() != labels.length
+        || !result.path("truncated").isBoolean()) return PredictionFailure.INVALID_PREDICTION;
+    double sum = 0;
+    double confidence = -1;
+    CommentDisplayLevel best = null;
+    for (var label : labels) {
+      var score = scores.path(label.name());
+      if (!score.isNumber()) return PredictionFailure.INVALID_PREDICTION;
+      double value = score.asDouble();
+      if (!Double.isFinite(value) || value < 0 || value > 1) return PredictionFailure.INVALID_PREDICTION;
+      sum += value;
+      if (value > confidence) {
+        best = label;
+        confidence = value;
+      }
+    }
+    if (Math.abs(sum - 1) > 1e-6 || best == null || !best.name().equals(result.path("label").asText()))
+      return PredictionFailure.INVALID_PREDICTION;
+    return new CommentPrediction(best, confidence, scores.path("HATE").asDouble(),
+        result.path("truncated").asBoolean(), result.toString());
   }
 
   public List<Hit> search(UUID owner,MomentSearch query) {

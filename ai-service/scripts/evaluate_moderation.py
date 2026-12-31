@@ -1,6 +1,7 @@
-"""Evaluate the Phase 1 checkpoint from ai-service with python -m scripts.evaluate_moderation."""
+"""Evaluate the active checkpoint on original ViHSD splits (not LocCoc-HSD v1.0)."""
 import csv
 import json
+import os
 from collections import Counter
 from pathlib import Path
 
@@ -12,6 +13,13 @@ from app.services.moderation import ModerationModel
 
 THRESHOLDS = (0.50, 0.70, 0.80, 0.90, 0.95, 0.975, 0.99, 0.995, 0.999)
 DATASET_REVISION = "88e81b36ca376867640dad9df295e0f7d499ab80"
+
+
+def checkpoint_dir() -> Path:
+    directory = os.getenv("MODERATION_MODEL_DIR")
+    if not directory:
+        raise SystemExit("Set MODERATION_MODEL_DIR to the verified checkpoint directory.")
+    return Path(directory)
 
 
 def read_split(split: str, token: str) -> list[tuple[str, str]]:
@@ -48,8 +56,7 @@ def main():
         print(split, len(rows), dict(Counter(label for _, label in rows)),
               "blank", sum(not text.strip() for text, _ in rows), flush=True)
 
-    directory = Path.home() / ".cache" / "loccoc" / ModerationModel.revision
-    model = ModerationModel(directory)
+    model = ModerationModel(checkpoint_dir())
     print("Model revision:", model.revision, "| Dataset revision:", DATASET_REVISION, flush=True)
     for split in ("dev", "test"):
         expected, predicted = [], []

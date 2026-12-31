@@ -85,4 +85,10 @@ graph TD
 2. **Không tự ý sửa secrets / cấu hình nhạy cảm:** Luôn dùng `.env` và không commit các khóa bí mật lên Git.
 3. **Mọi thay đổi API phải được ánh xạ qua Gateway:** Khi tạo endpoint mới trong `admin-service` hoặc `payment-service`, phải cập nhật `SERVICE_ROUTES` trong [api-gateway/src/service-routes.ts](file:///c:/HDV/LocCoc/api-gateway/src/service-routes.ts).
 4. **Viết test trước khi hoàn thành:** Mọi logic thanh toán, xác thực chữ ký Webhook và nâng cấp Tier đều phải có Unit Test hoặc E2E Test đi kèm.
+5. **Dùng cổng chuẩn khi mở LocCoc cho người dùng kiểm thử:** Gateway `8080`, Auth `8000`, User `8081`, AI `8087`, Post `8089` và SeaweedFS `9000` trên máy phát triển. Dùng cấu hình cục bộ của dự án và kho ảnh SeaweedFS có quyền ghi để hỗ trợ cả đăng bài lẫn bình luận. Chỉ dùng cổng riêng hoặc kho ảnh giả lập khi người dùng yêu cầu riêng.
+
+## 6. Lưu notebook và báo cáo huấn luyện mô hình
+
+- Dùng `D:\PTPM_HDV\models\` làm thư mục tập trung trên máy. Tạo một thư mục con theo tên mô hình hoặc mã lượt train, rồi lưu bản notebook đã dùng và báo cáo của lượt đó trong cùng thư mục.
+- Với Colab, lưu checkpoint và báo cáo trong thư mục lượt train trên Drive để tiếp tục được khi phiên ngắt. Sau khi có kết quả, lưu `reports.zip` hoặc báo cáo đã xuất vào thư mục tương ứng dưới `D:\PTPM_HDV\models\`. Các notebook được quản lý bằng Git cũng cần có bản trong thư mục tập trung.
 

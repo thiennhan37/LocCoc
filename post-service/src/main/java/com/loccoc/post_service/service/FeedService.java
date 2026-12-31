@@ -1,6 +1,7 @@
 package com.loccoc.post_service.service;
 
 import com.loccoc.post_service.dto.FeedItem;
+import com.loccoc.post_service.entity.CommentDisplayLevel;
 import com.loccoc.post_service.entity.PostView;
 import com.loccoc.post_service.repository.*;
 import com.loccoc.post_service.exception.*;
@@ -16,12 +17,14 @@ public class FeedService {
   public record Page(List<FeedItem> data, String nextCursor) {}
   private final FeedAudienceClient audienceClient;
   private final FeedRepository feed;
+  private final PostCommentRepository comments;
   private final PostRepository posts;
   private final PostViewRepository views;
   private final TransactionTemplate transactions;
   public FeedService(FeedAudienceClient audienceClient, FeedRepository feed, PostRepository posts, PostViewRepository views,
-      PlatformTransactionManager manager) {
+      PostCommentRepository comments, PlatformTransactionManager manager) {
     this.audienceClient=audienceClient; this.feed=feed; this.posts=posts; this.views=views;
+    this.comments=comments;
     transactions=new TransactionTemplate(manager);
   }
   public Page page(String token,int limit,String value,UUID ownerId) {
@@ -45,7 +48,17 @@ public class FeedService {
       var last=data.getLast(); next=new FeedCursor(snapshot,ownerId==null ? last.capturedAt() : last.createdAt(),last.id()).encode();
       if(ownerId!=null) next=ownerId+":"+next;
     }
-    return new Page(data,next);
+    return new Page(withCommentCounts(data),next);
+  }
+
+  private List<FeedItem> withCommentCounts(List<FeedItem> data) {
+    var postIds = data.stream().filter(FeedItem::canComment).map(FeedItem::id).toList();
+    if (postIds.isEmpty()) return data;
+
+    var totals = new HashMap<UUID, Long>();
+    comments.countVisibleByPostIds(postIds, CommentDisplayLevel.EXPANDED_LEVELS)
+        .forEach(count -> totals.put(count.getPostId(), count.getTotal()));
+    return data.stream().map(post -> post.withCommentCount(totals.getOrDefault(post.id(), 0L))).toList();
   }
   public void seen(String token,UUID id) {
     var audience=audienceClient.resolve(token);

@@ -139,7 +139,7 @@ class PostCommentApiTests {
 
   @Test void readsOnlyAdminSelectedLevelsForEachViewerAndMode() throws Exception {
     when(ai.predictComment(friend, "restricted")).thenReturn(new com.loccoc.post_service.service.MomentAiClient.CommentPrediction(
-        com.loccoc.post_service.entity.CommentDisplayLevel.CLEAN, 0.99, false, "{\"label\":\"CLEAN\"}"));
+        com.loccoc.post_service.entity.CommentDisplayLevel.CLEAN, 0.999, 0.001, false, "{\"label\":\"CLEAN\"}"));
     UUID clean = approved("friend", null, "ordinary", "CLEAN");
     UUID offensive = approved("friend", null, "offensive", "OFFENSIVE");
     UUID hate = approved("friend", null, "restricted", "HATE");
@@ -177,6 +177,48 @@ class PostCommentApiTests {
         .content(json.writeValueAsString(Map.of(
             "parentId", parent, "requestId", UUID.randomUUID(), "body", "reply"))));
     response.andExpect(status().isCreated()).andExpect(jsonPath("$.moderationStatus").value("PENDING_REVIEW"));
+  }
+
+  @Test void countsOnlyApprovedCleanAndOffensiveCommentsInAccessibleThreads() throws Exception {
+    UUID clean = approved("friend", null, "clean", "CLEAN");
+    UUID offensive = approved("friend", null, "offensive thread", "CLEAN");
+    approved("friend", clean, "offensive reply", "OFFENSIVE");
+    approved("friend", offensive, "clean reply in offensive thread", "CLEAN");
+    db.update("update post_comments set display_level='OFFENSIVE' where id=?", offensive);
+    approved("owner", clean, "hate reply", "HATE");
+    UUID deletedReply = approved("friend", clean, "deleted reply", "CLEAN");
+    mvc.perform(delete(COMMENT, postId, deletedReply).header("Authorization", "Bearer friend"))
+        .andExpect(status().isNoContent());
+    var hate = approved("owner", null, "hate thread", "CLEAN");
+    approved("friend", hate, "clean reply in hate thread", "CLEAN");
+    db.update("update post_comments set display_level='HATE' where id=?", hate);
+    var pending = create("friend", null, UUID.randomUUID(), "pending").andExpect(status().isCreated())
+        .andReturn().getResponse();
+    UUID unknown = UUID.fromString(json.readTree(pending.getContentAsString()).path("id").asText());
+    db.update("update post_comments set moderation_status='UNKNOWN' where id=?", unknown);
+    create("friend", null, UUID.randomUUID(), "awaiting review").andExpect(status().isCreated());
+
+    view("friend", "EXPANDED", null, null, 1).andExpect(status().isOk())
+        .andExpect(jsonPath("$.commentCount").value(4)).andExpect(jsonPath("$.nextCursor").isNotEmpty());
+    view("owner", "ALL").andExpect(jsonPath("$.commentCount").value(4));
+    view("friend", "DEFAULT", clean, null, 1).andExpect(jsonPath("$.commentCount").value(4));
+    var emptyPost = UUID.randomUUID();
+    db.update("insert into moments(id,owner_id,media_key,media_type,created_at) values(?,?,?,0,?)",
+        emptyPost, friend, "/posts/media/" + emptyPost, Timestamp.from(Instant.now().minusSeconds(60)));
+    mvc.perform(get("/posts/feed").header("Authorization", "Bearer friend"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].commentCount").value(4))
+        .andExpect(jsonPath("$.data[1].commentCount").value(0));
+
+    mvc.perform(put(COMMENT + "/hidden", postId, offensive).header("Authorization", "Bearer owner"))
+        .andExpect(status().isNoContent());
+    list("owner").andExpect(jsonPath("$.commentCount").value(2));
+    mvc.perform(get("/posts/feed").param("ownerId", owner.toString()).header("Authorization", "Bearer owner"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].commentCount").value(2));
+    mvc.perform(patch(COMMENT, postId, clean).header("Authorization", "Bearer friend")
+        .contentType("application/json").content("{\"body\":\"requires another review\"}"))
+        .andExpect(status().isOk());
+    list("friend").andExpect(jsonPath("$.commentCount").value(0));
   }
 
   private UUID approved(String token, UUID parent, String body, String level) throws Exception {
@@ -254,7 +296,9 @@ class PostCommentApiTests {
         .andReturn().getResponse();
     UUID id = UUID.fromString(json.readTree(response.getContentAsString()).get("id").asText());
     var prediction = json.readTree(db.queryForObject("select prediction from post_comments where id=?", String.class, id));
-    assertThat(prediction.path("model_version").asText()).startsWith("duydotpy/visobert-vihsd-moderation@");
+    assertThat(prediction.path("model_version").asText()).isEqualTo("loccoc-hsd-v1.2@visobert-v12-colab-10e-01-epoch-02");
+    assertThat(db.queryForObject("select moderation_policy from post_comments where id=?", String.class, id))
+        .isEqualTo("manual-v1");
     assertThat(prediction.path("probabilities").size()).isEqualTo(3);
     list("owner").andExpect(jsonPath("$.items").isEmpty());
     review(id, 1, "APPROVED").andExpect(status().isNoContent());

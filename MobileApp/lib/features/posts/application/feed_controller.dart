@@ -19,7 +19,18 @@ class FeedController extends ChangeNotifier {
   bool _prefetching = false;
   final _seen = <String>{};
   final _pendingSeen = <String, Future<bool>>{};
+  final _commentCounts = <String, int>{};
   bool isSeen(FeedPost post) => post.seen || _seen.contains(post.id);
+  int? commentCount(FeedPost post) =>
+      _commentCounts[post.id] ?? post.commentCount;
+
+  void updateCommentCount(FeedPost post, int count) {
+    if (_disposed || commentCount(post) == count || !_items.contains(post))
+      return;
+    _commentCounts[post.id] = count;
+    _notify();
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -33,6 +44,7 @@ class FeedController extends ChangeNotifier {
     _imageRevision++;
     _cursor = null;
     _seen.clear();
+    _commentCounts.clear();
     error = null;
     loading = true;
     _notify();
@@ -100,7 +112,8 @@ class FeedController extends ChangeNotifier {
             }
           }),
         );
-        if (_disposed || (version == _generation && revision == _imageRevision)) {
+        if (_disposed ||
+            (version == _generation && revision == _imageRevision)) {
           return;
         }
       }

@@ -11,6 +11,15 @@ enum CommentView {
   String get query => this == standard ? '' : '?view=$apiValue';
 }
 
+enum CommentAuthorAction {
+  confirm('CONFIRM'),
+  requestReview('REQUEST_REVIEW'),
+  retry('RETRY');
+
+  const CommentAuthorAction(this.apiValue);
+  final String apiValue;
+}
+
 class PostComment {
   const PostComment({
     required this.id,
@@ -23,6 +32,10 @@ class PostComment {
     this.editedAt,
     this.moderationStatus = 'APPROVED',
     this.displayLevel,
+    this.contentVersion = 1,
+    this.moderationAction,
+    this.canRequestReview = false,
+    this.reviewRequested = false,
   });
 
   factory PostComment.fromJson(Map<String, dynamic> json) => PostComment(
@@ -36,6 +49,10 @@ class PostComment {
     moderationStatus: json['moderationStatus'] as String? ?? 'APPROVED',
     canHide: json['canHide'] as bool,
     displayLevel: json['displayLevel'] as String?,
+    contentVersion: json['contentVersion'] as int? ?? 1,
+    moderationAction: json['moderationAction'] as String?,
+    canRequestReview: json['canRequestReview'] as bool? ?? false,
+    reviewRequested: json['reviewRequested'] as bool? ?? false,
   );
 
   final String id;
@@ -43,6 +60,10 @@ class PostComment {
   final String body;
   final String moderationStatus;
   final String? displayLevel;
+  final int contentVersion;
+  final String? moderationAction;
+  final bool canRequestReview;
+  final bool reviewRequested;
   final DateTime createdAt;
   final DateTime? editedAt;
   final int replyCount;
@@ -54,6 +75,7 @@ typedef PostCommentPage = ({
   List<PostComment> items,
   String? nextCursor,
   bool canViewAll,
+  int? commentCount,
 });
 
 abstract interface class PostCommentsRepository {
@@ -62,6 +84,7 @@ abstract interface class PostCommentsRepository {
     String? parentId,
     String? cursor,
     CommentView view = CommentView.standard,
+    int? limit,
   });
   Future<PostComment> create(
     String postId,
@@ -74,6 +97,12 @@ abstract interface class PostCommentsRepository {
     String postId,
     String commentId,
     String body, {
+    CommentView view = CommentView.standard,
+  });
+  Future<PostComment> moderate(
+    String postId,
+    PostComment comment,
+    CommentAuthorAction action, {
     CommentView view = CommentView.standard,
   });
   Future<void> delete(String postId, String commentId);
@@ -96,11 +125,13 @@ class PostCommentApi implements PostCommentsRepository {
     String? parentId,
     String? cursor,
     CommentView view = CommentView.standard,
+    int? limit,
   }) async {
     final query = Uri(
       queryParameters: {
         'parentId': ?parentId,
         'cursor': ?cursor,
+        if (limit != null) 'limit': '$limit',
         if (view != CommentView.standard) 'view': view.apiValue,
       },
     ).query;
@@ -115,6 +146,7 @@ class PostCommentApi implements PostCommentsRepository {
           .toList(),
       nextCursor: data['nextCursor'] as String?,
       canViewAll: data['canViewAll'] as bool? ?? false,
+      commentCount: data['commentCount'] as int?,
     );
   }
 
@@ -147,6 +179,25 @@ class PostCommentApi implements PostCommentsRepository {
       '${_path(postId, commentId)}${view.query}',
       area: 'posts',
       body: {'body': body},
+    );
+    return PostComment.fromJson(data);
+  }
+
+  @override
+  Future<PostComment> moderate(
+    String postId,
+    PostComment comment,
+    CommentAuthorAction action, {
+    CommentView view = CommentView.standard,
+  }) async {
+    final data = await users.request(
+      'PUT',
+      '${_path(postId, comment.id)}/moderation${view.query}',
+      area: 'posts',
+      body: {
+        'contentVersion': comment.contentVersion,
+        'action': action.apiValue,
+      },
     );
     return PostComment.fromJson(data);
   }

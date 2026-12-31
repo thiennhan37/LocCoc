@@ -144,16 +144,24 @@ venv on Windows or Linux. The `moments` Compose profile already builds the same
 Python image, so no second image runtime/container is required. Port 8082 is
 retired. See [unified deployment guide](../docs/specs/unified-ai.md).
 
-### Kiểm duyệt bình luận · Phase 1
+### Kiểm duyệt bình luận · LocCoc-HSD v1.2, epoch 2
 
-Chạy từ thư mục `ai-service`, trong môi trường Python đã cài `requirements.txt`. Lần đầu tải đúng revision và các tệp cần thiết. FastAPI sau đó chỉ đọc bản cục bộ. Các lệnh dưới đây dùng PowerShell.
+FastAPI phục vụ `loccoc-hsd-v1.2@visobert-v12-colab-10e-01-epoch-02`. Lấy `best_model.zip` của lượt `visobert-v12-colab-10e-01` từ thư mục lưu mô hình. Thư mục `checkpoint/` bên trong ZIP chứa năm tệp đã ghim SHA-256 trong [ModerationModel](app/services/moderation.py). Nạp `AI_SERVICE_TOKEN` và `AI_ACTOR_SECRET` từ cấu hình dùng chung với Post, mỗi giá trị ít nhất 32 ký tự. Chạy các lệnh dưới đây từ `ai-service` với môi trường Python của service.
 
 ```powershell
-python -m pip install -r requirements-moderation.txt
-$revision = 'a11680d4d8d3b423cdcd859c0ff7daeebec8620e'
-$env:MODERATION_MODEL_DIR = Join-Path "$env:USERPROFILE/.cache/loccoc" $revision
-hf download duydotpy/visobert-vihsd-moderation --revision $revision --local-dir $env:MODERATION_MODEL_DIR config.json model.safetensors sentencepiece.bpe.model special_tokens_map.json tokenizer_config.json
-python -m scripts.smoke_moderation $env:MODERATION_MODEL_DIR
+python -m pip install -r requirements-dev.txt -r requirements-moderation.txt
+$loccocArchive = 'D:\PTPM_HDV\models\loccoc-hsd-v1.2\visobert-v12-colab-10e-01\best_model.zip'
+python -m zipfile -e $loccocArchive models/loccoc-hsd-v1.2/epoch-02
+$env:MODERATION_MODEL_DIR = (Resolve-Path models/loccoc-hsd-v1.2/epoch-02/checkpoint).Path
+python -m pytest -q tests/test_security_and_search.py -k moderation
+python -X utf8 -m scripts.smoke_moderation $env:MODERATION_MODEL_DIR
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8087 --no-access-log
 ```
 
-Để phục vụ dự đoán, cấu hình `AI_SERVICE_TOKEN` và `AI_ACTOR_SECRET` dùng chung với Post theo cơ chế nội bộ hiện có rồi chạy `python -m uvicorn app.main:app --port 8087`. Endpoint `POST /api/v1/moderation/predict` nhận JSON `{"text":"Ảnh đẹp quá"}`, service token và actor JWT có scope `moderation`. Phiên bản này giữ nguyên văn bản, dùng tokenizer đi cùng checkpoint, giới hạn 128 token và trả cờ `truncated` khi cắt. Bỏ cấu hình thư mục để tắt chức năng. Script smoke tự tạo thông tin xác thực tạm và khởi động ứng dụng hai lần.
+`npm run start:ai` và `npm run dev:ai` chạy từ thư mục gốc, dùng `ai-service/.venv` và tự chọn `ai-service/models/loccoc-hsd-v1.2/epoch-02/checkpoint/` khi thư mục có sẵn và chưa đặt `MODERATION_MODEL_DIR` trong môi trường hoặc `ai-service/.env`. Git bỏ qua checkpoint. Lệnh `npm run test:ai` bỏ qua bước tự chọn. [Trình khởi động](../scripts/start-ai.mjs)
+
+Endpoint nội bộ `POST /api/v1/moderation/predict` nhận JSON `{"text":"Ảnh đẹp quá"}`, service token và actor JWT có scope `moderation`. Mô hình đọc nguyên văn đầu vào với tokenizer cục bộ, trả ba xác suất, nhãn có xác suất lớn nhất, phiên bản và cờ `truncated` nếu vượt 128 token tính cả token đặc biệt. Post quyết định hiển thị theo `auto-v3` với ngưỡng `CLEAN 0.80`, `OFFENSIVE 0.72` và `HATE 0.78`. FastAPI trả HTTP 503 khi chưa nạp checkpoint và từ chối khởi động nếu thư mục đã cấu hình sai.
+
+Khi khởi động với checkpoint, FastAPI chạy thử “Ảnh đẹp quá” và kiểm tra nhãn CLEAN cùng cờ không cắt trước khi nhận yêu cầu. Việc đọc trọng số lần đầu diễn ra bên ngoài thời hạn ba giây của Post. `/health` chỉ báo tiến trình đang chạy.
+
+Script smoke dùng thông tin xác thực tạm, nạp mô hình hai lần và ghi JSON Lines cho S1–S7, gồm token của S3 và S5. Hai script `evaluate_moderation` và `evaluate_moderation_policy` đọc `MODERATION_MODEL_DIR` và đánh giá trên ViHSD gốc. Chạy chính sách v1.2 bằng `python -m scripts.evaluate_moderation_policy test --clean 0.80 --offensive 0.72 --hate 0.78`.

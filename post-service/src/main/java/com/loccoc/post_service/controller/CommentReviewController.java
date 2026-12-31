@@ -2,12 +2,10 @@ package com.loccoc.post_service.controller;
 
 import com.loccoc.post_service.service.*;
 import java.util.*;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@ConditionalOnProperty(name = "post.comment-manual-review-enabled", havingValue = "true")
 @RequestMapping("/internal/comment-reviews")
 public class CommentReviewController {
   private final CommentReviewerAccess access;

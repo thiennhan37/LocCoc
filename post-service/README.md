@@ -27,7 +27,17 @@ Postman: `postman/LocCoc IAM - API Gateway.postman_collection.json` remains the 
 
 ## Comments
 
-Comments use the existing `/posts` Gateway route. Apply [migration 004](migrations/004-post-comments.sql), [005](migrations/005-comment-moderation.sql), [006](migrations/006-comment-display-level.sql), and [007](migrations/007-auto-comment-moderation.sql) in order where pending. [Comment API and access rules](../docs/specs/post-comments.md)
+Comments use the existing `/posts` Gateway route. Apply [migration 004](migrations/004-post-comments.sql), [005](migrations/005-comment-moderation.sql), [006](migrations/006-comment-display-level.sql), [007](migrations/007-auto-comment-moderation.sql), and [008](migrations/008-comment-review-requests.sql) in order where pending. [Comment API and access rules](../docs/specs/post-comments.md)
+
+With `POST_COMMENT_MANUAL_REVIEW_ENABLED=false`, new comments and edits use `auto-v4`. Manual review writes `manual-v1`. Existing comments retain the policy recorded for their current version.
+
+Use the [verified LocCoc-HSD v1.2 epoch 2 checkpoint](../ai-service/README.md#kiểm-duyệt-bình-luận--loccoc-hsd-v12-epoch-2) with matching `AI_SERVICE_TOKEN` and `AI_ACTOR_SECRET` in both services. Set `POST_AI_SERVICE_URL` to the internal FastAPI origin. Post accepts only `loccoc-hsd-v1.2@visobert-v12-colab-10e-01-epoch-02` and checks the highest-scoring label against the three probabilities. The score must be at least `0.80` for CLEAN, `0.72` for OFFENSIVE, or `0.78` for HATE. Truncation takes priority over confidence.
+
+While waiting, Post stores `UNKNOWN / AI_PENDING`. OFFENSIVE and untruncated low-confidence comments with `P(HATE) < 0.10` require confirmation before publication. Other low-confidence and HATE comments stay private to the author while they edit or request a review. Technical errors allow retry. For the two live tests, start FastAPI and export the same settings plus `TEST_LIVE_MODERATION=true` in the test shell.
+
+```powershell
+.\mvnw.cmd test '-Dtest=PostCommentApiTests,PostCommentAutomaticModerationTests,CommentReviewerAccessTests,CommentModerationPolicyTests'
+```
 
 ## AI preview before publishing (2026-11-17)
 

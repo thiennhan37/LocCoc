@@ -3,11 +3,14 @@ package com.loccoc.post_service.service;
 import com.loccoc.post_service.dto.PostCommentResponse;
 import com.loccoc.post_service.dto.PostCommentResponse.View;
 import com.loccoc.post_service.entity.CommentDisplayLevel;
+import com.loccoc.post_service.entity.CommentReviewRequest;
 import com.loccoc.post_service.entity.Post;
 import com.loccoc.post_service.entity.PostComment;
+import com.loccoc.post_service.entity.PostComment.ModerationAction;
 import com.loccoc.post_service.exception.AppException;
 import com.loccoc.post_service.exception.ErrorCode;
 import com.loccoc.post_service.repository.PostCommentRepository;
+import com.loccoc.post_service.repository.CommentReviewRequestRepository;
 import com.loccoc.post_service.repository.PostRepository;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +32,7 @@ public class PostCommentService {
   private static final Sort CHRONOLOGICAL = Sort.by("createdAt", "id");
   private final PostRepository posts;
   private final PostCommentRepository comments;
+  private final CommentReviewRequestRepository requests;
   private final FeedAudienceClient audience;
   private final PostAccounts accounts;
   private final MomentAiClient ai;
@@ -36,12 +40,14 @@ public class PostCommentService {
   private final TransactionTemplate transactions;
 
   public PostCommentService(PostRepository posts, PostCommentRepository comments,
-      FeedAudienceClient audience, PostAccounts accounts, PlatformTransactionManager manager, MomentAiClient ai,
+      CommentReviewRequestRepository requests, FeedAudienceClient audience, PostAccounts accounts,
+      PlatformTransactionManager manager, MomentAiClient ai,
       @Value("${post.comment-manual-review-enabled:false}") boolean manualReview) {
     this.manualReview = manualReview;
     this.ai = ai;
     this.posts = posts;
     this.comments = comments;
+    this.requests = requests;
     this.audience = audience;
     this.accounts = accounts;
     this.transactions = new TransactionTemplate(manager);
@@ -77,12 +83,14 @@ public class PostCommentService {
     var counts = new HashMap<UUID, Long>();
     if (parentId == null && !visible.isEmpty()) {
       var roots = visible.stream().filter(PostCommentService::approved).map(PostComment::getId).toList();
-      if (!roots.isEmpty()) comments.countReplies(postId, roots, viewer.viewerId(), levels)
+      if (!roots.isEmpty()) comments.countReplies(postId, roots, levels)
           .forEach(count -> counts.put(count.getParentId(), count.getTotal()));
     }
+    long commentCount = comments.countVisibleByPostIds(List.of(postId), CommentDisplayLevel.EXPANDED_LEVELS)
+        .stream().findFirst().map(PostCommentRepository.CommentCount::getTotal).orElse(0L);
     return new PostCommentResponse.Page(
         visible.stream().map(comment -> response(comment, post, viewer.viewerId(), counts)).toList(),
-        hasMore ? visible.getLast().getId() : null, owner);
+        hasMore ? visible.getLast().getId() : null, owner, commentCount);
   }
 
   private record WriteResult(PostCommentResponse response, boolean needsPrediction) {}
@@ -136,8 +144,8 @@ public class PostCommentService {
   }
 
   private PostCommentResponse applyPrediction(UUID postId, PostCommentResponse result, UUID author, View view) {
-    var prediction = ai.predictComment(author, result.body());
-    if (manualReview && prediction == null) return result;
+    var outcome = ai.predictComment(author, result.body());
+    String prediction = outcome instanceof MomentAiClient.CommentPrediction valid ? valid.json() : null;
     return transactions.execute(status -> {
       var post = posts.lockById(postId).orElse(null);
       if (post == null || post.getDeletedAt() != null) return result;
@@ -145,15 +153,61 @@ public class PostCommentService {
       if (current == null || !current.visible() || current.getContentVersion() != result.contentVersion())
         return result;
 
-      if (manualReview) {
-        if ("PENDING_REVIEW".equals(current.getModerationStatus())) current.recordPrediction(prediction.json());
+      if ("PENDING_REVIEW".equals(current.getModerationStatus())) {
+        if (prediction != null) current.recordPrediction(prediction);
       } else if ("AI_PENDING".equals(current.getModerationReason())) {
-        var decision = CommentModerationPolicy.decide(prediction);
-        current.recordAutomaticDecision(decision.level(), decision.reason(),
-            prediction == null ? null : prediction.json());
+        var decision = CommentModerationPolicy.decide(outcome);
+        current.recordAutomaticDecision(decision.level(), decision.reason(), prediction);
       }
       return responseWithCount(current, post, author, displayLevels(view, post.getOwnerId().equals(author)));
     });
+  }
+
+  public PostCommentResponse moderate(String token, UUID postId, UUID commentId,
+      PostCommentResponse.Moderate request, View view) {
+    if (request.contentVersion() < 1 || request.action() == null) {
+      throw new AppException(ErrorCode.INVALID_PARAMETER);
+    }
+    var viewer = audience.resolve(token);
+    accounts.ensure(viewer.viewerId());
+    var result = transactions.execute(status -> {
+      accounts.lock(viewer.viewerId());
+      var post = lockSocialPost(postId, viewer);
+      var comment = requireComment(postId, commentId);
+      if (!comment.visible() || !comment.getAuthorId().equals(viewer.viewerId())) throw notFound();
+      if (comment.getContentVersion() != request.contentVersion()) throw new AppException(ErrorCode.CONFLICT);
+      var levels = displayLevels(view, post.getOwnerId().equals(viewer.viewerId()));
+      if (comment.getParentId() != null) requireRoot(postId, comment.getParentId(), levels);
+      boolean needsPrediction = false;
+      var action = comment.moderationAction();
+      switch (request.action()) {
+        case CONFIRM -> {
+          if (action == ModerationAction.CONFIRM || action == ModerationAction.UNCERTAIN_CONFIRM
+              || action == ModerationAction.PUBLISH) {
+            comment.confirmPublication();
+          } else if (!approved(comment) || !(comment.acceptsReviewRequest()
+              || "REVIEW_APPROVED".equals(comment.getModerationReason()))) {
+            throw new AppException(ErrorCode.CONFLICT);
+          }
+        }
+        case REQUEST_REVIEW -> {
+          if (!comment.isReviewRequested()) {
+            if (!comment.acceptsReviewRequest()) throw new AppException(ErrorCode.CONFLICT);
+            requests.save(new CommentReviewRequest(comment));
+            comment.requestReview();
+          }
+        }
+        case RETRY -> {
+          if (action == ModerationAction.RETRY) {
+            comment.retryModeration();
+            needsPrediction = true;
+          }
+        }
+      }
+      return new WriteResult(responseWithCount(comment, post, viewer.viewerId(), levels), needsPrediction);
+    });
+    return result.needsPrediction()
+        ? applyPrediction(postId, result.response(), viewer.viewerId(), view) : result.response();
   }
 
   public void delete(String token, UUID postId, UUID commentId) {
@@ -165,6 +219,7 @@ public class PostCommentService {
         if (!comment.visible()) throw notFound();
         throw new AppException(ErrorCode.ACCESS_DENIED);
       }
+      requests.eraseComment(comment.getId());
       comment.delete();
     });
   }
@@ -198,7 +253,7 @@ public class PostCommentService {
   private static Set<CommentDisplayLevel> displayLevels(View view, boolean owner) {
     return switch (view) {
       case DEFAULT -> Set.of(CommentDisplayLevel.CLEAN);
-      case EXPANDED -> Set.of(CommentDisplayLevel.CLEAN, CommentDisplayLevel.OFFENSIVE);
+      case EXPANDED -> CommentDisplayLevel.EXPANDED_LEVELS;
       case ALL -> {
         if (!owner) throw new AppException(ErrorCode.ACCESS_DENIED);
         yield Set.of(CommentDisplayLevel.values());
@@ -219,7 +274,7 @@ public class PostCommentService {
   private PostCommentResponse responseWithCount(PostComment comment, Post post, UUID viewerId,
       Set<CommentDisplayLevel> levels) {
     long count = comment.getParentId() == null && approved(comment) && levels.contains(comment.getDisplayLevel())
-        ? comments.countReplies(post.getId(), List.of(comment.getId()), viewerId, levels).stream()
+        ? comments.countReplies(post.getId(), List.of(comment.getId()), levels).stream()
             .mapToLong(PostCommentRepository.ReplyCount::getTotal).sum()
         : 0;
     return response(comment, post, viewerId, Map.of(comment.getId(), count));
@@ -231,7 +286,9 @@ public class PostCommentService {
     return new PostCommentResponse(comment.getId(), comment.getParentId(), comment.getAuthorName(),
         comment.getBody(), comment.getCreatedAt(), comment.getEditedAt(),
         counts.getOrDefault(comment.getId(), 0L), author, !author && viewerId.equals(post.getOwnerId()),
-        comment.getModerationStatus(), comment.getContentVersion(), comment.getDisplayLevel());
+        comment.getModerationStatus(), comment.getContentVersion(), comment.getDisplayLevel(),
+        author ? comment.moderationAction() : null, author && comment.acceptsReviewRequest(),
+        author && comment.isReviewRequested());
   }
 
   private static String validateBody(String value) {

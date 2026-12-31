@@ -1,8 +1,33 @@
 # Kiểm duyệt bình luận v3 · ViSoBERT và ViHSD
 
-**Luồng demo dùng kiểm duyệt tự động `auto-v1` với ViSoBERT.** Post tự xác định phạm vi hiển thị khi dự đoán đạt ngưỡng. Bình luận chưa đủ cơ sở giữ trạng thái `UNKNOWN` và chỉ tác giả thấy nếu còn truy cập được chuỗi.
+**Chính sách hiện tại là `auto-v4` với LocCoc-HSD v1.2 epoch 2.** Post xác định hành động đăng, chờ xác nhận hoặc giữ lại theo [hợp đồng API bình luận](post-comments.md#xác-nhận-gửi-và-yêu-cầu-xem-xét). Các kết quả nghiệm thu bên dưới mô tả chính sách `auto-v3` và các bản trước.
 
-## Thứ tự triển khai
+FastAPI kiểm tra năm tệp của `loccoc-hsd-v1.2@visobert-v12-colab-10e-01-epoch-02` bằng SHA-256 và suy luận trên văn bản gốc với tối đa 128 token. Post kiểm tra phiên bản, phân phối xác suất và nhãn có điểm lớn nhất. Ngưỡng bao gồm điểm bằng ngưỡng, lần lượt là `CLEAN 0.80`, `OFFENSIVE 0.72` và `HATE 0.78`. Post áp dụng chính sách này khi tạo hoặc sửa nội dung bình luận. Các quyết định đang lưu giữ mã chính sách đã áp dụng khi chúng được ghi. [Cấu hình AI Service](../../ai-service/README.md) · [ADR-031](../adr/ADR-031-comment-moderation.md)
+
+Kiểm thử trên Gateway, Auth, User Service, Post, PostgreSQL và FastAPI chạy checkpoint thật đã xác nhận bảy bình luận nhận đúng quyết định và lưu `auto-v3`. Các ca kiểm thử bao gồm quyền đọc theo từng chế độ, điểm thấp, đầu vào bị cắt, gửi lại cùng `requestId` và phân loại lại khi sửa. Hai lần nạp mô hình trong smoke test cho kết quả giống nhau trên cả bảy câu.
+
+## Mô hình chính cho demo ngày 30/12/2026
+
+Dùng LocCoc-HSD v1.0 `loccoc-hsd-v1.0@visobert-local-10e-01-epoch-07` với chính sách `auto-v2`. Trên validation, epoch 7 cho ít vi phạm lọt nhất (116/855) khi hiện 1.669/1.854 CLEAN. Epoch 3 chỉ dùng đối chiếu ngoại tuyến. FastAPI kiểm tra SHA-256 của năm tệp, nhận văn bản gốc sau khi Post cắt khoảng trắng hai đầu và giới hạn 128 token. Post chỉ nhận đúng phiên bản và phân phối hợp lệ. Chọn nhãn lớn nhất với ngưỡng bao gồm điểm bằng ngưỡng. CLEAN dùng `0.9972832202911377`, OFFENSIVE và HATE dùng `0.90`. Đầu vào bị cắt luôn giữ UNKNOWN. Duy trì lịch sử `manual-v1` và `auto-v1`. [Quy trình nghiệm thu](../guides/moderation-epoch-07/readme.md)
+
+FastAPI chạy một lượt S1 trước khi nhận yêu cầu. Post giữ `UNKNOWN` nếu phiên bản không khớp (`MODEL_VERSION_MISMATCH`), dữ liệu dự đoán sai hợp đồng (`INVALID_PREDICTION`) hoặc không nhận được phản hồi có thể đọc (`AI_UNAVAILABLE`). Entity ghi rõ phiên bản cho mỗi lần tạo hoặc sửa. Giữ mặc định SQL của migration 007 để không thay đổi cơ sở dữ liệu cũ.
+
+## Nghiệm thu epoch 7
+
+Ngày 30/12/2026, tại mã nền `49434db` cùng bản vá cục bộ, AI Service đạt 124/124 ca, gồm 4 ca kiểm duyệt. Hai lần nạp cho kết quả giống nhau trên cả 7 câu. Gateway đạt 19/19, Flutter 3/3, Post 20/20 gồm hai ca gọi mô hình thật. Kiểm thử mới bao gồm biên điểm đầy đủ, CLEAN 0,99 về UNKNOWN, sai phiên bản, phản hồi v1 sau v2 và quyền đọc khi AI đang chờ. Lần live đầu có một lỗi duyệt tay sau 3,197 giây. Chạy lại đạt, sau đó đã bổ sung suy luận khởi động và chạy lại đạt 20/20, giữ thời hạn ba giây.
+
+| Ca trên Pixel 9 Android 17 | Kết quả trong cả hai lượt |
+|---|---|
+| S1–S7 | Gửi qua PostCommentsSheet với phiên Auth thật. PostgreSQL lưu đúng 14/14 phiên bản mô hình và `auto-v2`. Bạn bè thấy S1, S5 và thêm S2 khi mở rộng. ALL của bạn bè trả 403. Chủ bài mở riêng S3, S6. S4 dưới ngưỡng và S7 bị cắt chỉ hiện với tác giả |
+| T1–T3 | Sửa S1 thành S2 tăng contentVersion lên 2. Gửi lại cùng requestId chỉ tạo một dòng. Hai trả lời CLEAN và một UNKNOWN cho ra hai trang cho bạn bè với limit 1. Cả ba vai trò nhận 404 khi mở chuỗi bị ẩn hoặc xóa |
+| T4 | Khi dừng FastAPI, DB giữ UNKNOWN / AI_UNAVAILABLE. Khởi động lại mất 19,839 và 17,806 giây. Câu mới và câu sửa sau phục hồi nhận CLEAN |
+| T5 | API từ chối trắng và 1.001 ký tự với 400. 1.000 emoji được lưu và giữ UNKNOWN / TRUNCATED |
+
+Mỗi lượt đạt 32/32 mốc. Lượt hai dùng PID mới của cả năm dịch vụ. S1 mất 452 và 817 ms từ nhấn gửi tới UI cập nhật. Trung vị của 12 lần S2–S7 là 408 ms. Đây là số đo debug trên một máy, chưa đủ để ước lượng p95 sản phẩm. Bộ kiểm thử tạo trước tài khoản và bài FRIENDS bằng SQL, đăng nhập rồi mở thẳng màn bình luận. T2, T3 và các phép đo bổ sung qua API dùng HTTP client của Flutter trên Android. Lần đầu bộ kiểm thử không ghi nhận yêu cầu gửi câu tiếp theo sau S1. Sau khi đăng ký bàn phím thử và xác nhận ô nhập, đã chạy đủ hai lượt liên tiếp, dọn về 218 bài và 0 bình luận mỗi lần.
+
+Hồ sơ cục bộ `D:\PTPM_HDV\models\loccoc-hsd-v1.0\reports\visobert-local-10e-01\demo-e07-20261230-175348-973\report\index.md` gồm 30 ảnh, hai video, ma trận API và DB đã lọc. 41 câu thử thách tổng hợp đã có dự đoán, chưa có hai người gán nhãn. S6 có thể là lời chê ảnh bị phạt nhầm. Chỉ kết luận về phạm vi demo và [test ngoại tuyến](vihsd-loccoc.md#loccoc-hsd-v10).
+
+## Lịch sử triển khai a11680d4 và auto-v1
 
 ### 1. Có mô hình chạy được tại máy demo
 
@@ -86,14 +111,14 @@ Chạy lại từ `ai-service` bằng `python -m scripts.evaluate_moderation_pol
 
 1. Flutter gửi yêu cầu tạo hoặc sửa qua [API bình luận](post-comments.md). Post kiểm tra quyền, dùng lại bản ghi khi yêu cầu tạo có cùng `requestId` và lưu phiên bản nội dung mới ở `UNKNOWN` với lý do `AI_PENDING`.
 2. Sau khi lưu, Post gọi nội bộ `POST /api/v1/moderation/predict`. AI trả nhãn dự đoán, ba xác suất, `model_version` và cờ `truncated`.
-3. Post chỉ áp dụng kết quả cho đúng phiên bản còn hiệu lực. Với đầu vào nguyên vẹn, `CLEAN` cần điểm ít nhất 0,99, còn `OFFENSIVE` và `HATE` cần ít nhất 0,90. Kết quả đạt ngưỡng nhận trạng thái `APPROVED` và mức hiển thị tương ứng.
+3. Post chỉ áp dụng kết quả cho đúng phiên bản còn hiệu lực. Với đầu vào nguyên vẹn, điểm của nhãn dự đoán phải đạt ngưỡng tương ứng, `CLEAN 0.80`, `OFFENSIVE 0.72` hoặc `HATE 0.78`. Kết quả đạt ngưỡng nhận trạng thái `APPROVED` và mức hiển thị tương ứng.
 4. Điểm thấp, đầu vào bị cắt hoặc AI lỗi hay quá hạn giữ bình luận ở `UNKNOWN` với lý do tương ứng là `LOW_CONFIDENCE`, `TRUNCATED` hoặc `AI_UNAVAILABLE`. Nếu Post dừng trước khi ghi kết quả, bản ghi giữ `AI_PENDING`. Flutter hiện “Bình luận chưa được hiển thị” cho tác giả.
 
 Áp dụng các migration theo thứ tự trong [hợp đồng API bình luận](post-comments.md). [Migration 007](../../post-service/migrations/007-auto-comment-moderation.sql) chuyển các bản còn chờ từ luồng cũ sang `UNKNOWN` với lý do `LEGACY_PENDING`. Cấu hình `MODERATION_MODEL_DIR` trên AI theo [hướng dẫn chạy mô hình](../../ai-service/README.md) và `POST_AI_SERVICE_URL` cùng thông tin xác thực nội bộ trên Post. [ADR-031](../adr/ADR-031-comment-moderation.md)
 
 ### 3. Phạm vi hiển thị
 
-Post áp dụng mức hiển thị do `auto-v1` xác định cho từng phiên bản. Bảng dưới đây mô tả những gì người xem khác tác giả thấy khi có quyền xem bài.
+Post áp dụng mức hiển thị do chính sách kiểm duyệt xác định cho từng phiên bản. Bảng dưới đây mô tả những gì người xem khác tác giả thấy khi có quyền xem bài.
 
 | Mức hiển thị | Mặc định | **Xem bình luận có thể gây khó chịu** | Chủ bài chọn **Xem tất cả** |
 | --- | --- | --- | --- |
@@ -104,7 +129,10 @@ Post áp dụng mức hiển thị do `auto-v1` xác định cho từng phiên b
 
 - [x] Post kiểm tra quyền xem bài và vai trò chủ bài, lọc trước phân trang, đếm trả lời và mở luồng con. Các chế độ vẫn tôn trọng thao tác ẩn và xóa.
 - Tác giả có thể xem bình luận `UNKNOWN` của mình nếu còn truy cập được chuỗi. Với `HATE`, chủ bài mở từng bình luận để đọc.
-- [ ] Kiểm tra tạo, trả lời, sửa, gửi lại cùng `requestId`, kết quả AI của bản cũ đến muộn, ẩn và xóa. Nội dung bình luận có giới hạn 1.000 ký tự Unicode và mô hình có giới hạn 128 token. Đầu vào bị cắt khi suy luận giữ `UNKNOWN`.
+- [x] Kiểm tra tạo, trả lời, sửa, gửi lại cùng `requestId`, ẩn và xóa qua các bài kiểm thử Post. Đầu vào bị cắt khi suy luận giữ `UNKNOWN`. [Phạm vi kiểm tra](#kiểm-tra-lại-trên-nhánh-hiện-tại--30122026)
+- [x] Kiểm thử riêng tình huống phản hồi AI của phiên bản cũ đến sau khi phiên bản mới đã lưu. Post đã kiểm tra `contentVersion` trước khi ghi kết quả. Ca từ chối quyết định duyệt tay trên phiên bản cũ đã có trong bài kiểm thử API.
+
+Nội dung bình luận có giới hạn 1.000 ký tự Unicode và mô hình có giới hạn 128 token.
 
 ### Kiểm thử trên database demo · 29/12/2026
 
@@ -114,7 +142,7 @@ Database `posts` của Compose LocCoc có 218 bài tại thời điểm sao lưu
 
 Bài kiểm thử tích hợp chạy trên Pixel 9 giả lập (Android 17), dùng màn bình luận Flutter, Auth, Gateway, Post, PostgreSQL demo và FastAPI thật. Bạn bè thấy đúng DEFAULT/EXPANDED và API từ chối ALL. Chủ bài xem HATE trong ALL sau khi mở từng bình luận. UNKNOWN hiện riêng với tác giả. Trong lúc tạm dừng tiến trình FastAPI, tác giả gửi bình luận qua giao diện Android và PostgreSQL lưu UNKNOWN với lý do AI_UNAVAILABLE. Bạn bè và chủ bài đều không thấy. Sau khi FastAPI hoạt động lại, tác giả sửa nội dung và bản đủ ngưỡng CLEAN hiện với bạn bè. Đã dọn tài khoản, bài viết và cấu hình Android tạm. Số bài có sẵn trong database demo vẫn là 218.
 
-### 4. Nghiệm thu trên máy trình bày
+### 4. Nghiệm thu trên máy trình bày (lịch sử auto-v1)
 
 Chuẩn bị một bài viết bạn bè và các tài khoản chủ bài, người viết bình luận và bạn bè. Ghi dự đoán thực tế khi chạy thử câu mẫu. Kiểm tra cả ba phạm vi tự động và một bình luận UNKNOWN.
 
@@ -183,11 +211,34 @@ Các xác suất lấy từ kết quả ViSoBERT đã lưu trong PostgreSQL khi 
 | Đồ ngu! | 0,0033 | 0,0892 | 0,9075 | `HATE` |
 | Ảnh hơi tối, mình chưa thích lắm | 0,9746 | 0,0133 | 0,0120 | `UNKNOWN / LOW_CONFIDENCE` |
 
-#### Khởi động lại để trình bày
+#### Khởi động lại để trình bày (lịch sử auto-v1)
 
 1. Khởi động PostgreSQL và Redis cho môi trường demo. Xác nhận Post đã áp dụng migration 004–007. Dùng `POST_DB_DDL_AUTO=validate` để phát hiện schema lệch khi khởi động.
-2. Khởi động Auth, User, Post, FastAPI và Gateway với cấu hình demo. FastAPI dùng `MODERATION_MODEL_DIR` trỏ tới checkpoint cục bộ, cùng cấu hình xác thực nội bộ với Post. Giữ `POST_COMMENT_MANUAL_REVIEW_ENABLED=false` để dùng `auto-v1`. [Cấu hình và smoke test FastAPI](../../ai-service/README.md)
+2. Khởi động Auth, User, Post, FastAPI và Gateway với cấu hình demo. FastAPI dùng `MODERATION_MODEL_DIR` trỏ tới checkpoint cục bộ, cùng cấu hình xác thực nội bộ với Post. `POST_COMMENT_MANUAL_REVIEW_ENABLED=false` chọn chính sách tự động của bản đang chạy. [Cấu hình và smoke test FastAPI](../../ai-service/README.md)
 3. Chờ Gateway và FastAPI trả 200 từ `/health`. Mở Android với Gateway của demo, dùng tài khoản tác giả gửi “Ảnh đẹp quá”, rồi kiểm tra tài khoản bạn bè thấy bình luận ở chế độ mặc định. Khi cần chạy kịch bản gián đoạn, dừng đúng tiến trình FastAPI demo, kiểm tra `UNKNOWN / AI_UNAVAILABLE`, khởi động lại FastAPI, rồi gửi một bình luận mới.
+
+### Kiểm tra lại trên nhánh hiện tại · 30/12/2026
+
+| Phạm vi | Kết quả |
+| --- | --- |
+| Post | 13/13 trên `PostCommentApiTests`, `PostCommentAutomaticModerationTests` và `CommentReviewerAccessTests`. Gồm hai ca gọi FastAPI cục bộ nạp checkpoint demo thật với `TEST_LIVE_MODERATION=true` |
+| Gateway | 19/19 trong `business-routing.e2e-spec.ts`, gồm định tuyến duyệt bình luận |
+| Flutter | 3/3 trong `post_comments_test.dart`, gồm mở bảng bình luận, tạo và trả lời, chế độ của bạn bè và chủ bài |
+| FastAPI | Ca kiểm tra scope và tình huống chưa nạp mô hình đạt. Smoke test với checkpoint cục bộ đạt qua hai lần nạp và xác nhận cờ cắt đầu vào |
+
+Các bài kiểm thử Post của đợt này dùng H2. Đã đối chiếu log của hai lượt nghiệm thu Android ngày 29/12 và xác nhận tệp video dự phòng của lượt hai. Docker Desktop chưa chạy khi kiểm tra lại, nên trạng thái Compose và PostgreSQL ở ngày 30/12 chưa được xác minh trực tiếp.
+
+## Thử nghiệm Colab sau Phase 4
+
+Lượt gốc ViHSD đã xuất checkpoint epoch 2. Nhánh train tiếp bằng ViHSD đạt Macro-F1 dev cao nhất ở epoch 6. Tại cùng 1.714 CLEAN hiển thị, epoch 2 để lọt 44 OFFENSIVE và 46 HATE, còn epoch 6 để lọt 58 và 50. [Mốc đối chiếu và dữ liệu đã rà](vihsd-loccoc.md#thử-nghiệm-từ-epoch-2)
+
+Lượt ViHSD + v2/v3 với 4.520 câu tổng hợp đã hoàn tất. Epoch 4 tốt nhất trong lượt này để lọt 100 vi phạm trên dev, so với 90 ở epoch 2. Cả test và unseen đều tăng số vi phạm lọt khi dùng ngưỡng đã khóa. Hồ sơ riêng của v2 có kết quả chạy thử quy trình với mô hình nhỏ. [Kết quả và phạm vi còn mở](vihsd-loccoc.md#kết-quả-lượt-vihsd--v2v3)
+
+Đợt bổ sung đầu gồm 800 OFFENSIVE, 600 HATE và 120 CLEAN khó. Dùng quy ước ViHSD về đối tượng bị công kích. Đã kiểm tra UTF-8, phân bố nhãn, độ dài và trùng nội dung trong lô cũng như với cả ba tập gốc. [Phân tích và cách dùng](vihsd-loccoc.md)
+
+[Notebook gốc](../../ai-service/notebooks/visobert_vihsd_colab.ipynb) dùng train ViHSD để học và dev để chọn epoch theo Macro-F1. Loại khỏi dev các câu trùng với train sau khi bỏ khoảng trắng hai đầu. Giữ ngưỡng OFFENSIVE/HATE ở 0,90. Chọn ngưỡng CLEAN trên dev theo số mẫu sạch được hiển thị với giới hạn số vi phạm lọt, gồm HATE ở cả chế độ mặc định và mở rộng, so với `auto-v1`.
+
+So sánh trên toàn bộ ViHSD test để đối chiếu Phase 4, báo cáo thêm phần test có nội dung chưa gặp trong train/dev và tập LocCoc có nhãn nếu được cung cấp. Đo riêng checkpoint mới ở ngưỡng gốc và ở ngưỡng chọn từ dev. Chỉ đề xuất thay thế khi hiện thêm bình luận sạch và số vi phạm lọt cùng các chỉ số HATE đều không tăng. Tệp ZIP dùng cho đánh giá ngoại tuyến.
 
 ## Sau khi demo ổn định, chuẩn bị đúng hai nội dung thuyết trình
 
