@@ -5,8 +5,11 @@ accept or cancel, then publish. The existing local filters and caption remain.
 
 Mobile sends a normalized PNG to authenticated `POST /posts/photos/enhance` with
 `requestId`, `imageBase64`, `filterId`. Post resolves IAM identity before calling
-the existing multipart `/ai/images/enhance`. Only handwritten_diary and
-subject_sticker are allowed. Response is `{imageBase64, mimeType}`; it creates no
+the existing multipart `/ai/images/enhance`. Allowed IDs are `handwritten_diary`,
+`subject_sticker`, `film_vintage`, `anime_illustration`, `watercolor_painting`,
+and `cinematic_night`. The four new styles preserve the subject, faces and
+identity and add no logo or watermark. Unknown IDs are rejected before billing.
+The response is `{imageBase64, mimeType}` and creates no
 post or S3 object. Mobile decodes the result and existing publishing renders PNG.
 
 Each explicit generation uses a UUID. A durable attempt row is inserted before

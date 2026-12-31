@@ -25,8 +25,9 @@ class FeedController extends ChangeNotifier {
       _commentCounts[post.id] ?? post.commentCount;
 
   void updateCommentCount(FeedPost post, int count) {
-    if (_disposed || commentCount(post) == count || !_items.contains(post))
+    if (_disposed || commentCount(post) == count || !_items.contains(post)) {
       return;
+    }
     _commentCounts[post.id] = count;
     _notify();
   }

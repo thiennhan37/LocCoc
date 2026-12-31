@@ -1,3 +1,7 @@
+## Hợp nhất Post và kiểm duyệt bình luận · 31/12/2026
+
+PR #19 bổ sung bộ lọc chỉnh ảnh AI, chọn ảnh từ thư viện khi thiết bị thiếu camera và tải ảnh bài viết trong chat bằng phiên đăng nhập. Post dùng cổng `8089`, AI dùng `8087`. Cấu hình `POST_SERVICE_URL` của cả Gateway và Chat mặc định trỏ tới `http://127.0.0.1:8089`.
+
 ## Kiểm duyệt bình luận v3 · cập nhật 30/12/2026
 
 **Kiểm duyệt bình luận dùng LocCoc-HSD v1.2 epoch 2 và `auto-v4`.** `npm run start:ai` tự chọn `ai-service/models/loccoc-hsd-v1.2/epoch-02/checkpoint` khi chưa cấu hình `MODERATION_MODEL_DIR`. Post áp dụng `CLEAN ≥ 0.80`, `OFFENSIVE ≥ 0.72`, `HATE ≥ 0.78`. OFFENSIVE và kết quả dưới ngưỡng với `P(HATE) < 0.10` cần xác nhận để đăng ở chế độ mở rộng. HATE và kết quả dưới ngưỡng còn lại được giữ lại. Tác giả có thể gửi yêu cầu xem xét theo đúng phiên bản nội dung. PostgreSQL của Post cần migration 008. [Đặc tả bình luận](docs/specs/post-comments.md)
@@ -6,7 +10,7 @@
 
 **Nghiệm thu ngày 30/12.** Hai lượt Pixel 9 Android 17 qua Gateway và PostgreSQL đạt 32/32 mốc mỗi lượt. Post 20/20 gồm cả hai ca live, Gateway 19/19, Flutter 3/3, FastAPI 4/4 ca kiểm duyệt. Đã đối chiếu 218 bài và 0 bình luận sau dọn. Hồ sơ `D:\PTPM_HDV\models\loccoc-hsd-v1.0\reports\visobert-local-10e-01\demo-e07-20261230-175348-973\report\index.md` có video, ảnh, bảng điểm và báo cáo. Chưa có đánh giá trên người dùng thật. [Biên bản và giới hạn](docs/specs/comment-moderation-v3.md#nghiệm-thu-epoch-7) · [Hướng dẫn](docs/guides/moderation-epoch-07/readme.md)
 
-**Mốc lịch sử auto-v1.** Phase 1–4 đã hoàn thành cho bản demo trước. Mã tích hợp nằm ở commit `49434db` trên nhánh cục bộ `feature/comment-moderation`, chưa có trên `origin/main`. Nhánh `origin/data/comment-moderation-v2` chứa hai CSV và hai notebook cho thí nghiệm từ epoch 2. [Đặc tả và nghiệm thu](docs/specs/comment-moderation-v3.md) · [ADR-031](docs/adr/ADR-031-comment-moderation.md)
+**Mốc lịch sử auto-v1.** Phase 1–4 đã hoàn thành cho bản demo trước. Commit `49434db` ghi lại phiên bản đầu trên nhánh `feature/comment-moderation`. Nhánh `origin/data/comment-moderation-v2` chứa hai CSV và hai notebook cho thí nghiệm từ epoch 2. [Đặc tả và nghiệm thu](docs/specs/comment-moderation-v3.md) · [ADR-031](docs/adr/ADR-031-comment-moderation.md)
 
 **LocCoc-HSD v1.0 đã hoàn thành 10 epoch trên GTX 1650.** Lượt `visobert-local-10e-01` khởi tạo từ ViSoBERT pretrained. Epoch 7 được chọn với 116/855 vi phạm lọt khi hiện 1.669/1.854 CLEAN trên validation. Test 5.994 câu đạt Macro-F1 73,78%, hiện 4.116/4.555 CLEAN và lọt 316/1.439 vi phạm. Thư mục `D:\PTPM_HDV\models\loccoc-hsd-v1.0` có bản chạy, đủ checkpoint và AdamW, báo cáo và ZIP mô hình. [Kết quả và dữ liệu](docs/specs/vihsd-loccoc.md#loccoc-hsd-v10) · [Notebook local](ai-service/notebooks/visobert_loccoc_hsd_v1_local_10epochs.ipynb) · [Notebook Colab](ai-service/notebooks/visobert_loccoc_hsd_v1_10epochs.ipynb)
 

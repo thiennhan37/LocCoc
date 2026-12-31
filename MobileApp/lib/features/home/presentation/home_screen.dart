@@ -28,6 +28,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   bool get _shouldUseCamera => _tab == 0 && !_covered && !_sheetOpen;
 
+  bool get _isResumed {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -57,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_sheetOpen) return;
     if (state == AppLifecycleState.resumed && _shouldUseCamera) {
       unawaited(_camera.start());
     } else if (state != AppLifecycleState.resumed) {
@@ -130,9 +136,7 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
     _sheetOpen = false;
-    if (mounted &&
-        _shouldUseCamera &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+    if (mounted && _shouldUseCamera && _isResumed) {
       unawaited(_camera.start());
     }
   }
@@ -140,6 +144,23 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _captureAndEdit() async {
     await _camera.capture();
     if (mounted && _camera.photo != null) await _editPhoto();
+  }
+
+  Future<void> _pickFromGalleryAndEdit() async {
+    _sheetOpen = true;
+    try {
+      await _camera.pickFromGallery();
+    } finally {
+      _sheetOpen = false;
+    }
+    if (!mounted) return;
+    if (_camera.photo != null) {
+      await _editPhoto();
+    } else if (_shouldUseCamera && _isResumed) {
+      unawaited(_camera.start());
+    } else if (!_isResumed) {
+      unawaited(_camera.stop());
+    }
   }
 
   Future<void> _editPhoto() async {
@@ -154,8 +175,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (!mounted) return;
     _sheetOpen = false;
     _covered = false;
-    if (_shouldUseCamera &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+    if (_shouldUseCamera && _isResumed) {
       unawaited(_camera.start());
     }
     _camera.retake();
@@ -499,8 +519,30 @@ class _HomeScreenState extends State<HomeScreen>
                             ),
                           ),
                           const SizedBox(height: 16),
+                          if (_camera.status == CameraStatus.unavailable) ...[
+                            FilledButton.icon(
+                              key: const ValueKey('camera-gallery-fallback'),
+                              onPressed: _camera.busy
+                                  ? null
+                                  : _pickFromGalleryAndEdit,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: _coral,
+                                foregroundColor: _ink,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 10,
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.photo_library_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Chọn ảnh từ thư viện'),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
                           TextButton(
-                            onPressed: _camera.start,
+                            onPressed: _camera.busy ? null : _camera.start,
                             style: TextButton.styleFrom(
                               foregroundColor: _coral,
                             ),

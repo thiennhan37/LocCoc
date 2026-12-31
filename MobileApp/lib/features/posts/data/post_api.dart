@@ -4,6 +4,15 @@ import 'dart:typed_data';
 import '../../../core/network/api_client.dart';
 
 class PostApi {
+  static const _enhancementFilters = {
+    'handwritten_diary',
+    'subject_sticker',
+    'film_vintage',
+    'anime_illustration',
+    'watercolor_painting',
+    'cinematic_night',
+  };
+
   Future<Uint8List> enhancePhoto({
     required String requestId,
     required Uint8List png,
@@ -19,7 +28,7 @@ class PostApi {
     }
     if (png.isEmpty ||
         png.length > 5 * 1024 * 1024 ||
-        !['handwritten_diary', 'subject_sticker'].contains(filterId)) {
+        !_enhancementFilters.contains(filterId)) {
       throw const ApiException('Ảnh hoặc kiểu sửa không hợp lệ.');
     }
     // Refresh on this unpaid IAM read, never replay a paid generation request.

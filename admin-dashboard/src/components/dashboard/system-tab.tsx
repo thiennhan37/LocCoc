@@ -140,7 +140,7 @@ export function SystemTab({ services, onRefresh, isRefreshing }: SystemTabProps)
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
             </div>
             <p className="text-[11px] text-slate-500 mt-1">IAM (Auth & User Database)</p>
-            <div className="mt-2 text-xs font-mono text-slate-400">Port: 5432</div>
+            <div className="mt-2 text-xs font-mono text-slate-400">Host port: 5433</div>
           </div>
 
           <div className="rounded-xl bg-slate-900/60 p-4 border border-slate-800">
@@ -149,7 +149,7 @@ export function SystemTab({ services, onRefresh, isRefreshing }: SystemTabProps)
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
             </div>
             <p className="text-[11px] text-slate-500 mt-1">Admin & Payment Databases</p>
-            <div className="mt-2 text-xs font-mono text-slate-400">Port: 3306</div>
+            <div className="mt-2 text-xs font-mono text-slate-400">Host port: 3307</div>
           </div>
 
           <div className="rounded-xl bg-slate-900/60 p-4 border border-slate-800">

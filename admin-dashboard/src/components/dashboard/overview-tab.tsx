@@ -343,7 +343,7 @@ export function OverviewTab({
 
           <div className="space-y-2.5 my-4">
             <div className="flex items-center justify-between text-xs p-2 rounded-lg bg-slate-900/60 border border-slate-800">
-              <span className="text-slate-300">API Gateway :3000</span>
+              <span className="text-slate-300">API Gateway :8080</span>
               <span className="text-emerald-400 font-medium">8ms latency</span>
             </div>
             <div className="flex items-center justify-between text-xs p-2 rounded-lg bg-slate-900/60 border border-slate-800">

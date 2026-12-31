@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -135,4 +136,74 @@ void main() {
       );
     }
   });
+
+  test(
+    'postImage sends Bearer Authorization header, supports preview=true, and refreshes on 401',
+    () async {
+      const mediaId = '11111111-1111-4111-8111-111111111111';
+      const mediaKey = '/posts/media/$mediaId';
+      final pngBytes = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);
+      final seenRequests = <http.Request>[];
+      var refreshes = 0;
+
+      final users = UserApiClient(
+        session: session,
+        refreshSession: (current) async {
+          refreshes++;
+          return AuthSession.fromJson({
+            ...current.toJson(),
+            'accessToken': 'fresh-token',
+          });
+        },
+        auth: AuthApiClient(
+          baseUrl: 'http://localhost:8080',
+          httpClient: MockClient((request) async {
+            seenRequests.add(request);
+            if (request.headers['Authorization'] == 'Bearer old') {
+              return http.Response('', 401);
+            }
+            if (request.url.path == '/users/me') {
+              return json({'id': 'me'});
+            }
+            return http.Response.bytes(
+              pngBytes,
+              200,
+              headers: {
+                'content-type': request.url.queryParameters['preview'] == 'true'
+                    ? 'image/jpeg'
+                    : 'image/png',
+              },
+            );
+          }),
+        ),
+      );
+      final api = ChatApi(users);
+
+      final full = await api.postImage(mediaKey);
+      expect(full, pngBytes);
+      expect(refreshes, 1);
+      expect(seenRequests.first.url.path, '/posts/media/$mediaId');
+      expect(seenRequests.first.url.queryParameters, isEmpty);
+      expect(seenRequests.first.headers['Authorization'], 'Bearer old');
+      expect(seenRequests.last.url.path, '/posts/media/$mediaId');
+      expect(seenRequests.last.headers['Authorization'], 'Bearer fresh-token');
+
+      seenRequests.clear();
+      final preview = await api.postImage(mediaKey, preview: true);
+      expect(preview, pngBytes);
+      expect(seenRequests.single.url.path, '/posts/media/$mediaId');
+      expect(seenRequests.single.url.queryParameters, {'preview': 'true'});
+      expect(
+        seenRequests.single.headers['Authorization'],
+        'Bearer fresh-token',
+      );
+
+      seenRequests.clear();
+      await expectLater(
+        api.postImage('https://evil.example/steal'),
+        throwsA(isA<FormatException>()),
+      );
+      expect(seenRequests, isEmpty);
+    },
+  );
 }

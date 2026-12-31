@@ -34,9 +34,13 @@ c:/HDV/LocCoc/
 ├── docs/                        # Tài liệu kiến trúc & Đặc tả kỹ thuật
 │   ├── adr/                     # Architectural Decision Records (ADR-001 -> ADR-004)
 │   └── specs/                   # Technical Specifications (Payment, Admin, Auth)
-├── api-gateway/                 # NestJS Gateway (Helmet, CORS, Rate Limit, Proxying - Port 3000)
-├── auth-service/                # NestJS Auth & JWT Management (Port 3001)
-├── user-service/                # NestJS User Profile & Identity (Port 3002)
+├── api-gateway/                 # NestJS Gateway (Helmet, CORS, Rate Limit, Proxying - Port 8080)
+├── auth-service/                # NestJS Auth & JWT Management (Port 8000)
+├── user-service/                # NestJS User Profile & Identity (Port 8081)
+├── post-service/                # Java Posts & Moments (Port 8089)
+├── chat-service/                # NestJS Chat & Socket.IO (Port 8083)
+├── notification-service/        # NestJS Notifications (Port 8084)
+├── ai-service/                  # Python Image Enhancement & Search (Port 8087)
 ├── admin-service/               # Spring Boot 3 Admin & Tier Management (Port 8086, MySQL admin_db)
 ├── payment-service/             # Spring Boot 3 PayOS VietQR & Webhook (Port 8085, MySQL payment_db)
 ├── libs/common/                 # NestJS Common security guards, filters, decorators

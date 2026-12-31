@@ -92,9 +92,18 @@ to legacy GEMINI_API_KEY or GOOGLE_API_KEY. No additional live calls are schedul
 ## Image enhancement
 
 `POST /ai/images/enhance` retains multipart `image` + `filterId` and binary response.
-Filters: `handwritten_diary` (white diary overlay / short Vietnamese comments) and
-`subject_sticker` (transparent PNG with white subject outline). Python does not
-persist the generated image; upload results through Java Post to publish them.
+Choose one fixed filter ID.
+
+| Filter ID | Effect |
+| --- | --- |
+| `handwritten_diary` | White diary overlay with short Vietnamese comments |
+| `subject_sticker` | Transparent PNG with a white subject outline |
+| `film_vintage` | Warm 35 mm print with fine film grain |
+| `anime_illustration` | Hand-drawn linework and cel shading |
+| `watercolor_painting` | Transparent washes on textured paper |
+| `cinematic_night` | Deep blue nighttime lighting with warm highlights |
+
+Python does not persist the generated image. Upload results through Java Post to publish them.
 
 Configure in ignored `ai-service/.env` (not root `.env`):
 
@@ -140,9 +149,11 @@ may use temporary spooled files, closed after the request; no business record or
 persistent image is written by enhancement.
 
 From root, `npm run start:ai`, `npm run dev:ai` and `npm run test:ai` use the Python
-venv on Windows or Linux. The `moments` Compose profile already builds the same
-Python image, so no second image runtime/container is required. Port 8082 is
-retired. See [unified deployment guide](../docs/specs/unified-ai.md).
+service venv on Windows or Linux. The launcher reads `PORT` (or legacy
+`AI_SERVICE_PORT`) from the process environment first, then `ai-service/.env`,
+defaulting to 8087. The `moments` Compose profile builds the same Python image.
+Java Post serves `/posts` and `/moments` on 8089.
+[Unified deployment guide](../docs/specs/unified-ai.md)
 
 ### Kiểm duyệt bình luận · LocCoc-HSD v1.2, epoch 2
 
@@ -160,7 +171,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8087 --no-access-log
 
 `npm run start:ai` và `npm run dev:ai` chạy từ thư mục gốc, dùng `ai-service/.venv` và tự chọn `ai-service/models/loccoc-hsd-v1.2/epoch-02/checkpoint/` khi thư mục có sẵn và chưa đặt `MODERATION_MODEL_DIR` trong môi trường hoặc `ai-service/.env`. Git bỏ qua checkpoint. Lệnh `npm run test:ai` bỏ qua bước tự chọn. [Trình khởi động](../scripts/start-ai.mjs)
 
-Endpoint nội bộ `POST /api/v1/moderation/predict` nhận JSON `{"text":"Ảnh đẹp quá"}`, service token và actor JWT có scope `moderation`. Mô hình đọc nguyên văn đầu vào với tokenizer cục bộ, trả ba xác suất, nhãn có xác suất lớn nhất, phiên bản và cờ `truncated` nếu vượt 128 token tính cả token đặc biệt. Post quyết định hiển thị theo `auto-v3` với ngưỡng `CLEAN 0.80`, `OFFENSIVE 0.72` và `HATE 0.78`. FastAPI trả HTTP 503 khi chưa nạp checkpoint và từ chối khởi động nếu thư mục đã cấu hình sai.
+Endpoint nội bộ `POST /api/v1/moderation/predict` nhận JSON `{"text":"Ảnh đẹp quá"}`, service token và actor JWT có scope `moderation`. Mô hình đọc nguyên văn đầu vào với tokenizer cục bộ, trả ba xác suất, nhãn có xác suất lớn nhất, phiên bản và cờ `truncated` nếu vượt 128 token tính cả token đặc biệt. Post quyết định hiển thị theo `auto-v4` với ngưỡng `CLEAN 0.80`, `OFFENSIVE 0.72` và `HATE 0.78`. FastAPI trả HTTP 503 khi chưa nạp checkpoint và từ chối khởi động nếu thư mục đã cấu hình sai. [Chính sách hiển thị](../docs/specs/post-comments.md)
 
 Khi khởi động với checkpoint, FastAPI chạy thử “Ảnh đẹp quá” và kiểm tra nhãn CLEAN cùng cờ không cắt trước khi nhận yêu cầu. Việc đọc trọng số lần đầu diễn ra bên ngoài thời hạn ba giây của Post. `/health` chỉ báo tiến trình đang chạy.
 
