@@ -6,7 +6,7 @@ The former Nest image runtime is merged into Python `ai-service`. See
 | Runtime | Port | Responsibility |
 | --- | --- | --- |
 | Python ai-service | 8087 | Enhancement module and internal embeddings/Qdrant search |
-| Java post-service | 8089 | Social posts, private Moments, S3/ACL and indexing/erasure jobs |
+| Java post-service | 8082 | Social posts, private Moments, S3/ACL and indexing/erasure jobs |
 | Nest chat-service | 8083 | Conversations/messages |
 
 Gateway AI_SERVICE_URL and Java POST_AI_SERVICE_URL both target Python (:8087).

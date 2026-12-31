@@ -14,15 +14,15 @@ Ngày đối chiếu mã nguồn: 2026-11-13, nhánh `chat-service`. Tất cả 
 | Payment | [openapi.yaml](../../payment-service/openapi.yaml) | `http://localhost:8085` | `/payments/*`, `/subscriptions/*`; health trực tiếp |
 | Admin | [openapi.yaml](../../admin-service/openapi.yaml) | `http://localhost:8086` | `/admin/*` |
 | Nest gateway | [openapi.yaml](../../api-gateway/openapi.yaml) | `http://localhost:8080` | Health và probe; proxy các prefix nghiệp vụ |
-| Spring gateway | [openapi.yaml](../../api-gateway-spring/openapi.yaml) | `http://localhost:8080` | Health; proxy các prefix IAM và Post |
+| Spring gateway | [openapi.yaml](../../api-gateway-spring/openapi.yaml) | `http://localhost:8080` | Health và probe; proxy các prefix nghiệp vụ |
 
-Java Post/Moments dùng cổng 8089, Bearer bắt buộc; xem [hợp đồng và hướng dẫn hiện tại](../specs/unified-post-moments.md).
+Java Post/Moments dùng cổng 8082, Bearer bắt buộc; xem [hợp đồng và hướng dẫn hiện tại](../specs/unified-post-moments.md).
 
 Nest gateway proxy `/posts`, `/moments`, `/auth`, `/users`, `/ai`, `/chat`, `/notifications`, `/admin`, `/payments`, `/subscriptions`. Import file của service cần gọi rồi giữ nguyên path và đặt URL về `http://localhost:8080`. Không thêm `/api`. Riêng `/internal/*` và health riêng của service phải dùng URL trực tiếp.
 
 Hai file gateway mô tả các operation do chính gateway sở hữu, kèm danh mục đặc tả downstream trong `x-service-openapi`. Muốn có request login/profile/payment trong Bruno, import thêm file tương ứng; metadata không tự nhập các file con.
 
-Spring gateway proxy `/posts`, `/moments`, `/auth`, `/users`, `/admin`, `/payments`, `/subscriptions`. Hai gateway là phương án thay thế, cùng mặc định port 8080; đổi port nếu cần chạy đồng thời. Spring gateway chuẩn hóa lỗi thành `{code,message,result:null}` nên error body khác với gọi trực tiếp hoặc qua Nest gateway.
+Spring gateway proxy `/ai`, `/chat`, `/notifications`, `/posts`, `/moments`, `/auth`, `/users`, `/admin`, `/payments`, `/subscriptions`. Hai gateway là phương án thay thế, cùng mặc định port 8080; đổi port nếu cần chạy đồng thời. Spring gateway chuẩn hóa lỗi thành `{code,message,result:null}` nên error body khác với gọi trực tiếp hoặc qua Nest gateway.
 
 ## Import vào Bruno
 
@@ -68,8 +68,8 @@ Các file được đối chiếu controller/DTO, service trả dữ liệu, gua
 
 ## Kiểm tra cấu hình local trước khi chạy
 
-- Compose hiện cung cấp PostgreSQL, Redis và Kafka; chưa có MySQL. Admin/Payment mặc định cần MySQL tại `127.0.0.1:3307`, với database và user riêng. Khởi động Compose không đủ để hai Java service kết nối được database này. Payment còn cần credential PayOS thật trước khi kiểm tra thanh toán.
+- Compose cung cấp PostgreSQL (5433), Redis (6379), Kafka (9092) và MySQL (3307). Admin và Payment dùng hai database riêng trên MySQL.
 - Tên database trong file mẫu là giá trị mặc định. Volume PostgreSQL cũ có thể dùng tên khác, ví dụ `auth`/`user` thay vì `accounts`/`users`. Service phải dùng đúng database và credential đã tồn tại. Đổi password trong root env không đổi password role đang lưu trong volume.
-- Các Nest service đọc env riêng; AI và hai Java service đọc root env theo loader hiện có. Khi sửa cấu hình, khởi động lại service để đọc giá trị mới. Dùng URL base nội bộ không có `/` cuối, ví dụ `AUTH_SERVICE_URL=http://127.0.0.1:8000`, vì một số client hiện nối trực tiếp với `/internal/...`.
+- Các Nest service và Python AI đọc env riêng. Các Java service có thể đọc root env. Khi sửa cấu hình, khởi động lại service để đọc giá trị mới. Dùng URL base nội bộ không có `/` cuối, ví dụ `AUTH_SERVICE_URL=http://127.0.0.1:8000`, vì một số client hiện nối trực tiếp với `/internal/...`.
 - Notification cần role/database riêng và migration trong [hướng dẫn setup](../specs/notification/setup-and-learning.md). Nếu chỉ test inbox, đặt `FCM_ENABLED=false` trong env local; bật push khi `GOOGLE_APPLICATION_CREDENTIALS` trỏ tới file server credential hợp lệ. File mẫu hoặc một đường dẫn chưa tồn tại không đủ để khởi động FCM.
 - Health200 của Gateway/AI/Chat xác nhận tiến trình tương ứng. Để kiểm tra luồng có auth, Auth phải chạy ở URL đã cấu hình; gateway có thể vẫn trả health200 trong khi route được bảo vệ trả503 vì Auth đã dừng. Khởi động thành công không xác nhận đã gửi ảnh Gemini, thanh toán PayOS hoặc giao push FCM thật.

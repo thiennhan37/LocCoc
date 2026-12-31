@@ -11,7 +11,7 @@ const collection = {
     _collection_link: "https://go.postman.co/collection/51140638-23671109-2ce5-4552-8fa5-d69a95990a32?source=collection_link"
   },
   variable: [
-    { key: "gatewayUrl", value: "http://localhost:3000", type: "string" },
+    { key: "gatewayUrl", value: "http://localhost:8080", type: "string" },
     { key: "email", value: "user@example.com", type: "string" },
     { key: "password", value: "StrongPassword2026!", type: "string" },
     { key: "phone", value: "+84901234567", type: "string" },

@@ -138,7 +138,7 @@ for (const item of items) {
 
     // Call POST /moments
     const capturedAt = new Date(Date.now() - item.hoursAgo * 3600 * 1000).toISOString();
-    const createRes = await fetch('http://127.0.0.1:8089/moments', {
+    const createRes = await fetch('http://127.0.0.1:8082/moments', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -160,7 +160,7 @@ for (const item of items) {
     console.log(`  Created moment: ${momentId}`);
 
     // Call PUT /moments/:id/image
-    const uploadRes = await fetch(`http://127.0.0.1:8089/moments/${momentId}/image`, {
+    const uploadRes = await fetch(`http://127.0.0.1:8082/moments/${momentId}/image`, {
       method: 'PUT',
       headers: {
         'Authorization': `Bearer ${token}`,

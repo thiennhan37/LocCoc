@@ -11,7 +11,7 @@ import { TiersTab } from "@/components/dashboard/tiers-tab";
 import { PaymentsTab } from "@/components/dashboard/payments-tab";
 import { AuditTab } from "@/components/dashboard/audit-tab";
 import { SystemTab } from "@/components/dashboard/system-tab";
-import { AdminApi } from "@/lib/api-client";
+import { AdminApi, API_BASE_URL } from "@/lib/api-client";
 import { UserStatus, SubscriptionTier } from "@/types/admin";
 import { toast } from "sonner";
 
@@ -94,7 +94,7 @@ export default function AdminDashboardPage() {
     setUseLiveApi((prev) => {
       const next = !prev;
       if (next) {
-        toast.info("Đã chuyển sang chế độ Live Gateway (http://localhost:3000)", {
+        toast.info(`Đã chuyển sang chế độ Live Gateway (${API_BASE_URL})`, {
           description: "Nếu Gateway chưa chạy, hệ thống sẽ tự động fallback sang Mock Data an toàn.",
         });
       } else {

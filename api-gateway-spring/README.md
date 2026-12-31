@@ -19,7 +19,7 @@ Tự đọc `.env` tại thư mục hiện tại hoặc thư mục cha; biến m
 | `/auth` | `AUTH_SERVICE_URL` | `http://127.0.0.1:8000` |
 | `/users` | `USER_SERVICE_URL` | `http://127.0.0.1:8081` |
 | `/notifications` | `NOTIFICATION_SERVICE_URL` | `http://127.0.0.1:8084` |
-| `/posts`, `/moments` | `POST_SERVICE_URL` | `http://127.0.0.1:8089` |
+| `/posts`, `/moments` | `POST_SERVICE_URL` | `http://127.0.0.1:8082` |
 | `/chat` | `CHAT_SERVICE_URL` | `http://127.0.0.1:8083` |
 | `/ai` | `AI_SERVICE_URL` | `http://127.0.0.1:8087` |
 | `/admin` | `ADMIN_SERVICE_URL` | `http://127.0.0.1:8086` |

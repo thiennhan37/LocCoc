@@ -25,7 +25,7 @@ const fields = {
   USER_SERVICE_URL: Joi.string()
     .uri({ scheme: ["http", "https"] })
     .default("http://127.0.0.1:8081"),
-  POST_SERVICE_URL: Joi.string().uri({ scheme: ['http', 'https'] }).default('http://127.0.0.1:8089'),
+  POST_SERVICE_URL: Joi.string().uri({ scheme: ['http', 'https'] }).default('http://127.0.0.1:8082'),
   CHAT_SERVICE_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
     .default('http://127.0.0.1:8083'),

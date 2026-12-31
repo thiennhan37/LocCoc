@@ -14,7 +14,7 @@ info:
     /ai, /chat, /notifications, /posts, /moments và query string. Các handler wildcard cần đường dẫn
     con (ví dụ /auth/login); riêng /notifications cũng có handler cho prefix gốc.
     Upstream mặc định: auth 8000, users 8081, AI 8087, chat 8083, notification 8084,
-    payment/subscriptions 8085, admin 8086, moments/posts 8089 (Java Post). URL có thể đổi bằng biến cấu hình service.
+    payment/subscriptions 8085, admin 8086, moments/posts 8082 (Java Post). URL có thể đổi bằng biến cấu hình service.
     /internal không được proxy. AI dùng raw streaming để giữ multipart/binary;
     các service còn lại dùng JSON request forwarding, giữ status/body từ upstream.
     Lỗi kết nối upstream trước khi gửi response trả 502 với message Upstream service unavailable.
@@ -38,6 +38,10 @@ servers:
     description: NestJS gateway (GATEWAY_PORT mặc định)
 security: []
 x-service-openapi:
+  - service: post-service
+    prefixes: [/posts, /moments]
+    upstreamDefault: http://127.0.0.1:8082
+    urlEnvironment: POST_SERVICE_URL
   - service: auth-service
     file: ../auth-service/openapi.yaml
     prefixes: [/auth]

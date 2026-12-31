@@ -6,5 +6,5 @@ POST /posts (application/json), no token. Required: ownerId (UUID), mediaKey (no
 
 DELETE /posts/{id}?ownerId={uuid}, no token. Returns 204 for matching owner including repeat deletion, 404 for unknown ID or other owner. Soft deletion retains metadata and does not delete media storage objects. Invalid JSON, UUID, media type, missing fields or invalid sizes return 400 with ApiResponse(code,message,result), matching api-gateway-spring. Unexpected errors return a generic 500 without database details.
 
-Service default port 8087. Gateway prefixes: /posts and /posts/**; POST_SERVICE_URL defaults to http://localhost:8087. Client-provided identity is development-only, not proof of ownership. No user existence check or user database coupling.
+Service default port 8082. Gateway prefixes: /posts and /posts/**; POST_SERVICE_URL defaults to http://127.0.0.1:8082. Client-provided identity is development-only, not proof of ownership. No user existence check or user database coupling.
 

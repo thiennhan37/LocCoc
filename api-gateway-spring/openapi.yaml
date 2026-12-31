@@ -8,15 +8,12 @@ info:
     đường dẫn. Cổng GATEWAY_PORT mặc định 8080; môi trường có thể ghi đè.
     Đây là gateway thay thế, không chạy đồng thời cùng cổng với NestJS gateway.
 
-    Chỉ proxy các prefix /auth, /users, /admin, /payments, /subscriptions, /posts, /moments (bao gồm
-    prefix gốc và đường dẫn con), giữ nguyên path/query. Không có prefix /api.
-    Không có route /ai, /chat, /notifications hoặc /internal trong phiên bản hiện tại.
-    Upstream mặc định: auth localhost:8000, users localhost:8081, admin localhost:8086,
-    payments/subscriptions localhost:8085, moments/posts localhost:8089 (Java Post); có thể đổi bằng biến cấu hình service.
-
-    Spring gateway không xác minh JWT hoặc tài khoản/phiên tại gateway; chuyển
-    Authorization xuống downstream để service thực thi chính sách xác thực của mình.
-    Health public. Khác với NestJS gateway, không có echo/error probe hoặc limiter AI.
+    Proxy giữ nguyên path/query cho /auth (8000), /users (8081), /posts và
+    /moments (8082), /chat (8083), /notifications (8084), /payments và
+    /subscriptions (8085), /admin (8086), /ai (8087). Không thêm prefix /api.
+    Các upstream mặc định dùng 127.0.0.1 và có thể đổi bằng biến cấu hình.
+    Socket.IO kết nối trực tiếp tới Chat trên 8083. Không proxy /internal.
+    Xem README của gateway về kiểm tra phiên và giới hạn riêng của từng route.
     Giữ nguyên body/status thành công của upstream. Mọi lỗi upstream HTTP >=400 được
     thay body bằng {code, message, result:null}, giữ status HTTP của upstream và chỉ
     chuyển tiếp các error header Retry-After, WWW-Authenticate, Allow, Set-Cookie.
@@ -25,7 +22,7 @@ info:
     Mỗi request proxy dùng chung limiter Redis theo IP kết nối: mặc định
     RATE_LIMIT_MAX=100 trong RATE_LIMIT_TTL_MS=60000. Health không qua limiter.
     Vượt giới hạn trả HTTP429/code1103/Retry-After; Redis lỗi trả HTTP503/code1105.
-    Giới hạn request/response proxy mặc định GATEWAY_MAX_BODY_BYTES=1048576 (1 MiB),
+    Giới hạn request/response proxy mặc định GATEWAY_MAX_BODY_BYTES=8388608 (8 MiB),
     tương ứng lỗi 413/code1102 hoặc 502/code1107. Kết nối upstream mặc định 3000 ms,
     tổng thời gian upstream mặc định 10000 ms, cấu hình qua GATEWAY_CONNECT_TIMEOUT_MS
     và GATEWAY_REQUEST_TIMEOUT_MS. Timeout trả 504/code1106; lỗi kết nối trả 502/code1104.
@@ -35,25 +32,44 @@ servers:
     description: Spring gateway (GATEWAY_PORT mặc định)
 security: []
 x-service-openapi:
+  - service: post-service
+    prefixes: [/posts, /moments]
+    upstreamDefault: http://127.0.0.1:8082
+    urlEnvironment: POST_SERVICE_URL
   - service: auth-service
     file: ../auth-service/openapi.yaml
     prefixes: [/auth]
-    upstreamDefault: http://localhost:8000
+    upstreamDefault: http://127.0.0.1:8000
     urlEnvironment: AUTH_SERVICE_URL
   - service: user-service
     file: ../user-service/openapi.yaml
     prefixes: [/users]
-    upstreamDefault: http://localhost:8081
+    upstreamDefault: http://127.0.0.1:8081
     urlEnvironment: USER_SERVICE_URL
+  - service: ai-service
+    file: ../ai-service/openapi.yaml
+    prefixes: [/ai]
+    upstreamDefault: http://127.0.0.1:8087
+    urlEnvironment: AI_SERVICE_URL
+  - service: chat-service
+    file: ../chat-service/openapi.yaml
+    prefixes: [/chat]
+    upstreamDefault: http://127.0.0.1:8083
+    urlEnvironment: CHAT_SERVICE_URL
+  - service: notification-service
+    file: ../notification-service/openapi.yaml
+    prefixes: [/notifications]
+    upstreamDefault: http://127.0.0.1:8084
+    urlEnvironment: NOTIFICATION_SERVICE_URL
   - service: admin-service
     file: ../admin-service/openapi.yaml
     prefixes: [/admin]
-    upstreamDefault: http://localhost:8086
+    upstreamDefault: http://127.0.0.1:8086
     urlEnvironment: ADMIN_SERVICE_URL
   - service: payment-service
     file: ../payment-service/openapi.yaml
     prefixes: [/payments, /subscriptions]
-    upstreamDefault: http://localhost:8085
+    upstreamDefault: http://127.0.0.1:8085
     urlEnvironment: PAYMENT_SERVICE_URL
 x-proxy-error-schema: '#/components/schemas/ApiError'
 tags:

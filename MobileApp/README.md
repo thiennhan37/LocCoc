@@ -49,7 +49,7 @@ flutter run
 
 ## API configuration
 
-URL: lib/core/constants/api_constants.dart. Default Android Emulator: http://10.0.2.2:8080. Start PostgreSQL, Redis, Auth Service and gateway. For a physical phone on the same Wi-Fi use flutter run --dart-define=API_BASE_URL=http://YOUR_PC_LAN_IP:8080 and allow port 8080 through the firewall. Android debug permits local HTTP; production must use HTTPS. Refresh/logout and persistent secure token storage are not implemented.
+URL: lib/core/constants/api_constants.dart. Android debug uses http://127.0.0.1:8080 via ADB reverse. Socket.IO defaults to http://10.0.2.2:8083 on the emulator. For a USB phone, use `adb reverse tcp:8083 tcp:8083` and `--dart-define=CHAT_SOCKET_URL=http://127.0.0.1:8083`. Start PostgreSQL, Redis, Auth Service and gateway. For a physical phone on the same Wi-Fi use flutter run --dart-define=API_BASE_URL=http://YOUR_PC_LAN_IP:8080 and allow port 8080 through the firewall. Android debug permits local HTTP; production must use HTTPS. Refresh/logout and persistent secure token storage are not implemented.
 
 
 ## Service APIs
@@ -164,7 +164,7 @@ Có 5 filter, thêm chữ tối đa 200 ký tự và chụp lại. Ảnh xuất 
 Khi gửi lỗi editor giữ ảnh và cho thử lại, không tạo trùng bài.
 Owner lấy từ AuthSession của Home hiện tại.
 
-Chạy PostgreSQL container, post-service cổng 8087 và một gateway cổng 8080.
+Chạy PostgreSQL container, post-service cổng 8082 và một gateway cổng 8080.
 API tập trung trong lib/core/constants/api_constants.dart.
 Android USB hoặc emulator: adb reverse tcp:8080 tcp:8080, rồi flutter run.
 Nếu dùng Wi-Fi: flutter run --dart-define=API_BASE_URL=http://<IP-LAN-máy-tính>:8080.
@@ -174,4 +174,4 @@ Nếu dùng Wi-Fi: flutter run --dart-define=API_BASE_URL=http://<IP-LAN-máy-t�
 
 Home hiển thị bài thật của bạn và bạn bè accepted. Đăng xong tự làm mới và cuộn tới feed. Cuộn gần cuối tải trang tiếp; kéo xuống làm mới để cập nhật thứ tự.
 Ảnh phải tải thành công, hiện ít nhất 50% trong 1 giây liên tục ở Home đang hoạt động mới ghi nhận đã xem. Trạng thái lưu server; bài đã xem chuyển cuối ở lượt tải mới, không nhảy khi đang đọc.
-Cần auth-service 8000, user-service 8081, post-service 8087 và gateway 8080. Chế độ demo chỉ hiện lời mời đăng nhập.
+Cần auth-service 8000, user-service 8081, post-service 8082 và gateway 8080. Chế độ demo chỉ hiện lời mời đăng nhập.

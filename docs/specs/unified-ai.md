@@ -21,7 +21,7 @@ No live Gemini calls are needed for automated verification.
 
 1. Install the pinned `ai-service/requirements-dev.txt` into its existing venv,
    or rebuild the existing Python image (`docker compose --profile moments build ai-service`).
-2. Stop the former enhancement process on 8082 if it is running. Do not run the
+2. Reserve 8082 for Java Post and 8087 for Python AI. Do not run the
    old Node runtime alongside the merged image API. The code has been retired;
    ignored local build files are archived under `logs/retired-ai-enhancement-*`.
 3. Preserve local secrets. The Node runtime formerly read root `.env`; configure
@@ -33,11 +33,11 @@ No live Gemini calls are needed for automated verification.
    until the operator chooses a budget. Redis outage also prevents calls.
 5. In `api-gateway/.env`, set `AI_SERVICE_URL=http://127.0.0.1:8087` and the same
    `AI_SERVICE_TOKEN` as Python. Root env values are not Gateway's local env.
-   Existing ignored Gateway configs pointing at 8082 need this explicit change.
+   Set `POST_SERVICE_URL=http://127.0.0.1:8082` in Gateway and Chat.
    Java's `POST_AI_SERVICE_URL` and actor capability remain unchanged.
 6. Start `npm run start:ai`, or use `docker compose --profile moments up -d --build`.
-   Restart the Nest Gateway. Calls retain `/ai/images/enhance`. Spring Gateway
-   still lacks the AI route; its feature parity remains a separate task.
+   Restart the configured gateway after changing its environment. Both gateways
+   forward `/ai/images/enhance` to the Python service.
 
 Current image endpoint is the public Gateway MVP with IP throttling. Python
 requires service authentication; internal embedding also requires actor scope.

@@ -15,7 +15,7 @@ describe("moment gateway contract", () => {
       .mockReset()
       .mockResolvedValue(new Response('{"items":[]}', { status: 200 }));
     const config = {
-      POST_SERVICE_URL: "http://posts:8089",
+      POST_SERVICE_URL: "http://posts:8082",
       MOMENT_SERVICE_URL: "http://obsolete-moments:8088",
       CORS_ORIGINS: "https://app.test",
     };
@@ -45,7 +45,7 @@ describe("moment gateway contract", () => {
       .send({ query: "biển" })
       .expect(200);
     const [url, init] = upstream.mock.calls[0]!;
-    expect(String(url)).toBe("http://posts:8089/moments/search");
+    expect(String(url)).toBe("http://posts:8082/moments/search");
     const headers = init!.headers as Headers;
     expect(headers.get("authorization")).toBe("Bearer user");
     expect(headers.has("x-service-token")).toBe(false);
@@ -53,7 +53,7 @@ describe("moment gateway contract", () => {
   });
   it('preserves the Moments root and query through the shared Post upstream', async () => {
     await request(app.getHttpServer()).get('/moments?limit=10').expect(200);
-    expect(String(upstream.mock.calls[0]![0])).toBe('http://posts:8089/moments?limit=10');
+    expect(String(upstream.mock.calls[0]![0])).toBe('http://posts:8082/moments?limit=10');
   });
   it("forwards upload bytes with 10 MiB cap and never exposes legacy AI APIs", async () => {
     const path = "/moments/11111111-1111-4111-8111-111111111111/image";
@@ -63,7 +63,7 @@ describe("moment gateway contract", () => {
       .set("content-type", "image/jpeg")
       .send(bytes)
       .expect(200);
-    expect(String(upstream.mock.calls[0]![0])).toBe(`http://posts:8089${path}`);
+    expect(String(upstream.mock.calls[0]![0])).toBe(`http://posts:8082${path}`);
     expect(Buffer.from(upstream.mock.calls[0]![1]!.body as Uint8Array)).toEqual(
       bytes,
     );

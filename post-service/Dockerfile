@@ -8,5 +8,5 @@ WORKDIR /app
 RUN groupadd --gid 10001 loccoc && useradd --uid 10001 --gid loccoc --no-create-home loccoc
 COPY --from=build /build/target/post-service-0.0.1-SNAPSHOT.jar /app/post-service.jar
 USER 10001:10001
-EXPOSE 8089
+EXPOSE 8082
 ENTRYPOINT ["java","-jar","/app/post-service.jar"]

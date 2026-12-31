@@ -184,7 +184,7 @@ services:
       - path: ./post-service/.env
         required: false
     environment:
-      POST_PORT: 8089
+      POST_PORT: 8082
       POST_DB_URL: jdbc:postgresql://db:5432/${POST_DB_NAME:-posts}
       POST_DB_USER: ${POST_DB_USER:-postgres}
       POST_DB_PASSWORD: ${POST_DB_PASSWORD:-postgres}
@@ -198,7 +198,7 @@ services:
       POST_S3_SECRET_KEY: ${POST_S3_SECRET_KEY:-${MEDIA_S3_SECRET_KEY:-}}
       KAFKA_BROKERS: kafka:19092
     ports:
-      - "127.0.0.1:8089:8089"
+      - "127.0.0.1:8082:8082"
     depends_on:
       db:
         condition: service_healthy

@@ -149,6 +149,7 @@ may use temporary spooled files, closed after the request; no business record or
 persistent image is written by enhancement.
 
 From root, `npm run start:ai`, `npm run dev:ai` and `npm run test:ai` use the Python
-venv on Windows or Linux. The `moments` Compose profile already builds the same
-Python image, so no second image runtime/container is required. Port 8082 is
-retired. See [unified deployment guide](../docs/specs/unified-ai.md).
+service venv. The launcher reads `PORT` (or legacy `AI_SERVICE_PORT`) from the
+process environment first, then `ai-service/.env`, defaulting to 8087.
+The `moments` Compose profile builds the same Python image. Java Post uses 8082
+for `/posts` and `/moments`. See the [unified deployment guide](../docs/specs/unified-ai.md).

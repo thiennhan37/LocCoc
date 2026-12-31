@@ -80,7 +80,7 @@ describe('AI gateway configuration after merging main', () => {
   it('routes Moments and posts together and enhancement to unified Python AI', () => {
     expect(validateGatewayEnvironment(gatewayInput)).toMatchObject({
       AI_SERVICE_URL: 'http://127.0.0.1:8087',
-      POST_SERVICE_URL: 'http://127.0.0.1:8089',
+      POST_SERVICE_URL: 'http://127.0.0.1:8082',
     });
     expect(SERVICE_ROUTES.moments.urlConfigKey).toBe('POST_SERVICE_URL');
     expect(SERVICE_ROUTES.posts.urlConfigKey).toBe('POST_SERVICE_URL');

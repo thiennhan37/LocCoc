@@ -5,7 +5,7 @@ tag and place matching. Python normalizes only visual queries into English;
 translation failures retain metadata-only search. See
 [query routing](../docs/specs/moments/english-query-fuzzy-caption.md).
 
-`post-service` is the sole owner of social posts, private gallery/search, S3 images and durable indexing/erasure jobs. Port **8089**. Both gateways forward `/posts` and `/moments` here; the Nest Moments runtime has been retired.
+`post-service` is the sole owner of social posts, private gallery/search, S3 images and durable indexing/erasure jobs. Port **8082**. Both gateways forward `/posts` and `/moments` here; the Nest Moments runtime has been retired.
 
 Start with [the deployment, migration and verification guide](../docs/specs/unified-post-moments.md) and [ADR-019](../docs/adr/ADR-019-unified-post-moments.md).
 
