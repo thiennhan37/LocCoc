@@ -80,6 +80,37 @@ def test_image_contract_preserved_without_semantic_dependencies(fmt, mime):
     redis.aclose.assert_awaited_once()
 
 
+@pytest.mark.parametrize(
+    "filter_id,style",
+    [
+        ("film_vintage", "film grain"),
+        ("anime_illustration", "anime"),
+        ("watercolor_painting", "watercolor"),
+        ("cinematic_night", "night"),
+    ],
+)
+def test_full_frame_filter_sends_matching_prompt_without_sticker_processing(filter_id, style):
+    app, provider, _ = app_fixture()
+    provider.enhance.return_value = image("JPEG")
+    with TestClient(app) as client:
+        result = upload(client, filter_id=filter_id)
+    assert result.status_code == 200
+    assert result.headers["content-type"] == "image/jpeg"
+    assert result.content == image("JPEG")
+    provider.enhance.assert_awaited_once_with(image(), "image/png", PROMPTS[filter_id], False)
+    assert style in PROMPTS[filter_id].lower()
+
+
+def test_unknown_filter_rejected_before_quota_or_provider():
+    app, provider, redis = app_fixture()
+    with TestClient(app) as client:
+        result = upload(client, filter_id="film_vintage_custom")
+    assert result.status_code == 400
+    assert result.json()["code"] == "INVALID_REQUEST"
+    redis.eval.assert_not_awaited()
+    provider.enhance.assert_not_awaited()
+
+
 @pytest.mark.parametrize("headers", [{}, {"x-service-token": "spoof"}, {"Authorization": "Bearer spoof"}])
 def test_authentication_precedes_multipart_and_provider(headers):
     app, provider, redis = app_fixture()

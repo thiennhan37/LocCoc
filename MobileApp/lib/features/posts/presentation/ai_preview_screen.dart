@@ -154,6 +154,10 @@ class _AiPreviewScreenState extends State<AiPreviewScreen> {
                         for (final entry in const {
                           'handwritten_diary': 'Nhật ký viết tay',
                           'subject_sticker': 'Sticker chủ thể',
+                          'film_vintage': 'Phim cổ điển',
+                          'anime_illustration': 'Minh họa anime',
+                          'watercolor_painting': 'Tranh màu nước',
+                          'cinematic_night': 'Đêm điện ảnh',
                         }.entries)
                           ChoiceChip(
                             label: Text(entry.value),

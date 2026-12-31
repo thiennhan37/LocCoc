@@ -92,9 +92,18 @@ to legacy GEMINI_API_KEY or GOOGLE_API_KEY. No additional live calls are schedul
 ## Image enhancement
 
 `POST /ai/images/enhance` retains multipart `image` + `filterId` and binary response.
-Filters: `handwritten_diary` (white diary overlay / short Vietnamese comments) and
-`subject_sticker` (transparent PNG with white subject outline). Python does not
-persist the generated image; upload results through Java Post to publish them.
+Choose one fixed filter ID.
+
+| Filter ID | Effect |
+| --- | --- |
+| `handwritten_diary` | White diary overlay with short Vietnamese comments |
+| `subject_sticker` | Transparent PNG with a white subject outline |
+| `film_vintage` | Warm 35 mm print with fine film grain |
+| `anime_illustration` | Hand-drawn linework and cel shading |
+| `watercolor_painting` | Transparent washes on textured paper |
+| `cinematic_night` | Deep blue nighttime lighting with warm highlights |
+
+Python does not persist the generated image. Upload results through Java Post to publish them.
 
 Configure in ignored `ai-service/.env` (not root `.env`):
 
