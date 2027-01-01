@@ -5,7 +5,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>LocCoc cần chọn ảnh đại diện và ảnh bìa từ thư viện của bạn.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>LocCoc dùng camera để chụp ảnh đại diện hoặc ảnh bìa khi bạn yêu cầu.</string>
+	<string>LocCoc cần quyền truy cập camera để chụp, chia sẻ khoảnh khắc với bạn bè cũng như cập nhật ảnh đại diện hoặc ảnh bìa khi bạn yêu cầu.</string>
 	<key>UIBackgroundModes</key>
 	<array><string>remote-notification</string></array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
@@ -43,8 +43,6 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
-	<string>LocCoc cần camera để bạn chụp và chia sẻ khoảnh khắc với bạn bè.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

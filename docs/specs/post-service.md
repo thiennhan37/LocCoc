@@ -1,10 +1,16 @@
-# Post API
+# API bài viết và kỷ niệm
 
-Implementation checklist: DTO/entity -> repository -> transactional service -> controller/error responses -> gateway routes -> HTTP integration tests -> README/context.
+`post-service` chạy mặc định ở cổng 8089. Hai Gateway chuyển tiếp `/posts` và `/moments` qua `POST_SERVICE_URL`. Ứng dụng gửi Bearer token qua Gateway. Post xác minh tài khoản và quyền truy cập hiện tại. [Hướng dẫn triển khai](unified-post-moments.md)
 
-POST /posts (application/json), no token. Required: ownerId (UUID), mediaKey (nonblank, <=500), mediaType (0=image, 1=video). Optional: thumbKey (<=500), caption (<=200), width and height (positive integers). Returns 201, Location: /posts/{id}, and metadata including generated id and createdAt. Media keys are opaque storage identifiers; service does not fetch or upload them.
+| API | Hành vi |
+| --- | --- |
+| `POST /posts/photos` | Đăng ảnh xã hội với quyền `FRIENDS`. Gửi `requestId`, `ownerId`, `imageBase64` và `caption` tùy chọn. Có thể gửi lại cùng nội dung và `requestId` khi mất phản hồi. |
+| `GET /posts/feed` | Lấy bài còn khả dụng cho người xem, phân trang theo cursor. Có thể lọc theo `ownerId`. |
+| `GET /posts/media/{id}` | Đọc ảnh khi còn quyền xem bài. Mặc định trả PNG. `preview=true` trả JPEG xem trước. |
+| `DELETE /posts/{id}` | Chủ bài xóa bài. Post đánh dấu metadata đã xóa và đưa việc dọn ảnh, chỉ mục vào hàng đợi. |
+| `/posts/{postId}/comments` | Đọc, tạo và quản lý bình luận trên bài xã hội. [Hợp đồng bình luận](post-comments.md) |
+| `/posts/{id}/reaction`, `/posts/{id}/reactions` và `/posts/{id}/seen` | Quản lý cảm xúc và ghi nhận lượt xem. [Tương tác bài viết](post-interactions.md) |
+| `POST /posts/photos/enhance` | Tạo bản xem trước chỉnh ảnh trước khi đăng. [Hợp đồng xem trước](post-ai-preview.md) |
+| `/moments` | Tạo, tải ảnh, duyệt, tìm kiếm và xóa kỷ niệm riêng tư. [Hướng dẫn Post và Moments](unified-post-moments.md) |
 
-DELETE /posts/{id}?ownerId={uuid}, no token. Returns 204 for matching owner including repeat deletion, 404 for unknown ID or other owner. Soft deletion retains metadata and does not delete media storage objects. Invalid JSON, UUID, media type, missing fields or invalid sizes return 400 with ApiResponse(code,message,result), matching api-gateway-spring. Unexpected errors return a generic 500 without database details.
-
-Service default port 8087. Gateway prefixes: /posts and /posts/**; POST_SERVICE_URL defaults to http://localhost:8087. Client-provided identity is development-only, not proof of ownership. No user existence check or user database coupling.
-
+`POST /posts` vẫn phục vụ client gửi metadata của media đã có. API yêu cầu Bearer token, xác minh `ownerId` theo phiên và trả `201 Created`. Luồng đăng ảnh Flutter dùng `POST /posts/photos`. [Trình sửa ảnh](photo-editor-local.md) · [Lưu trữ S3](post-s3-storage.md)

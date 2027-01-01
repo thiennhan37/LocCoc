@@ -54,10 +54,32 @@ describe.each([
     expect(init?.method).toBe('GET');
   });
 
+  it('forwards the admin-selected comment display level and bearer token', async () => {
+    const path = '/admin/comment-reviews/post-id/comment-id';
+    const decision = { version: 2, status: 'APPROVED', displayLevel: 'HATE' };
+    upstream.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await request(app.getHttpServer()).post(path).set('Authorization', 'Bearer reviewer').send(decision).expect(204);
+    const [url, init] = upstream.mock.calls[0];
+    expect(String(url)).toBe(admin + path);
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer reviewer');
+    expect(JSON.parse(String(init?.body))).toEqual(decision);
+  });
+
   it('returns 502 when Payment is unavailable', async () => {
     upstream.mockRejectedValueOnce(new Error('connection refused'));
     const response = await request(app.getHttpServer()).get('/payments/orders').expect(502);
     expect(response.body).toMatchObject({ statusCode: 502, message: 'Upstream service unavailable' });
+  });
+
+  it('forwards versioned comment moderation actions to Post', async () => {
+    const path = '/posts/post-id/comments/comment-id/moderation?view=EXPANDED';
+    const action = { contentVersion: 2, action: 'REQUEST_REVIEW' };
+    await request(app.getHttpServer()).put(path).set('Authorization', 'Bearer author').send(action).expect(200);
+    const [url, init] = upstream.mock.calls[0];
+    expect(String(url)).toBe('http://127.0.0.1:8089' + path);
+    expect(init?.method).toBe('PUT');
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer author');
+    expect(JSON.parse(String(init?.body))).toEqual(action);
   });
 });
 

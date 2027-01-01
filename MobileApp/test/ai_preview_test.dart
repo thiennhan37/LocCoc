@@ -24,6 +24,41 @@ class PreviewApi extends PostApi {
 }
 
 void main() {
+  for (final entry in const {
+    'Phim cổ điển': 'film_vintage',
+    'Minh họa anime': 'anime_illustration',
+    'Tranh màu nước': 'watercolor_painting',
+    'Đêm điện ảnh': 'cinematic_night',
+  }.entries) {
+    testWidgets('${entry.key} sends ${entry.value} only on generate', (
+      tester,
+    ) async {
+      final filters = <String>[];
+      final session = fixtures.apiFor((request) async {
+        if (request.url.path == '/users/me') {
+          return fixtures.json({'id': fixtures.session.user.id});
+        }
+        filters.add(jsonDecode(request.body)['filterId'] as String);
+        return fixtures.json({}, 503);
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AiPreviewScreen(source: sample, api: PostApi(session: session)),
+        ),
+      );
+      final chip = find.text(entry.key);
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(filters, isEmpty);
+      final generate = find.byKey(const ValueKey('generate-ai'));
+      await tester.ensureVisible(generate);
+      await tester.tap(generate);
+      await tester.pumpAndSettle();
+      expect(filters, [entry.value]);
+    });
+  }
+
   test('preview uses authenticated post route and does not publish', () async {
     var calls = 0;
     final session = fixtures.apiFor((r) async {

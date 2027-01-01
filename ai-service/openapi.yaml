@@ -61,7 +61,13 @@ paths:
                   format: binary
                 filterId:
                   type: string
-                  enum: [handwritten_diary, subject_sticker]
+                  enum:
+                    - handwritten_diary
+                    - subject_sticker
+                    - film_vintage
+                    - anime_illustration
+                    - watercolor_painting
+                    - cinematic_night
       responses:
         '200':
           description: Generated image bytes; sticker is always transparent PNG

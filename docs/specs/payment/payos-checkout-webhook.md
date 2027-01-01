@@ -9,7 +9,7 @@
 sequenceDiagram
     autonumber
     actor User as Client / Flutter App
-    participant GW as API Gateway (:3000)
+    participant GW as API Gateway (:8080)
     participant PS as Payment Service (:8085)
     participant DB as MySQL (payment_db)
     participant Redis as Redis (:6379)
@@ -51,8 +51,8 @@ sequenceDiagram
     "userId": "usr_test123",
     "tierCode": "PRO",
     "billingCycle": "MONTHLY",
-    "returnUrl": "http://localhost:3000/payment-success",
-    "cancelUrl": "http://localhost:3000/payment-cancel"
+    "returnUrl": "http://localhost:8080/payments/success",
+    "cancelUrl": "http://localhost:8080/payments/cancel"
   }
   ```
 - **Response**:

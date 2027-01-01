@@ -20,11 +20,20 @@ configureGateway(app);
 try {
   await app.listen(0,'127.0.0.1');
   const origin = await app.getUrl();
-  // Generate a known-good PNG via Python fixture-compatible image data (the image must fully decode).
+  // The fake provider echoes pixels, so include a green border for sticker removal.
   const { execFileSync } = await import('node:child_process');
   const python=process.platform==='win32' ? 'ai-service/.venv/Scripts/python.exe' : 'ai-service/.venv/bin/python';
-  const input=execFileSync(resolve(root,python),['-c',"from PIL import Image;import io,sys;b=io.BytesIO();Image.new('RGB',(8,8),(10,20,30)).save(b,'PNG');sys.stdout.buffer.write(b.getvalue())"],{cwd:root});
-  for (const filter of ['handwritten_diary','subject_sticker']) {
+  const input = execFileSync(resolve(root, python), ['-c', `
+from PIL import Image
+import sys
+image = Image.new('RGB', (8, 8), (0, 255, 0))
+image.paste((10, 20, 30), (2, 2, 6, 6))
+image.save(sys.stdout.buffer, 'PNG')
+`], { cwd: root });
+  for (const filter of [
+    'handwritten_diary', 'subject_sticker', 'film_vintage',
+    'anime_illustration', 'watercolor_painting', 'cinematic_night',
+  ]) {
     const body=new FormData();body.set('filterId',filter);body.set('image',new Blob([input],{type:'image/png'}),'photo.png');
     const response=await fetch(origin+'/ai/images/enhance',{method:'POST',body,headers:{'x-service-token':'spoof','x-ai-actor':'spoof'},signal:AbortSignal.timeout(10000)});
     assert.equal(response.status,200);assert.equal(response.headers.get('content-type'),'image/png');

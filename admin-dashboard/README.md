@@ -10,7 +10,7 @@ Run the dashboard on port `3001`:
 pnpm --dir admin-dashboard dev -- -p 3001
 ```
 
-`NEXT_PUBLIC_API_URL` defaults to `http://localhost:8080`. Override it only when the Gateway is listening elsewhere. Open [http://localhost:3001/login](http://localhost:3001/login).
+`NEXT_PUBLIC_API_URL` defaults to `http://localhost:8080`. Override it only when the Gateway is listening elsewhere. The command above opens [http://localhost:3001/login](http://localhost:3001/login). The standalone Next.js command defaults to [localhost:3000](http://localhost:3000); from the repository root, `npm run dev:dashboard` uses [localhost:3005](http://localhost:3005).
 
 ## Sign-in and session checks
 

@@ -374,7 +374,7 @@ export const MOCK_AUDIT_LOGS: AuditLogItem[] = [
 export const MOCK_SERVICES: ServiceHealth[] = [
   {
     name: "API Gateway (NestJS)",
-    port: 3000,
+    port: 8080,
     status: "UP",
     latencyMs: 8,
     uptime: "99.98%",
@@ -385,7 +385,7 @@ export const MOCK_SERVICES: ServiceHealth[] = [
   },
   {
     name: "Auth Service (NestJS)",
-    port: 3001,
+    port: 8000,
     status: "UP",
     latencyMs: 14,
     uptime: "99.95%",
@@ -396,7 +396,7 @@ export const MOCK_SERVICES: ServiceHealth[] = [
   },
   {
     name: "User Service (NestJS)",
-    port: 3002,
+    port: 8081,
     status: "UP",
     latencyMs: 12,
     uptime: "99.95%",

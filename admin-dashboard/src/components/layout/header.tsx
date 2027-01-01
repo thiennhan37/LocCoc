@@ -50,7 +50,7 @@ const TAB_TITLES: Record<TabKey, { title: string; subtitle: string }> = {
   },
   system: {
     title: "Trạng thái Hạ tầng Microservices",
-    subtitle: "Trạng thái health của dịch vụ và hạ tầng",
+    subtitle: "Gateway (8080), Auth (8000), User (8081), Admin (8086), Payment (8085); health checks chưa được tích hợp",
   },
 };
 

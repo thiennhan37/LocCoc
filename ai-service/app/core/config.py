@@ -12,6 +12,7 @@ class Settings(BaseSettings):
         env_file=_SERVICE_ENV_FILE, extra="ignore", hide_input_in_errors=True
     )
 
+    MODERATION_MODEL_DIR: Path | None = None
     IMAGE_ENHANCEMENT_ENABLED: bool = False
     GEMINI_API_KEY: SecretStr = SecretStr("")
     GEMINI_IMAGE_MODEL: str = ""
@@ -28,6 +29,9 @@ class Settings(BaseSettings):
     AI_ACTOR_SECRET: SecretStr = SecretStr("")
     GEMINI_EMBEDDING_MODEL: Literal["gemini-embedding-2"] = "gemini-embedding-2"
     QUERY_TRANSLATION_ENABLED: bool = True
+    IMAGE_DESCRIPTION_ENABLED: bool = True
+    GEMINI_DESCRIPTION_RPM: int = Field(default=5, ge=0, le=1000)
+    GEMINI_DESCRIPTION_DAILY_CAP: int = Field(default=20, ge=0)
     GEMINI_QUERY_TRANSLATION_MODEL: str = Field(default="gemini-3.1-flash-lite", min_length=1, max_length=120)
     EMBEDDING_DIM: Literal[768, 1536, 3072] = 768
     EMBEDDING_PROFILE_ID: str = ""
@@ -76,6 +80,10 @@ class Settings(BaseSettings):
             or url.path not in ("", "/")
         ):
             raise ValueError("QDRANT_URL must be an HTTP origin")
+        if self.MODERATION_MODEL_DIR and any(
+            len(secret.get_secret_value()) < 32 for secret in (self.AI_SERVICE_TOKEN, self.AI_ACTOR_SECRET)
+        ):
+            raise ValueError("Moderation requires service and actor secrets of at least 32 characters")
         if self.IMAGE_ENHANCEMENT_ENABLED:
             if (
                 not self.GEMINI_API_KEY.get_secret_value().strip()

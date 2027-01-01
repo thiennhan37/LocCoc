@@ -49,7 +49,7 @@ Vietnamese q/cursor search, graph projection, recommendations, privacy and mutua
 - Search ranks exact @username, name-match quality, then graph proximity. No
   tie-strength/contact upload. Recommendations prioritize 2-hop, filling sparse
   lists with 3-hop and connection-score ranking within each group.
-- Durable suggestion cooldowns: dismiss 90 days one-way, reject 30 days bilateral,
+- Durable suggestion cooldowns: dismiss 14 days one-way, reject 30 days bilateral,
   cancel 7 days bilateral, unfriend 30 days bilateral from the successful action.
   Search/manual invitations remain permitted; pending either way excludes suggestions.
   Blocking an existing friend also writes bilateral UNFRIEND feedback in the same
@@ -57,6 +57,12 @@ Vietnamese q/cursor search, graph projection, recommendations, privacy and mutua
   Dismiss changes only the viewer's cache/generation/refresh request. Pair actions
   and graph pair consumers prune participants' cached counterparts while preserving
   remaining candidates/TTL, then refresh through a prioritized leased queue.
+  Existing active dismissals are capped at 14 days from their original action time.
+- 2026-12-16. A worker can claim successive batches of three within one
+  refresh pass. Limit each pass to 20 batches and one second for starting
+  new batches. This bounds database traffic while removing the two-second
+  wait between batches during a burst of cache misses. Finish work already
+  leased before starting another batch or shutting down.
 - Initial configurable cache TTL is 10 minutes; graph-lag serving budget is
   30 seconds. Excessive lag or Redis failure shows recommendation maintenance.
   During Neo4j failure, unexpired Redis suggestions may serve within the freshness

@@ -77,9 +77,11 @@ quality, then graph proximity. Do not add tie-strength or address-book signals.
 
 Background computation prioritizes eligible 2-hop candidates and uses 3-hop
 candidates to fill sparse results; rank by connection score within each group.
-Fine weights remain engineering follow-ups. Capture rec:gen:{userId} before
-computing; Lua atomically compares the captured generation before publishing
-rec:{userId} with a configurable initial TTL of 10 minutes. Serve cached IDs through current PostgreSQL filters for
+The [ranking specification](adamic-adar-recommendations.md) describes the
+Common Neighbors baseline and the selectable Adamic–Adar versions. Capture
+`rec:gen:{userId}` before computing. Lua checks the captured generation and
+lock ownership before publishing to the active algorithm namespace with a
+configurable initial TTL of 10 minutes. Serve cached IDs through current PostgreSQL filters for
 self, accepted friendship, pending either direction, block either direction,
 account status/deletion/onboarding, recommendable, active dismissal/cooldown.
 No per-request synchronous graph traversal is implied by a cache miss.
@@ -168,7 +170,7 @@ Q2 remains separately implemented in [display-name-cooldown.md](display-name-coo
 | Q3 | Recommendable and mutual visibility default true for new/existing users; disabling recommendations still permits name/username search unless blocked. |
 | Q4 | Hide a hidden intermediary's identity and count contribution immediately at the final check. Target privacy hides the entire mutual section about that target across profile/search/suggestions, but does not prevent that user viewing permitted mutuals elsewhere. Authenticated eligible viewers only; blocked pairs return 404. Old ranking influence may remain until refresh. |
 | Q5 | Search: exact @username, name-match quality, graph proximity. No tie-strength/contact upload. Users without friends get search guidance and copy/share profile link plus QR. |
-| Q6 | Dismiss 90 days one way; reject 30 days both ways; cancel 7 days both ways; unfriend 30 days both ways. These suppress suggestions only; search/manual invitations remain available under existing authorization. Pending either way excludes suggestions. |
+| Q6 | Dismiss 14 days one way. Reject and unfriend suppress suggestions for 30 days both ways. Cancel suppresses suggestions for 7 days both ways. Search and manual invitations remain available under existing authorization. Pending either way excludes suggestions. |
 | Q7 | Initial configurable cache TTL 10 minutes and graph-lag budget 30 seconds. Excessive lag puts suggestions into temporary maintenance; TTL alone does not guarantee source-data freshness. |
 | Q8 | Neo4j/Redis failure: PostgreSQL text search remains available, mutual data hidden/unavailable. During Neo4j failure, unexpired Redis suggestions may serve only within the freshness budget and after final checks. Redis failure/excessive graph lag puts suggestions into maintenance. |
 | Q9 | Keep the Home top search bar; add a Friends tab with friends and suggestions, plus privacy settings and profile mutual list. Preserve existing username links. |
@@ -251,7 +253,7 @@ public results; recommendations/reasons cannot reveal who blocked whom.
 - Redis stale worker, lock expiry, generation key loss/restart, stampede, TTL miss;
   stale cache publication cannot bypass final PostgreSQL filters. Verify maintenance
   over the 30-second lag budget and that new cache TTL cannot disguise old source data.
-- Dismiss 90-day unilateral, reject/unfriend 30-day bilateral and cancel 7-day
+- Dismiss 14-day unilateral, reject/unfriend 30-day bilateral and cancel 7-day
   bilateral cooldown boundaries, durable feedback after Redis restart, and manual
   search/invitations remaining available. Prioritize 2-hop before 3-hop fill.
 - Hidden intermediary count/name/avatar/reason, block both ways, recommendable-only
@@ -275,6 +277,14 @@ persistent Flutter tab/pagination state. Refresh claims use short transactions;
 Neo4j/Redis computation runs outside PostgreSQL transactions. A request revision
 and lease token prevent a stale worker from deleting newer work. On-demand jobs
 outrank the periodic sweep; failed/locked computations are retried.
+
+Each two-second refresh tick can start up to 20 consecutive batches of
+three jobs within a one-second window after the sweep. Check graph health,
+projection freshness, Redis readiness and shutdown before each claim. Stop
+on an empty claim or an acknowledgement error. Wait for all acknowledgements
+in the current batch before releasing the worker. Verify with 50 concurrent
+cache misses per algorithm and both run orders. Target at least 48 ready
+pages in each group within the mobile retry schedule (2, 4 and 8 seconds).
 
 Blocking an existing friend also starts the bilateral UNFRIEND 30-day cooldown;
 repeated block does not extend it. Manual search/invitations remain available

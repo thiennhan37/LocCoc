@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 import 'dart:math' as math;
+import '../data/post_comment_api.dart';
 import '../data/post_reaction_api.dart';
 import 'post_actions.dart';
+import 'post_comments_sheet.dart';
 import 'package:flutter/material.dart';
 import '../application/feed_controller.dart';
 import '../data/feed_api.dart';
@@ -29,6 +31,7 @@ class FeedPages extends StatelessWidget {
     this.onPageChanged,
     this.selectedPage,
     this.reactions,
+    this.comments,
     this.onMessage,
     this.postHeader,
   });
@@ -39,6 +42,7 @@ class FeedPages extends StatelessWidget {
   final ValueChanged<int>? onPageChanged;
   final int? selectedPage;
   final PostReactionsRepository? reactions;
+  final PostCommentsRepository? comments;
   final Future<void> Function(FeedPost)? onMessage;
   final Widget? postHeader;
 
@@ -130,6 +134,7 @@ class FeedPages extends StatelessWidget {
                   active:
                       active && (selectedPage == null || selectedPage == page),
                   reactions: reactions,
+                  comments: comments,
                   onMessage: onMessage,
                   header: postHeader,
                 );
@@ -155,11 +160,13 @@ class _FeedCard extends StatefulWidget {
     required this.controller,
     required this.active,
     this.reactions,
+    this.comments,
     this.onMessage,
     this.header,
   });
   final FeedPost post;
   final PostReactionsRepository? reactions;
+  final PostCommentsRepository? comments;
   final Future<void> Function(FeedPost)? onMessage;
   final Widget? header;
   final FeedController controller;
@@ -425,6 +432,11 @@ class _FeedCardState extends State<_FeedCard> {
                             reactions: widget.reactions!,
                             active: widget.active,
                             onMessage: widget.onMessage,
+                            commentCount: widget.controller.commentCount(post),
+                            onComments:
+                                widget.comments != null && post.canComment
+                                ? _showComments
+                                : null,
                           ),
                         ),
                       ],
@@ -445,5 +457,23 @@ class _FeedCardState extends State<_FeedCard> {
     if (age.inHours > 0) return '${age.inHours} giờ';
     if (age.inMinutes > 0) return '${age.inMinutes} phút';
     return 'Vừa xong';
+  }
+
+  void _showComments() {
+    final comments = widget.comments;
+    if (comments == null) return;
+    final post = widget.post;
+    final controller = widget.controller;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => PostCommentsSheet(
+        postId: post.id,
+        comments: comments,
+        commentCount: controller.commentCount(post),
+        onCountChanged: (count) => controller.updateCommentCount(post, count),
+      ),
+    );
   }
 }

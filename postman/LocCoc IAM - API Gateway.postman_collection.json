@@ -2865,7 +2865,7 @@
                 "enhance"
               ]
             },
-            "description": "Gọi chỉnh sửa ảnh AI qua Post-Service (yêu cầu Bearer accessToken, ảnh đầu vào PNG <= 5 MiB / 2048px dạng base64, filterId là 'handwritten_diary' hoặc 'subject_sticker'). Lưu ý: requestId phải là UUID mới mỗi lần gọi (trùng sẽ trả 409) và sẽ gọi sang Gemini có tính phí. Đặt timeout Postman >= 75000ms."
+            "description": "Gọi chỉnh sửa ảnh AI qua Post-Service (yêu cầu Bearer accessToken, ảnh đầu vào PNG <= 5 MiB / 2048px dạng base64, filterId là 'handwritten_diary', 'subject_sticker', 'film_vintage', 'anime_illustration', 'watercolor_painting' hoặc 'cinematic_night'). Lưu ý: requestId phải là UUID mới mỗi lần gọi (trùng sẽ trả 409) và sẽ gọi sang Gemini có tính phí. Đặt timeout Postman >= 75000ms."
           },
           "response": []
         }
@@ -3012,7 +3012,7 @@
                   "key": "filterId",
                   "value": "{{aiFilterId}}",
                   "type": "text",
-                  "description": "Chỉ chấp nhận 'handwritten_diary' hoặc 'subject_sticker'."
+                  "description": "Chỉ chấp nhận 'handwritten_diary', 'subject_sticker', 'film_vintage', 'anime_illustration', 'watercolor_painting' hoặc 'cinematic_night'."
                 }
               ]
             },
@@ -3057,7 +3057,7 @@
                   "key": "filterId",
                   "value": "{{aiFilterId}}",
                   "type": "text",
-                  "description": "Chỉ chấp nhận 'handwritten_diary' hoặc 'subject_sticker'."
+                  "description": "Chỉ chấp nhận 'handwritten_diary', 'subject_sticker', 'film_vintage', 'anime_illustration', 'watercolor_painting' hoặc 'cinematic_night'."
                 }
               ]
             },

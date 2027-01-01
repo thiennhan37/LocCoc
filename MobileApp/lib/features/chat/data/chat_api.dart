@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import '../../users/data/user_api_client.dart';
 import '../domain/chat_models.dart';
 
@@ -6,6 +7,7 @@ abstract interface class ChatRepository {
   String get mediaOrigin;
   String get accessToken;
   Future<void> refreshForSocket();
+  Future<void> proactiveTokenRefresh();
   Future<ChatInboxPage> inbox({String? cursor});
   Future<ChatConversation> detail(String id);
   Future<ChatConversation> openDirect(String peerId);
@@ -18,9 +20,13 @@ abstract interface class ChatRepository {
   });
   Future<ChatReadResult> read(String id, String sequence);
   Future<ChatFriendPage> friends(int page);
+  Future<Uint8List> postImage(String mediaKey, {bool preview = false});
 }
 
 class ChatApi implements ChatRepository {
+  static final _postMediaKeyPattern = RegExp(
+    r'^/posts/media/[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$',
+  );
   final UserApiClient users;
   ChatApi(this.users) {
     if (!users.session.authenticated ||
@@ -40,6 +46,16 @@ class ChatApi implements ChatRepository {
   @override
   Future<void> refreshForSocket() async {
     await users.me();
+  }
+
+  // Rotates the token ahead of expiry so the chat socket reconnects (and every
+  // other authenticated request) with a fresh credential instead of first
+  // hitting a 401. Reuses the same single-flight, generation-fenced rotation
+  // as a manual refresh; the reactive auth:error path is the fallback if this
+  // fails (e.g. no session coordinator, or the refresh token is unusable).
+  @override
+  Future<void> proactiveTokenRefresh() async {
+    await users.forceRefresh();
   }
 
   Future<Map<String, dynamic>> _request(
@@ -157,5 +173,14 @@ class ChatApi implements ChatRepository {
       }).toList(),
       result['hasMore'] == true,
     );
+  }
+
+  @override
+  Future<Uint8List> postImage(String mediaKey, {bool preview = false}) {
+    if (!_postMediaKeyPattern.hasMatch(mediaKey)) {
+      return Future.error(const FormatException('Invalid post media key'));
+    }
+    final id = mediaKey.split('/').last.toLowerCase();
+    return users.postImage(id, preview: preview);
   }
 }

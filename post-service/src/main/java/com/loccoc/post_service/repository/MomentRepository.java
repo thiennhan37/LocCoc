@@ -20,7 +20,7 @@ public class MomentRepository {
   }
   public List<Post> search(UUID owner,MomentSearch dto,Collection<UUID> assets) {
     if(assets.isEmpty()) return List.of();
-    return searchQuery(owner,dto,assets).setMaxResults(400).getResultList();
+    return searchQuery(owner,dto,assets).setMaxResults(assets.size()).getResultList();
   }
   private TypedQuery<Post> searchQuery(UUID owner,MomentSearch dto,Collection<UUID> assets) {
     String where="p.ownerId=:owner and p.deletedAt is null and p.state='active' and p.mediaType=0 and p.mediaKey=concat('/posts/media/',cast(p.id as string))";

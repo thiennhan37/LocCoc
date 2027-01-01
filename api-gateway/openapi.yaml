@@ -38,6 +38,10 @@ servers:
     description: NestJS gateway (GATEWAY_PORT mặc định)
 security: []
 x-service-openapi:
+  - service: post-service
+    prefixes: [/posts, /moments]
+    upstreamDefault: http://127.0.0.1:8089
+    urlEnvironment: POST_SERVICE_URL
   - service: auth-service
     file: ../auth-service/openapi.yaml
     prefixes: [/auth]

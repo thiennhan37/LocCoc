@@ -9,6 +9,7 @@ import { CreateUsersTable1710000000000 } from './migrations/1710000000000-Create
 import { UserSocial1793145600000 } from './migrations/1793145600000-UserSocial.js';
 import { DisplayNameCooldown1794268800000 } from './migrations/1794268800000-DisplayNameCooldown.js';
 import { SmartDiscovery1794355200000 } from './migrations/1794355200000-SmartDiscovery.js';
+import { ShortenSuggestionDismissals1797120000000 } from './migrations/1797120000000-ShortenSuggestionDismissals.js';
 
 function asBoolean(
   value: boolean | string | undefined,
@@ -27,6 +28,7 @@ export const USER_MIGRATIONS = [
   DiscoveryRefreshLeases1794441600000,
   ProfileMedia1794528000000,
   AdminUserProjection1795050000000,
+  ShortenSuggestionDismissals1797120000000,
 ];
 
 export function createUserDatabaseOptions(

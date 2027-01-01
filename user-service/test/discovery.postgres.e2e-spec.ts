@@ -13,6 +13,7 @@ import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import { USER_MIGRATIONS } from '../src/database/database.module.js';
+import { ShortenSuggestionDismissals1797120000000 } from '../src/database/migrations/1797120000000-ShortenSuggestionDismissals.js';
 import { SocialRepository } from '../src/social/social.repository.js';
 import { DiscoveryRepository } from '../src/discovery/discovery.repository.js';
 import {
@@ -30,7 +31,7 @@ const url = process.env.DISCOVERY_TEST_DB_URL;
 describe.skipIf(!url)('smart discovery on isolated PostgreSQL', () => {
   let db: DataSource, social: SocialRepository, repo: DiscoveryRepository;
   const schema = `discovery_${randomUUID().replaceAll('-', '')}`;
-  const ids = Array.from({ length: 8 }, () => randomUUID());
+  const ids: string[] = Array.from({ length: 8 }, () => randomUUID());
   beforeAll(async () => {
     db = await new DataSource({
       type: 'postgres',
@@ -124,6 +125,32 @@ describe.skipIf(!url)('smart discovery on isolated PostgreSQL', () => {
     await db.query("UPDATE users SET display_name='Tên khác' WHERE id=$1", [b]);
     expect((await repo.page(a, 'nguyen', cursor, 20)).data).toEqual([]);
   });
+  it('only saves a paginated recommendation snapshot and binds the filtered offset to caller and algorithm', async () => {
+    const scope = '__recommendations:aa_pool_v1';
+    await repo.setPrivacy(b, { recommendable: false });
+    const ids = [a, b, c, d];
+    const complete = await repo.firstRecommendationPage(a, scope, ids, 2);
+    expect(complete.data.map(p => p.id)).toEqual([c, d]);
+    expect(complete.nextCursor).toBeNull();
+    expect(await db.query('SELECT id FROM discovery_search_sessions WHERE viewer_id=$1', [a])).toHaveLength(0);
+    const first = await repo.firstRecommendationPage(a, scope, ids, 1);
+    expect(first.data.map(p => p.id)).toEqual([c]);
+    expect(first.data[0]).not.toHaveProperty('session');
+    expect(first.nextCursor).toMatch(/:3$/);
+    expect((await repo.page(a, scope, first.nextCursor!, 1, true)).data.map(p => p.id)).toEqual([d]);
+    await expect(repo.page(c, scope, first.nextCursor!, 1, true)).rejects.toThrow('Restart this search');
+    await expect(repo.page(a, '__recommendations', first.nextCursor!, 1, true)).rejects.toThrow('Restart this search');
+    await db.query("UPDATE discovery_search_sessions SET expires_at=now()-interval '1 second' WHERE viewer_id=$1", [a]);
+    await expect(repo.page(a, scope, first.nextCursor!, 1, true)).rejects.toThrow('Restart this search');
+  });
+  it('counts only visible, active friends when determining recommendation cold start', async () => {
+    expect(await social.hasRecommendationFriends(a)).toBe(false);
+    await friend(a, b);
+    expect(await social.hasRecommendationFriends(a)).toBe(true);
+    await social.project({ id: b, email: 'u1@discovery.test', phone: null, status: 'suspended', version: 2 });
+    expect(await social.hasRecommendationFriends(a)).toBe(false);
+    await expect(social.hasRecommendationFriends(b)).rejects.toThrow('Account is unavailable');
+  });
   it('filters self, pending both ways, friends, blocks both ways, privacy and inactive accounts from stale recommendations', async () => {
     const cursor = await recSession(a, ids);
     await social.send(a, b);
@@ -139,6 +166,8 @@ describe.skipIf(!url)('smart discovery on isolated PostgreSQL', () => {
       version: 2,
     });
     expect(await recommended(a, cursor)).toEqual([ids[7]]);
+    const previews = await repo.recommendationMutuals(a, ids, {});
+    expect([...previews.keys()]).toEqual([ids[7]]);
   });
   it('does not hide nonrecommendable users or pending relationships from text search', async () => {
     await repo.setPrivacy(b, { recommendable: false });
@@ -153,22 +182,61 @@ describe.skipIf(!url)('smart discovery on isolated PostgreSQL', () => {
       (await repo.page(a, 'user_1', cursor, 20)).data[0]?.relationshipStatus,
     ).toBe('OUTGOING_PENDING');
   });
-  it('dismisses for 90 days one-way, idempotently, persisting beyond cache lifetime', async () => {
+  it('dismisses for 14 days one-way, idempotently, persisting beyond cache lifetime', async () => {
     await repo.dismiss(a, b);
-    const before = await db.query(
-      'SELECT expires_at FROM suggestion_feedback WHERE viewer_id=$1',
-      [a],
-    );
+    const dismissals = `SELECT viewer_id, target_id, created_at, expires_at,
+      expires_at=created_at+interval '14 days' AS lasts_fourteen_days
+      FROM suggestion_feedback WHERE reason='DISMISS'`;
+    const before = await db.query(dismissals);
+    expect(before).toMatchObject([
+      { viewer_id: a, target_id: b, lasts_fourteen_days: true },
+    ]);
     await repo.dismiss(a, b);
-    expect(
-      await db.query(
-        'SELECT expires_at FROM suggestion_feedback WHERE viewer_id=$1',
-        [a],
-      ),
-    ).toEqual(before);
+    expect(await db.query(dismissals)).toEqual(before);
     expect(await recommended(a, await recSession(a, [b]))).toEqual([]);
     expect(await recommended(b, await recSession(b, [a]))).toEqual([a]);
     await social.send(a, b); // Manual invitation is still permitted.
+  });
+  it('caps existing dismissals from the original action date', async () => {
+    const legacy = [
+      [a, b, 'DISMISS', 3, 90],
+      [a, c, 'DISMISS', 20, 90],
+      [a, d, 'DISMISS', 2, 7],
+      [a, d, 'UNFRIEND', 3, 30],
+      [d, a, 'UNFRIEND', 3, 30],
+    ] as const;
+    for (const [viewer, target, reason, age, days] of legacy) {
+      await db.query(
+        `INSERT INTO suggestion_feedback(viewer_id,target_id,reason,created_at,expires_at)
+         SELECT $1,$2,$3,created_at,created_at+$5*interval '1 day'
+         FROM (SELECT statement_timestamp()-$4*interval '1 day' AS created_at) AS feedback`,
+        [viewer, target, reason, age, days],
+      );
+    }
+    const migration = db.createQueryRunner();
+    try {
+      await new ShortenSuggestionDismissals1797120000000().up(migration);
+    } finally {
+      await migration.release();
+    }
+    const migrated = await db.query(
+      `SELECT viewer_id, target_id, reason,
+        round(extract(epoch FROM expires_at-created_at)/86400)::int AS days,
+        expires_at>statement_timestamp() AS active
+        FROM suggestion_feedback`,
+    );
+    expect(migrated).toHaveLength(5);
+    expect(migrated).toEqual(expect.arrayContaining([
+      { viewer_id: a, target_id: b, reason: 'DISMISS', days: 14, active: true },
+      { viewer_id: a, target_id: c, reason: 'DISMISS', days: 14, active: false },
+      { viewer_id: a, target_id: d, reason: 'DISMISS', days: 7, active: true },
+      { viewer_id: a, target_id: d, reason: 'UNFRIEND', days: 30, active: true },
+      { viewer_id: d, target_id: a, reason: 'UNFRIEND', days: 30, active: true },
+    ]));
+    expect(await recommended(a, await recSession(a, [b, c, d]))).toEqual([c]);
+    expect(await recommended(b, await recSession(b, [a]))).toEqual([a]);
+    await repo.dismiss(a, c);
+    expect(await recommended(a, await recSession(a, [c]))).toEqual([]);
   });
   it.each([
     ['REJECTED', 'REJECT', 30],
@@ -214,6 +282,33 @@ describe.skipIf(!url)('smart discovery on isolated PostgreSQL', () => {
     expect(await recommended(a, await recSession(a, [b]))).toEqual([b]);
     await social.send(a, b);
   });
+  it('batches exact mutual counts and verified samples in a single page snapshot', async () => {
+    const bridges = ids.slice(4);
+    for (const bridge of bridges) {
+      await friend(a, bridge);
+      await friend(b, bridge);
+      await friend(c, bridge);
+    }
+    await repo.setPrivacy(d, { mutualVisibility: false });
+    const candidates = { [b]: [...bridges].reverse(), [c]: [bridges[1]!, b], [d]: bridges };
+    const query = vi.spyOn(db, 'query');
+    const result = await repo.recommendationMutuals(a, [b, c, d], candidates);
+    expect(query).toHaveBeenCalledTimes(1);
+    query.mockRestore();
+    for (const target of [b, c, d])
+      expect(result.get(target)).toEqual(await repo.mutual(a, target, 3, undefined, candidates[target]));
+    expect(result.get(c)).toMatchObject({ count: 4, partial: true, hasMore: false });
+    expect(result.get(b)).toMatchObject({ count: 4, partial: false, hasMore: true });
+    await repo.setPrivacy(bridges[0]!, { mutualVisibility: false });
+    await social.block(bridges[1]!, b);
+    await social.send(c, a);
+    const updated = await repo.recommendationMutuals(a, [b, c, d], candidates);
+    expect(updated.has(c)).toBe(false);
+    expect(updated.get(b)).toEqual(await repo.mutual(a, b, 3, undefined, candidates[b]));
+    expect(updated.get(b)?.count).toBe(2);
+    expect((await repo.recommendationMutuals(a, [b], {})).get(b))
+      .toMatchObject({ count: 2, partial: true, data: [] });
+  });
   it('removes hidden intermediaries from names and exact counts immediately', async () => {
     await friend(a, c);
     await friend(b, c);
@@ -251,19 +346,20 @@ describe.skipIf(!url)('smart discovery on isolated PostgreSQL', () => {
     await social.unfriend(a, b);
     await social.block(a, b);
     await social.unblock(a, b);
-    const rows = await db.query(
+    const rows: { payload: PairSnapshot }[] = await db.query(
       "SELECT payload FROM graph_outbox WHERE payload->>'eventType'='PAIR_STATE_SNAPSHOT' ORDER BY created_at,id",
     );
-    const versions = rows.map((r) => r.payload.pairVersion as number);
+    const versions = rows.map((r) => r.payload.pairVersion);
     expect(new Set(versions).size).toBe(versions.length);
     expect(versions).toEqual([...versions].sort((x, y) => x - y));
-    expect(rows.at(-1).payload).toMatchObject({
+    expect(rows.at(-1)?.payload).toMatchObject({
       friends: false,
       requestedBy: null,
       lowBlocksHigh: false,
       highBlocksLow: false,
     });
-    const notifications = await db.query('SELECT payload FROM social_outbox');
+    const notifications: { payload: { eventType: string; version: number } }[] =
+      await db.query('SELECT payload FROM social_outbox');
     expect(notifications.map((r) => r.payload.eventType)).toEqual([
       'FRIEND_REQUEST_RECEIVED',
       'FRIEND_REQUEST_ACCEPTED',
@@ -420,6 +516,7 @@ describe.skipIf(!url)('smart discovery on isolated PostgreSQL', () => {
         await redis.set(`rec:${b}`, entry([a, d]), 'PX', 300000);
         await redis.set(`rec:gen:${a}`, '5');
         await redis.set(`rec:gen:${b}`, '9');
+        await redis.set(`rec:lock:${a}`, 'lease');
         const target = await redis.get(`rec:${b}`);
         const ttl = await redis.pttl(`rec:${a}`);
         await runtime.pruneCandidate(a, b);
@@ -432,18 +529,71 @@ describe.skipIf(!url)('smart discovery on isolated PostgreSQL', () => {
         expect(
           await redis.eval(
             PUBLISH_RECOMMENDATIONS,
-            2,
+            3,
             `rec:gen:${a}`,
             `rec:${a}`,
+            `rec:lock:${a}`,
             '5',
             entry([b, c]),
             '600',
+            'lease',
           ),
         ).toBe(0);
         await runtime.pruneCandidate(a, c);
         expect((await runtime.cache(a))?.ids).toEqual([]);
       } finally {
-        for (const id of [a, b]) await redis.del(`rec:${id}`, `rec:gen:${id}`);
+        for (const id of [a, b]) await redis.del(`rec:${id}`, `rec:gen:${id}`, `rec:lock:${id}`);
+        await redis.quit();
+      }
+    },
+  );
+  it.skipIf(!process.env.DISCOVERY_TEST_REDIS_URL)(
+    'isolates versioned caches and cursors, rejects a replaced lock, and rolls back to B0',
+    async () => {
+      const redis = new Redis(process.env.DISCOVERY_TEST_REDIS_URL!);
+      const graph = new GraphClient(new ConfigService());
+      const cn = new DiscoveryRuntime(new ConfigService(), graph, db, redis);
+      const aa = new DiscoveryRuntime(new ConfigService({
+        DISCOVERY_RECOMMENDATION_ALGORITHM: 'aa_pool_v1',
+      }), graph, db, redis);
+      const lock = `rec:lock:${a}`, legacy = `rec:${a}`, experiment = `rec:aa_pool_v1:${a}`;
+      for (const runtime of [cn, aa]) {
+        vi.spyOn(runtime, 'fresh', 'get').mockReturnValue(true);
+        vi.spyOn(runtime, 'graphAvailable', 'get').mockReturnValue(true);
+        vi.spyOn(runtime, 'dataAsOf', 'get').mockImplementation(() => Date.now());
+      }
+      const candidates = vi.spyOn(graph, 'candidates').mockImplementation(async (_id, _term, method) =>
+        [{ id: method === 'cn_v1' ? b : c, distance: 2, score: 1 }]);
+      try {
+        expect(await cn.compute(a)).toBe('published');
+        const cnCursor = await repo.createSession(a, cn.recommendationSession, [b], false);
+        expect(await aa.cache(a)).toBeNull();
+        expect(await aa.compute(a)).toBe('published');
+        const aaCursor = await repo.createSession(a, aa.recommendationSession, [c], false);
+        const ready = await redis.get(experiment);
+        expect((await aa.cache(a))?.ids).toEqual([c]);
+        expect(await cn.compute(a)).toBe('published');
+        expect(await redis.get(experiment)).toBe(ready);
+        expect((await cn.cache(a))?.ids).toEqual([b]);
+        await expect(repo.page(a, aa.recommendationSession, cnCursor, 10, true)).rejects.toMatchObject({ status: 400 });
+        await expect(repo.page(a, cn.recommendationSession, aaCursor, 10, true)).rejects.toMatchObject({ status: 400 });
+        expect((await repo.page(a, cn.recommendationSession, cnCursor, 10, true)).data[0]?.id).toBe(b);
+        candidates.mockImplementationOnce(async () => {
+          await redis.set(lock, 'new-owner', 'EX', 15);
+          return [{ id: d, distance: 2, score: 1 }];
+        });
+        expect(await aa.compute(a)).toBe('stale');
+        expect(await redis.get(lock)).toBe('new-owner');
+        expect(await redis.get(experiment)).toBe(ready);
+        await aa.pruneCandidate(a, c);
+        expect((await aa.cache(a))?.ids).toEqual([]);
+        expect((await cn.cache(a))?.ids).toEqual([b]);
+        await redis.pexpire(experiment, 1);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(await aa.cache(a)).toBeNull();
+        expect((await cn.cache(a))?.ids).toEqual([b]);
+      } finally {
+        await redis.del(legacy, experiment, `rec:gen:${a}`, lock);
         await redis.quit();
       }
     },
@@ -795,7 +945,7 @@ describe.skipIf(!url)('smart discovery on isolated PostgreSQL', () => {
               'SELECT DISTINCT topic FROM graph_projection_offsets',
             )
           )
-            .map((r) => r.topic)
+            .map((r: { topic: string }) => r.topic)
             .sort(),
         ).toEqual([accountTopic, graphTopic].sort());
       } finally {
@@ -822,20 +972,23 @@ describe.skipIf(!url)('smart discovery on isolated PostgreSQL', () => {
   );
 
   it.skipIf(!process.env.DISCOVERY_TEST_REDIS_URL)(
-    'atomically rejects stale Redis generations and admits safe key-reset publication',
+    'rejects stale Redis generations and admits generation reset with the same lock owner',
     async () => {
       const redis = new Redis(process.env.DISCOVERY_TEST_REDIS_URL!);
       try {
         await redis.set(`rec:gen:${a}`, '2');
+        await redis.set(`rec:lock:${a}`, 'lease');
         expect(
           await redis.eval(
             PUBLISH_RECOMMENDATIONS,
-            2,
+            3,
             `rec:gen:${a}`,
             `rec:${a}`,
+            `rec:lock:${a}`,
             '1',
             'old',
             '600',
+            'lease',
           ),
         ).toBe(0);
         expect(await redis.get(`rec:${a}`)).toBeNull();
@@ -843,18 +996,20 @@ describe.skipIf(!url)('smart discovery on isolated PostgreSQL', () => {
         expect(
           await redis.eval(
             PUBLISH_RECOMMENDATIONS,
-            2,
+            3,
             `rec:gen:${a}`,
             `rec:${a}`,
+            `rec:lock:${a}`,
             '0',
             'old',
             '600',
+            'lease',
           ),
         ).toBe(1);
         await social.block(a, b);
         expect(await recommended(a, await recSession(a, [b]))).toEqual([]);
       } finally {
-        await redis.del(`rec:gen:${a}`, `rec:${a}`);
+        await redis.del(`rec:gen:${a}`, `rec:${a}`, `rec:lock:${a}`);
         await redis.quit();
       }
     },

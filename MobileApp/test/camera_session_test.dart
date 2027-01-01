@@ -1,19 +1,48 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 // Exercise the real CameraSession and CameraController, replacing only native IO.
 // ignore: depend_on_referenced_packages
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_app/features/home/application/camera_session.dart';
+
+class FakeGalleryPicker extends ImagePicker {
+  int calls = 0;
+  ImageSource? lastSource;
+  XFile? result;
+  Completer<XFile?>? pending;
+  Object? failure;
+  final events = <String>[];
+
+  @override
+  Future<XFile?> pickImage({
+    required ImageSource source,
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    bool requestFullMetadata = true,
+  }) async {
+    calls++;
+    lastSource = source;
+    events.add('pick:start');
+    if (failure != null) throw failure!;
+    final picked = pending != null ? await pending!.future : result;
+    events.add('pick:end');
+    return picked;
+  }
+}
 
 class NativeCamera extends CameraPlatform {
   int creates = 0;
   final disposed = <int>[];
   Completer<void>? closing;
   Completer<XFile>? shutter;
-  final initialized = StreamController<CameraInitializedEvent>.broadcast();
-  @override
-  Future<List<CameraDescription>> availableCameras() async => const [
+  Completer<List<CameraDescription>>? listing;
+  final events = <String>[];
+  List<CameraDescription> cameras = const [
     CameraDescription(
       name: 'back',
       lensDirection: CameraLensDirection.back,
@@ -25,6 +54,14 @@ class NativeCamera extends CameraPlatform {
       sensorOrientation: 90,
     ),
   ];
+  final initialized = StreamController<CameraInitializedEvent>.broadcast();
+  @override
+  Future<List<CameraDescription>> availableCameras() async {
+    events.add('availableCameras:start');
+    final list = listing != null ? await listing!.future : cameras;
+    events.add('availableCameras:end');
+    return list;
+  }
   @override
   Future<int> createCameraWithSettings(
     CameraDescription description,
@@ -184,6 +221,123 @@ void main() {
       await session.start();
       expect(session.ready, isTrue);
       expect(native.creates, 2);
+    },
+  );
+
+  test(
+    'ios Info.plist declares NSCameraUsageDescription exactly once',
+    () {
+      final plist = File('ios/Runner/Info.plist').readAsStringSync();
+      final matches = RegExp(
+        r'<key>NSCameraUsageDescription</key>\s*<string>([^<]+)</string>',
+      ).allMatches(plist).toList();
+      expect(
+        matches.length,
+        1,
+        reason: 'NSCameraUsageDescription must not be duplicated in Info.plist',
+      );
+      expect(matches.single.group(1)!.trim(), isNotEmpty);
+    },
+  );
+
+  test(
+    'unavailable camera can pick photo bytes from gallery and retake cleanly',
+    () async {
+      native.cameras = const [];
+      final picker = FakeGalleryPicker()
+        ..result = XFile.fromData(Uint8List.fromList([9, 8, 7, 6]));
+      session.dispose();
+      session = CameraSession(imagePicker: picker);
+
+      await session.start();
+      expect(session.status, CameraStatus.unavailable);
+      expect(session.message, 'Thiết bị này chưa có camera khả dụng.');
+      expect(session.photo, isNull);
+
+      await session.pickFromGallery();
+      expect(picker.calls, 1);
+      expect(picker.lastSource, ImageSource.gallery);
+      expect(session.photo, Uint8List.fromList([9, 8, 7, 6]));
+      expect(session.busy, isFalse);
+
+      session.retake();
+      expect(session.photo, isNull);
+      expect(session.status, CameraStatus.unavailable);
+      expect(session.message, 'Thiết bị này chưa có camera khả dụng.');
+    },
+  );
+
+  test(
+    'pickFromGallery is serialized with in-flight camera lifecycle operations',
+    () async {
+      native.listing = Completer<List<CameraDescription>>();
+      final picker = FakeGalleryPicker()
+        ..pending = Completer<XFile?>();
+      session.dispose();
+      session = CameraSession(imagePicker: picker);
+
+      final starting = session.start();
+      await Future<void>.delayed(Duration.zero);
+      final picking = session.pickFromGallery();
+      await Future<void>.delayed(Duration.zero);
+      // Must wait for _open() in _pending before opening gallery picker.
+      expect(picker.calls, 0);
+
+      native.listing!.complete(const []);
+      await starting;
+      await Future<void>.delayed(Duration.zero);
+      expect(picker.calls, 1);
+      expect(session.busy, isTrue);
+
+      final stopping = session.stop();
+      await Future<void>.delayed(Duration.zero);
+      // stop() queued behind pickFromGallery() must wait for picker completion.
+      expect(session.status, CameraStatus.unavailable);
+
+      picker.pending!.complete(XFile.fromData(Uint8List.fromList([4, 5, 6])));
+      await Future.wait([picking, stopping]);
+      expect(session.photo, Uint8List.fromList([4, 5, 6]));
+      expect(session.status, CameraStatus.suspended);
+      expect(session.busy, isFalse);
+    },
+  );
+
+  test(
+    'gallery cancellation and picker errors leave session recoverable',
+    () async {
+      native.cameras = const [];
+      final picker = FakeGalleryPicker();
+      session.dispose();
+      session = CameraSession(imagePicker: picker);
+      await session.start();
+
+      // 1. User cancels gallery picker (result == null).
+      await session.pickFromGallery();
+      expect(session.photo, isNull);
+      expect(session.busy, isFalse);
+      expect(session.status, CameraStatus.unavailable);
+      expect(session.message, 'Thiết bị này chưa có camera khả dụng.');
+
+      // 2. Picker throws an error -> shows error message, stays unavailable.
+      picker.failure = Exception('gallery error');
+      await session.pickFromGallery();
+      expect(session.photo, isNull);
+      expect(session.busy, isFalse);
+      expect(session.status, CameraStatus.unavailable);
+      expect(
+        session.message,
+        'Không thể chọn ảnh từ thư viện. Bạn thử lại nhé.',
+      );
+
+      // 3. Subsequent pick succeeds and restores clean unavailable message on retake.
+      picker
+        ..failure = null
+        ..result = XFile.fromData(Uint8List.fromList([1, 2, 3, 4]));
+      await session.pickFromGallery();
+      expect(session.photo, Uint8List.fromList([1, 2, 3, 4]));
+      session.retake();
+      expect(session.photo, isNull);
+      expect(session.message, 'Thiết bị này chưa có camera khả dụng.');
     },
   );
 }
