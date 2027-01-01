@@ -98,7 +98,7 @@ val configureDebugApiReverse = tasks.register("configureDebugApiReverse") {
                 .map { it.trim().split(Regex("\\s+")) }
                 .filter { it.size >= 2 && it[1] == "device" }
                 .forEach { device ->
-                    listOf(8080, 8083).forEach { port ->
+                    listOf(8080, 8083, 9000).forEach { port ->
                         val forwarding = debugCommandProviders.exec {
                             commandLine(adbPath, "-s", device[0], "reverse", "tcp:$port", "tcp:$port")
                             isIgnoreExitValue = true

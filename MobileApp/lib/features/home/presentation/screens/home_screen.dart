@@ -1294,46 +1294,54 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildAccountSearchBar() => Semantics(
-    button: true,
-    label: 'Tìm tài khoản',
-    child: Material(
-      color: HomeColors.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        key: const Key('home_account_search'),
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => _openAccounts(),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          decoration: BoxDecoration(
-            border: Border.all(color: HomeColors.border),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.search_rounded, color: HomeColors.primary),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Tìm bạn bằng tên hoặc @username',
-                  style: TextStyle(
-                    color: HomeColors.textSecondary,
-                    fontSize: 14,
+  /// Ô tìm bạn: cao và bo góc bằng nút đăng xuất bên cạnh, chữ luôn nằm trên một
+  /// dòng để hàng này không bị lệch.
+  Widget _buildAccountSearchBar() {
+    final radius = BorderRadius.circular(18);
+    return Semantics(
+      button: true,
+      label: 'Tìm tài khoản',
+      child: Material(
+        color: HomeColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: const BorderSide(color: HomeColors.border),
+        ),
+        child: InkWell(
+          key: const Key('home_account_search'),
+          borderRadius: radius,
+          onTap: () => _openAccounts(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.search_rounded,
+                    size: 22,
+                    color: HomeColors.primary,
                   ),
-                ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Tìm tên hoặc @username',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: HomeColors.textSecondary,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              Icon(
-                Icons.arrow_forward_rounded,
-                size: 18,
-                color: HomeColors.textSecondary,
-              ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   bool _openingCamera = false;
   Future<void> _openCamera() async {

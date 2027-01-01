@@ -124,6 +124,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('every tool fits on one page without moving the buttons', (
+    tester,
+  ) async {
+    await openEditor(tester);
+    final send = find.byKey(const ValueKey('send-photo'));
+    final photo = find.byKey(const ValueKey('edited-photo'));
+    for (final size in const [Size(390, 900), Size(411, 820), Size(360, 592)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      final sendRect = tester.getRect(send);
+      final photoRect = tester.getRect(photo);
+      expect(photoRect.width, closeTo(photoRect.height, .01));
+      for (final tool in ['chibi', 'sticker', 'filter']) {
+        await tester.tap(find.byKey(ValueKey('tool-$tool')));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(send), sendRect, reason: '$size $tool');
+        expect(tester.getRect(photo), photoRect, reason: '$size $tool');
+      }
+      final label = tester.getRect(find.text('Gửi khoảnh khắc'));
+      expect(label.bottom, lessThanOrEqualTo(size.height));
+      await tester.drag(photo, const Offset(0, -80));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(send), sendRect, reason: '$size scrolled');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('sticker groups can be browsed and text labels added', (
     tester,
   ) async {

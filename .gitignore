@@ -134,3 +134,6 @@ data/*.trace.db
 /evaluation/results/
 /docs/reports/*
 !/docs/reports/README.md
+
+# Production backups (deploy/.env and deploy/secrets/ are covered above)
+/backups/

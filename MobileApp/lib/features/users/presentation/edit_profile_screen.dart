@@ -173,6 +173,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         );
                       },
                     ),
+                    const SizedBox(height: 20),
                     OutlinedButton(
                       key: const Key('edit_avatar_media'),
                       onPressed: _saving || !_loaded
@@ -180,6 +181,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           : () => _editMedia('avatar'),
                       child: const Text('Đổi hoặc gỡ ảnh đại diện'),
                     ),
+                    const SizedBox(height: 12),
                     OutlinedButton(
                       key: const Key('edit_cover_media'),
                       onPressed: _saving || !_loaded
@@ -187,6 +189,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           : () => _editMedia('cover'),
                       child: const Text('Đổi hoặc gỡ ảnh bìa'),
                     ),
+                    const SizedBox(height: 16),
                     const Text(
                       'Thao tác ảnh được lưu riêng khi bạn xác nhận. Tên hiển thị chỉ thay đổi khi bấm Lưu hồ sơ.',
                     ),
