@@ -52,7 +52,7 @@ services:
       CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:-}
       USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
-      POST_DB_PASSWORD: ${POST_DB_PASSWORD:-postgres}
+      POST_DB_PASSWORD: ${POST_DB_PASSWORD:-${POSTGRES_ADMIN_PASSWORD}}
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
@@ -191,8 +191,8 @@ services:
     environment:
       POST_PORT: 8089
       POST_DB_URL: jdbc:postgresql://db:5432/${POST_DB_NAME:-posts}
-      POST_DB_USER: ${POST_DB_USER:-postgres}
-      POST_DB_PASSWORD: ${POST_DB_PASSWORD:-postgres}
+      POST_DB_USER: ${POST_DB_USER:-post_service}
+      POST_DB_PASSWORD: ${POST_DB_PASSWORD:-${POSTGRES_ADMIN_PASSWORD}}
       USER_SERVICE_URL: http://host.docker.internal:${USER_PORT:-8081}
       AI_SERVICE_URL: http://ai-service:8087
       POST_AI_SERVICE_URL: http://ai-service:8087
