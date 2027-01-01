@@ -1,14 +1,17 @@
 package com.loccoc.post_service.service;
 
 import com.loccoc.post_service.dto.FeedItem;
+import com.loccoc.post_service.entity.CommentDisplayLevel;
 import com.loccoc.post_service.entity.PostView;
 import com.loccoc.post_service.exception.AppException;
 import com.loccoc.post_service.exception.ErrorCode;
 import com.loccoc.post_service.repository.FeedRepository;
+import com.loccoc.post_service.repository.PostCommentRepository;
 import com.loccoc.post_service.repository.PostRepository;
 import com.loccoc.post_service.repository.PostViewRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -28,6 +31,7 @@ public class FeedService {
 
   private final FeedAudienceClient audienceClient;
   private final FeedRepository feed;
+  private final PostCommentRepository comments;
   private final PostRepository posts;
   private final PostViewRepository views;
   private final TransactionTemplate transactions;
@@ -37,11 +41,13 @@ public class FeedService {
       FeedRepository feed,
       PostRepository posts,
       PostViewRepository views,
+      PostCommentRepository comments,
       PlatformTransactionManager manager) {
     this.audienceClient = audienceClient;
     this.feed = feed;
     this.posts = posts;
     this.views = views;
+    this.comments = comments;
     this.transactions = new TransactionTemplate(manager);
   }
 
@@ -70,7 +76,8 @@ public class FeedService {
             : feed.authorPage(audience, ownerId, snapshot, cursor, limit + 1);
     boolean hasMore = rows.size() > limit;
     List<FeedItem> data = List.copyOf(hasMore ? rows.subList(0, limit) : rows);
-    return new Page(data, hasMore ? encodeCursor(snapshot, data.getLast(), ownerId) : null);
+    String nextCursor = hasMore ? encodeCursor(snapshot, data.getLast(), ownerId) : null;
+    return new Page(withCommentCounts(data), nextCursor);
   }
 
   public void seen(String token, UUID postId) {
@@ -88,6 +95,21 @@ public class FeedService {
             views.save(new PostView(viewer, postId, Instant.now()));
           }
         });
+  }
+
+  /** Đếm bình luận của cả trang bằng một câu truy vấn, thay vì mỗi bài một câu. */
+  private List<FeedItem> withCommentCounts(List<FeedItem> page) {
+    List<UUID> postIds = page.stream().filter(FeedItem::canComment).map(FeedItem::id).toList();
+    if (postIds.isEmpty()) {
+      return page;
+    }
+    var totals = new HashMap<UUID, Long>();
+    comments
+        .countVisibleByPostIds(postIds, CommentDisplayLevel.EXPANDED_LEVELS)
+        .forEach(count -> totals.put(count.getPostId(), count.getTotal()));
+    return page.stream()
+        .map(post -> post.withCommentCount(totals.getOrDefault(post.id(), 0L)))
+        .toList();
   }
 
   /** Con trỏ của trang cá nhân có dạng "ownerId:..." nên không dùng lẫn sang người khác được. */

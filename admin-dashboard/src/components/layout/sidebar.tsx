@@ -119,7 +119,7 @@ export function Sidebar({ currentTab, onTabChange, isCollapsed, onToggleCollapse
           </div>
           {!isCollapsed && (
             <div className="flex flex-col text-xs">
-              <span className="font-medium text-slate-200">Gateway :3000</span>
+              <span className="font-medium text-slate-200">Gateway :8080</span>
               <span className="text-[11px] text-emerald-400">All Microservices Online</span>
             </div>
           )}

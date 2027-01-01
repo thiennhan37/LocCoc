@@ -3,11 +3,37 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_app/core/navigation/app_route_observer.dart';
 import 'package:mobile_app/features/home/application/camera_session.dart';
 import 'package:mobile_app/features/home/presentation/home_screen.dart';
 
+final _samplePng = Uint8List.fromList(
+  base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAxSURBVFhH7c4hAQAACMAwItKI6OAJAGbi5mrRlf1Z7HEdAAAAAAAAAAAAAAAAAADAAPlINKZoOLjRAAAAAElFTkSuQmCC',
+  ),
+);
+
+class FakeHomeImagePicker extends ImagePicker {
+  int calls = 0;
+  XFile? nextFile = XFile.fromData(_samplePng);
+
+  @override
+  Future<XFile?> pickImage({
+    required ImageSource source,
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    bool requestFullMetadata = true,
+  }) async {
+    calls++;
+    return nextFile;
+  }
+}
+
 class FakeCameraSession extends CameraSession {
+  FakeCameraSession({super.imagePicker});
   int starts = 0;
   int stops = 0;
 
@@ -156,4 +182,48 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     camera.dispose();
   });
+
+  testWidgets(
+    'unavailable camera shows gallery fallback button that sets photo bytes and opens editor',
+    (tester) async {
+      final picker = FakeHomeImagePicker();
+      final camera = FakeCameraSession(imagePicker: picker)
+        ..status = CameraStatus.unavailable
+        ..message = 'Thiết bị này chưa có camera khả dụng.';
+      await mountHome(tester, camera);
+
+      expect(find.text('Thiết bị này chưa có camera khả dụng.'), findsOneWidget);
+      final galleryFallback = find.text('Chọn ảnh từ thư viện');
+      expect(galleryFallback, findsOneWidget);
+
+      await tester.ensureVisible(galleryFallback);
+      await tester.tap(galleryFallback);
+      await tester.pump();
+      for (
+        var i = 0;
+        i < 50 && find.byKey(const ValueKey('edited-photo')).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      expect(picker.calls, 1);
+      expect(find.text('Khoảnh khắc của bạn'), findsOneWidget);
+      expect(find.text('Sửa ảnh bằng AI'), findsOneWidget);
+
+      await tester.ensureVisible(find.byTooltip('Chụp lại'));
+      await tester.tap(find.byTooltip('Chụp lại'));
+      await tester.pumpAndSettle();
+
+      expect(camera.photo, isNull);
+      expect(find.text('Chọn ảnh từ thư viện'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      camera.dispose();
+    },
+  );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Sidebar, TabKey } from "@/components/layout/sidebar";
@@ -11,7 +12,7 @@ import { TiersTab } from "@/components/dashboard/tiers-tab";
 import { PaymentsTab } from "@/components/dashboard/payments-tab";
 import { AuditTab } from "@/components/dashboard/audit-tab";
 import { SystemTab } from "@/components/dashboard/system-tab";
-import { AdminApi } from "@/lib/api-client";
+import { AdminApi, API_BASE_URL } from "@/lib/api-client";
 import { UserStatus, SubscriptionTier } from "@/types/admin";
 import { toast } from "sonner";
 
@@ -94,7 +95,7 @@ export default function AdminDashboardPage() {
     setUseLiveApi((prev) => {
       const next = !prev;
       if (next) {
-        toast.info("Đã chuyển sang chế độ Live Gateway (http://localhost:3000)", {
+        toast.info(`Đã chuyển sang chế độ Live Gateway (${API_BASE_URL})`, {
           description: "Nếu Gateway chưa chạy, hệ thống sẽ tự động fallback sang Mock Data an toàn.",
         });
       } else {
@@ -126,6 +127,7 @@ export default function AdminDashboardPage() {
         />
 
         <main className="flex-1 p-6 md:p-8 max-w-[1600px] w-full mx-auto">
+          <Link href="/comment-reviews" className="inline-block mb-4 underline">Duyệt bình luận</Link>
           {currentTab === "overview" && (
             <OverviewTab
               kpis={kpis}

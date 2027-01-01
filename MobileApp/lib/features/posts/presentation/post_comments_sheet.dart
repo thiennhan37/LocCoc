@@ -10,10 +10,14 @@ class PostCommentsSheet extends StatefulWidget {
     super.key,
     required this.postId,
     required this.comments,
+    this.commentCount,
+    this.onCountChanged,
   });
 
   final String postId;
   final PostCommentsRepository comments;
+  final int? commentCount;
+  final ValueChanged<int>? onCountChanged;
 
   @override
   State<PostCommentsSheet> createState() => _PostCommentsSheetState();
@@ -25,6 +29,9 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   final _text = TextEditingController();
   final _focus = FocusNode();
   final _items = <PostComment>[];
+  final _revealed = <String>{};
+  CommentView _view = CommentView.standard;
+  bool _canViewAll = false;
   PostComment? _parent;
   PostComment? _editing;
   String? _cursor;
@@ -35,10 +42,12 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   bool _writing = false;
   bool _unavailable = false;
   bool _retryAppend = false;
+  int? _commentCount;
 
   @override
   void initState() {
     super.initState();
+    _commentCount = widget.commentCount;
     _load();
   }
 
@@ -61,16 +70,25 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
         widget.postId,
         parentId: _parent?.id,
         cursor: append ? _cursor : null,
+        view: _view,
       );
       if (!mounted) return;
       setState(() {
-        if (!append) _items.clear();
+        if (!append) {
+          _items.clear();
+          _revealed.clear();
+        }
+        _canViewAll = page.canViewAll;
+        _commentCount = page.commentCount ?? _commentCount;
         for (final item in page.items) {
           _put(item);
         }
         _cursor = page.nextCursor;
         _unavailable = false;
       });
+      if (page.commentCount case final count?) {
+        widget.onCountChanged?.call(count);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -85,9 +103,38 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
     }
   }
 
+  Future<void> _refreshCount() async {
+    final PostCommentPage page;
+    try {
+      page = await widget.comments.list(widget.postId, limit: 1);
+    } catch (_) {
+      // A later list load can refresh the total after a successful write.
+      return;
+    }
+    if (page.commentCount case final count?) {
+      if (mounted) setState(() => _commentCount = count);
+      widget.onCountChanged?.call(count);
+    }
+  }
+
   bool _accessLost(Object error) =>
       error is AuthApiException &&
       const [401, 403, 404].contains(error.statusCode);
+
+  void _changeView(CommentView view) {
+    if (view == _view) return;
+    setState(() {
+      _view = view;
+      _items.clear();
+      _cursor = null;
+      _revealed.clear();
+      if (_editing != null) {
+        _editing = null;
+        _text.clear();
+      }
+    });
+    _load();
+  }
 
   void _switchThread(PostComment? parent) {
     if (_loading || _writing) return;
@@ -115,9 +162,31 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
     });
   }
 
+  bool _matchesView(PostComment item) =>
+      switch ((item.moderationStatus, item.displayLevel)) {
+        ('APPROVED', 'HATE') => _view == CommentView.all,
+        ('APPROVED', 'OFFENSIVE') => _view != CommentView.standard,
+        _ => true,
+      };
+
+  PostComment? get _composerModeration => _items
+      .where(
+        (item) =>
+            item.id == _editing?.id &&
+            item.moderationAction != null &&
+            item.body == _text.text.trim(),
+      )
+      .firstOrNull;
+
   Future<void> _submit() async {
     final body = _text.text.trim();
-    if (_writing || _loading || _unavailable || body.isEmpty) return;
+    if (_writing ||
+        _loading ||
+        _unavailable ||
+        body.isEmpty ||
+        _composerModeration != null) {
+      return;
+    }
     if (body.runes.length > 1000) {
       _notice('Bình luận tối đa 1.000 ký tự.');
       return;
@@ -131,19 +200,73 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
               _requestId ??= _newRequestId(),
               body,
               parentId: _parent?.id,
+              view: _view,
             )
-          : await widget.comments.edit(widget.postId, editing.id, body);
-      if (!mounted) return;
-      setState(() {
-        _put(item);
-        _editing = null;
-        _requestId = null;
-        _text.clear();
-        if (_parent == null) _draftRoot = null;
-      });
-      _focus.unfocus();
+          : await widget.comments.edit(
+              widget.postId,
+              editing.id,
+              body,
+              view: _view,
+            );
+      _applyWrite(item, updateComposer: true);
+      await _refreshCount();
     } catch (error) {
       _writeError(error, 'Không thể lưu bình luận. Hãy thử lại.');
+    } finally {
+      if (mounted) setState(() => _writing = false);
+    }
+  }
+
+  void _applyWrite(PostComment item, {required bool updateComposer}) {
+    if (!mounted) return;
+    setState(() {
+      _revealed.remove(item.id);
+      if (_matchesView(item)) {
+        _put(item);
+      } else {
+        _items.removeWhere((current) => current.id == item.id);
+      }
+      if (updateComposer) {
+        _requestId = null;
+        if (item.moderationAction != null) {
+          _editing = item;
+          _text.text = item.body;
+        } else {
+          _editing = null;
+          _text.clear();
+          if (_parent == null) _draftRoot = null;
+        }
+      }
+    });
+    if (updateComposer) _focus.unfocus();
+    if (!_matchesView(item)) {
+      _notice('Bình luận được hiển thị ở chế độ xem phù hợp.');
+    }
+  }
+
+  Future<void> _moderate(PostComment item, CommentAuthorAction action) async {
+    if (_writing || _loading) return;
+    final updateComposer = _composerModeration?.id == item.id;
+    final review = action == CommentAuthorAction.requestReview;
+    setState(() => _writing = true);
+    try {
+      final updated = await widget.comments.moderate(
+        widget.postId,
+        item,
+        action,
+        view: _view,
+      );
+      _applyWrite(updated, updateComposer: updateComposer);
+      if (!review) await _refreshCount();
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 409) {
+        await _load();
+        _notice('Bình luận đã thay đổi. Hãy kiểm tra lại nội dung.');
+      } else {
+        _writeError(error, 'Không thể hoàn tất thao tác. Hãy thử lại.');
+      }
+    } catch (error) {
+      _writeError(error, 'Không thể hoàn tất thao tác. Hãy thử lại.');
     } finally {
       if (mounted) setState(() => _writing = false);
     }
@@ -192,14 +315,16 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
       } else {
         await widget.comments.delete(widget.postId, item.id);
       }
-      if (!mounted) return;
-      setState(() {
-        _items.removeWhere((current) => current.id == item.id);
-        if (_editing?.id == item.id) {
-          _editing = null;
-          _text.clear();
-        }
-      });
+      if (mounted) {
+        setState(() {
+          _items.removeWhere((current) => current.id == item.id);
+          if (_editing?.id == item.id) {
+            _editing = null;
+            _text.clear();
+          }
+        });
+      }
+      await _refreshCount();
     } catch (error) {
       _writeError(error, 'Không thể cập nhật bình luận. Hãy thử lại.');
     } finally {
@@ -225,6 +350,11 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   @override
   Widget build(BuildContext context) {
     final parent = _parent;
+    final moderation = _composerModeration;
+    final count = _commentCount;
+    final title = count == null || _unavailable
+        ? 'Bình luận'
+        : 'Bình luận ($count)';
     final locked = _writing || _loading;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return SafeArea(
@@ -242,13 +372,38 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                         onPressed: locked ? null : () => _switchThread(null),
                         icon: const Icon(Icons.arrow_back),
                       ),
-                title: Text(parent == null ? 'Bình luận' : 'Trả lời'),
+                title: Text(parent == null ? title : 'Trả lời'),
                 trailing: IconButton(
                   tooltip: 'Đóng',
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
               ),
+              if (parent == null &&
+                  (!_unavailable || _view != CommentView.standard))
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: DropdownButton<CommentView>(
+                    isExpanded: true,
+                    value: _view,
+                    onChanged: locked ? null : (view) => _changeView(view!),
+                    items: [
+                      const DropdownMenuItem(
+                        value: CommentView.standard,
+                        child: Text('Hiển thị mặc định'),
+                      ),
+                      const DropdownMenuItem(
+                        value: CommentView.expanded,
+                        child: Text('Xem bình luận có thể gây khó chịu'),
+                      ),
+                      if (_canViewAll || _view == CommentView.all)
+                        const DropdownMenuItem(
+                          value: CommentView.all,
+                          child: Text('Xem tất cả'),
+                        ),
+                    ],
+                  ),
+                ),
               if (parent != null && !_unavailable)
                 ListTile(
                   title: Text(
@@ -269,7 +424,8 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: [
-                    for (final item in _items) _commentTile(item, locked),
+                    for (final item in _items)
+                      if (item.id != moderation?.id) _commentTile(item, locked),
                     if (_loadError case final error?)
                       ListTile(
                         title: Text(error),
@@ -296,6 +452,11 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                   ],
                 ),
               ),
+              if (!_unavailable && moderation != null && keyboard == 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: _moderationControls(moderation, locked),
+                ),
               if (!_unavailable) _composer(locked),
             ],
           ),
@@ -305,6 +466,8 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   }
 
   Widget _commentTile(PostComment item, bool locked) {
+    final concealed =
+        item.displayLevel == 'HATE' && !_revealed.contains(item.id);
     final date = item.createdAt.toLocal();
     final time = MaterialLocalizations.of(context).formatShortDate(date);
     return ListTile(
@@ -315,9 +478,27 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(item.body),
+          if (concealed)
+            TextButton(
+              onPressed: locked
+                  ? null
+                  : () => setState(() => _revealed.add(item.id)),
+              child: const Text('Hiện bình luận thù ghét'),
+            )
+          else
+            Text(item.body),
+          if (item.moderationStatus == 'PENDING_REVIEW')
+            const Text('Đang chờ duyệt'),
+          if (item.moderationStatus == 'UNKNOWN' &&
+              item.moderationAction == null)
+            const Text('Bình luận chưa được hiển thị'),
+          if (item.moderationStatus == 'REJECTED') const Text('Đã bị từ chối'),
+          if (item.canEdit && item.id != _editing?.id)
+            _moderationControls(item, locked),
           Text(item.editedAt == null ? time : '$time · Đã sửa'),
-          if (_parent == null)
+          if (!concealed &&
+              _parent == null &&
+              item.moderationStatus == 'APPROVED')
             TextButton(
               onPressed: locked ? null : () => _switchThread(item),
               child: Text(
@@ -328,7 +509,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
             ),
         ],
       ),
-      trailing: item.canEdit || item.canHide
+      trailing: !concealed && (item.canEdit || item.canHide)
           ? PopupMenuButton<_Action>(
               tooltip: 'Thao tác bình luận',
               enabled: !locked,
@@ -343,6 +524,72 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
               ],
             )
           : null,
+    );
+  }
+
+  Widget _moderationControls(PostComment item, bool locked) {
+    final state = item.moderationAction;
+    final message = switch (state) {
+      'CONFIRM' => 'Bình luận có thể chứa từ ngữ nhạy cảm.',
+      'UNCERTAIN_CONFIRM' => 'Hệ thống chưa chắc về nội dung bình luận này.',
+      'BLOCKED' =>
+        'Bình luận chưa được gửi vì có thể chứa nội dung công kích người khác.',
+      'UNCERTAIN_BLOCKED' =>
+        'Hệ thống chưa xác định được bình luận này có phù hợp hay không.',
+      'SHORTEN' => 'Hãy rút gọn bình luận để hệ thống có thể kiểm tra đầy đủ.',
+      'RETRY' =>
+        'Hiện chưa thể kiểm tra bình luận. Nội dung của bạn vẫn được giữ lại.',
+      'PENDING' => 'Đang kiểm tra bình luận.',
+      'PUBLISH' => 'Yêu cầu đã được chấp thuận. Bạn có thể đăng bình luận.',
+      _ => null,
+    };
+    if (message == null && !item.canRequestReview && !item.reviewRequested) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (message != null) Text(message),
+        Wrap(
+          children: [
+            if (state != null && state != 'PENDING' && state != 'PUBLISH')
+              TextButton(
+                onPressed: locked ? null : () => _act(item, _Action.edit),
+                child: const Text('Chỉnh sửa'),
+              ),
+            if (state == 'CONFIRM' ||
+                state == 'UNCERTAIN_CONFIRM' ||
+                state == 'PUBLISH')
+              TextButton(
+                onPressed: locked
+                    ? null
+                    : () => _moderate(item, CommentAuthorAction.confirm),
+                child: Text(state == 'PUBLISH' ? 'Đăng bình luận' : 'Vẫn gửi'),
+              ),
+            if (state == 'RETRY')
+              TextButton(
+                onPressed: locked
+                    ? null
+                    : () => _moderate(item, CommentAuthorAction.retry),
+                child: const Text('Thử lại'),
+              ),
+            if (state == 'PENDING')
+              TextButton(
+                onPressed: locked ? null : () => _load(),
+                child: const Text('Cập nhật'),
+              ),
+            if (item.canRequestReview && !item.reviewRequested)
+              TextButton(
+                onPressed: locked
+                    ? null
+                    : () => _moderate(item, CommentAuthorAction.requestReview),
+                child: const Text('Yêu cầu xem xét lại'),
+              ),
+          ],
+        ),
+        if (item.reviewRequested && item.canRequestReview)
+          const Text('Đã gửi yêu cầu xem xét'),
+      ],
     );
   }
 
@@ -371,7 +618,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
               maxLength: 1000,
               maxLines: 3,
               minLines: 1,
-              onChanged: (_) => _requestId = null,
+              onChanged: (_) => setState(() => _requestId = null),
               decoration: InputDecoration(
                 hintText: _editing != null
                     ? 'Sửa bình luận…'
@@ -384,7 +631,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
           ),
           IconButton(
             tooltip: _editing == null ? 'Gửi bình luận' : 'Lưu chỉnh sửa',
-            onPressed: locked ? null : _submit,
+            onPressed: locked || _composerModeration != null ? null : _submit,
             icon: Icon(_editing == null ? Icons.send_outlined : Icons.check),
           ),
         ],

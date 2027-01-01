@@ -14,7 +14,7 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The standalone command uses [localhost:3000](http://localhost:3000). From the repository root, `npm run dev:dashboard` uses [localhost:3005](http://localhost:3005). Live requests use the gateway at `http://localhost:8080` unless `NEXT_PUBLIC_API_URL` overrides it.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

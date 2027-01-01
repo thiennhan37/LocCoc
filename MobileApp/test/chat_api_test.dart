@@ -136,53 +136,74 @@ void main() {
       );
     }
   });
+
   test(
-    'chat post image sends Bearer header, caches preview bytes, and refreshes on 401',
+    'postImage sends Bearer Authorization header, supports preview=true, and refreshes on 401',
     () async {
-      final png = base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-      );
-      final seenAuth = <String?>[];
-      final seenUrls = <Uri>[];
+      const mediaId = '11111111-1111-4111-8111-111111111111';
+      const mediaKey = '/posts/media/$mediaId';
+      final pngBytes = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);
+      final seenRequests = <http.Request>[];
+      var refreshes = 0;
+
       final users = UserApiClient(
         session: session,
-        refreshSession: (_) async =>
-            AuthSession.fromJson({...session.toJson(), 'accessToken': 'fresh'}),
+        refreshSession: (current) async {
+          refreshes++;
+          return AuthSession.fromJson({
+            ...current.toJson(),
+            'accessToken': 'fresh-token',
+          });
+        },
         auth: AuthApiClient(
           baseUrl: 'http://localhost:8080',
           httpClient: MockClient((request) async {
-            if (request.url.path.endsWith('/me')) {
+            seenRequests.add(request);
+            if (request.headers['Authorization'] == 'Bearer old') {
+              return http.Response('', 401);
+            }
+            if (request.url.path == '/users/me') {
               return json({'id': 'me'});
             }
-            seenUrls.add(request.url);
-            seenAuth.add(request.headers['Authorization']);
-            if (request.headers['Authorization'] == 'Bearer old') {
-              return json({}, 401);
-            }
             return http.Response.bytes(
-              png,
+              pngBytes,
               200,
-              headers: {'content-type': 'image/jpeg'},
+              headers: {
+                'content-type': request.url.queryParameters['preview'] == 'true'
+                    ? 'image/jpeg'
+                    : 'image/png',
+              },
             );
           }),
         ),
       );
       final api = ChatApi(users);
-      const mediaKey = '/posts/media/11111111-1111-4111-8111-111111111111';
-      final first = await api.postImage(mediaKey);
-      final second = await api.postImage(mediaKey);
-      expect(first, Uint8List.fromList(png));
-      expect(second, Uint8List.fromList(png));
-      expect(seenAuth, ['Bearer old', 'Bearer fresh']);
+
+      final full = await api.postImage(mediaKey);
+      expect(full, pngBytes);
+      expect(refreshes, 1);
+      expect(seenRequests.first.url.path, '/posts/media/$mediaId');
+      expect(seenRequests.first.url.queryParameters, isEmpty);
+      expect(seenRequests.first.headers['Authorization'], 'Bearer old');
+      expect(seenRequests.last.url.path, '/posts/media/$mediaId');
+      expect(seenRequests.last.headers['Authorization'], 'Bearer fresh-token');
+
+      seenRequests.clear();
+      final preview = await api.postImage(mediaKey, preview: true);
+      expect(preview, pngBytes);
+      expect(seenRequests.single.url.path, '/posts/media/$mediaId');
+      expect(seenRequests.single.url.queryParameters, {'preview': 'true'});
       expect(
-        seenUrls.last.toString(),
-        'http://localhost:8080/posts/media/11111111-1111-4111-8111-111111111111?preview=true',
+        seenRequests.single.headers['Authorization'],
+        'Bearer fresh-token',
       );
+
+      seenRequests.clear();
       await expectLater(
-        api.postImage('https://evil.example/image.png'),
-        throwsFormatException,
+        api.postImage('https://evil.example/steal'),
+        throwsA(isA<FormatException>()),
       );
-      expect(seenUrls, hasLength(2));
+      expect(seenRequests, isEmpty);
     },
   );
 }

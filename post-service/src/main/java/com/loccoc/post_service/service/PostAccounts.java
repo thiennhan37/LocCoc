@@ -4,6 +4,7 @@ import com.loccoc.post_service.entity.Post;
 import com.loccoc.post_service.entity.PostAccount;
 import com.loccoc.post_service.exception.AppException;
 import com.loccoc.post_service.exception.ErrorCode;
+import com.loccoc.post_service.repository.CommentReviewRequestRepository;
 import com.loccoc.post_service.repository.PostAccountRepository;
 import com.loccoc.post_service.repository.PostCommentRepository;
 import com.loccoc.post_service.repository.PostRepository;
@@ -31,6 +32,7 @@ public class PostAccounts {
   private final PostAccountRepository accounts;
   private final PostRepository posts;
   private final PostCommentRepository comments;
+  private final CommentReviewRequestRepository commentReviewRequests;
   private final MediaJobs jobs;
   private final TransactionTemplate newTransaction;
   private final int maxPosts;
@@ -40,6 +42,7 @@ public class PostAccounts {
       PostAccountRepository accounts,
       PostRepository posts,
       PostCommentRepository comments,
+      CommentReviewRequestRepository commentReviewRequests,
       MediaJobs jobs,
       PlatformTransactionManager manager,
       Environment env) {
@@ -51,6 +54,7 @@ public class PostAccounts {
     this.accounts = accounts;
     this.posts = posts;
     this.comments = comments;
+    this.commentReviewRequests = commentReviewRequests;
     this.jobs = jobs;
     this.newTransaction = new TransactionTemplate(manager);
     // REQUIRES_NEW: commit riêng, không phụ thuộc vào transaction của nơi gọi.
@@ -113,6 +117,7 @@ public class PostAccounts {
               jobs.erase(locked);
             }
           }
+          commentReviewRequests.eraseAuthor(owner);
           comments.eraseAuthorContent(owner, Instant.now());
         });
   }

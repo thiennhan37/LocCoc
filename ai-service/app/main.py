@@ -20,6 +20,7 @@ from app.schemas.search import SearchRequest, IndexMetadata
 from app.services.gemini_service import GeminiService
 from app.services.qdrant_service import QdrantService
 from app.services.quota import Quota
+from app.services.moderation import ModerationModel, ModerationInput
 from app.enhancement.router import router as enhancement_router
 from app.enhancement.provider import GeminiImageProvider
 from app.enhancement.service import EnhancementService
@@ -43,6 +44,9 @@ def create_app(settings=None, provider=None, vectors=None, redis=None, image_pro
     async def lifespan(app):
         app.state.ready = False
         app.state.schema_error = False
+        app.state.moderation = (
+            ModerationModel(settings.MODERATION_MODEL_DIR) if settings.MODERATION_MODEL_DIR else None
+        )
         if settings.SEMANTIC_SEARCH_ENABLED or settings.IMAGE_ENHANCEMENT_ENABLED:
             app.state.redis = redis or Redis.from_url(
                 settings.REDIS_URL, socket_timeout=0.5, socket_connect_timeout=0.5
@@ -125,6 +129,14 @@ def create_app(settings=None, provider=None, vectors=None, redis=None, image_pro
             )
             app.state.ready = False
             raise SemanticError("INDEX_UNAVAILABLE") from None
+
+    @app.post("/api/v1/moderation/predict")
+    def predict_comment(body: ModerationInput, request: Request):
+        actor(request, "moderation")
+        model = request.app.state.moderation
+        if model is None:
+            raise HTTPException(503, detail="Moderation unavailable")
+        return model.predict(body.text)
 
     @app.get("/health")
     async def health():

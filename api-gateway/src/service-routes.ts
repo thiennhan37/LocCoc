@@ -26,6 +26,7 @@ export const SERVICE_ROUTES = {
     prefix: '/chat',
     urlConfigKey: 'CHAT_SERVICE_URL',
   },
+  // Includes /admin/comment-reviews and versioned moderation decisions.
   admin: {
     prefix: '/admin',
     urlConfigKey: 'ADMIN_SERVICE_URL',

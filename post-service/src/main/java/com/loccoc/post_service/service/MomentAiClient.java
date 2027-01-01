@@ -1,6 +1,7 @@
 package com.loccoc.post_service.service;
 
 import com.loccoc.post_service.dto.MomentSearch;
+import com.loccoc.post_service.entity.CommentDisplayLevel;
 import com.loccoc.post_service.entity.Post;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
@@ -26,7 +28,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Gọi ai-service để tìm ảnh theo nội dung: đánh chỉ mục, mô tả ảnh, tìm kiếm và xóa chỉ mục.
+ * Gọi ai-service để tìm ảnh theo nội dung: đánh chỉ mục, mô tả ảnh, tìm kiếm và xóa chỉ mục;
+ * và để kiểm duyệt bình luận.
  *
  * <p>Mỗi lời gọi mang hai lớp xác thực: token chung giữa các service, và một "giấy phép" ký riêng
  * cho đúng một người dùng và một thao tác (xem {@link #capability}).
@@ -60,6 +63,28 @@ public class MomentAiClient {
       this(assetId, assetVersion, null);
     }
   }
+
+  /** Kết quả kiểm duyệt: có dự đoán, hoặc lý do không lấy được dự đoán. */
+  public sealed interface ModerationResult permits CommentPrediction, PredictionFailure {}
+
+  public enum PredictionFailure implements ModerationResult {
+    AI_UNAVAILABLE,
+    MODEL_VERSION_MISMATCH,
+    INVALID_PREDICTION
+  }
+
+  /**
+   * @param label nhãn có xác suất cao nhất
+   * @param truncated bình luận quá dài nên mô hình chỉ đọc được phần đầu
+   * @param json phản hồi gốc, lưu lại để người duyệt đối chiếu
+   */
+  public record CommentPrediction(
+      CommentDisplayLevel label,
+      double confidence,
+      double hateScore,
+      boolean truncated,
+      String json)
+      implements ModerationResult {}
 
   /**
    * Một lời gọi tới ai-service.
@@ -97,6 +122,12 @@ public class MomentAiClient {
           "INDEX_UNAVAILABLE",
           "INDEX_SCHEMA_MISMATCH");
 
+  private static final String MODERATION = "moderation";
+
+  /** Các ngưỡng điểm được đo riêng cho mô hình này, nên phiên bản khác không được chấp nhận. */
+  private static final String MODERATION_MODEL =
+      "loccoc-hsd-v1.2@visobert-v12-colab-10e-01-epoch-02";
+
   private static final int DEFAULT_EMBEDDING_DIM = 768;
   private static final Set<Integer> EMBEDDING_DIMS = Set.of(768, 1536, 3072);
   private static final int MIN_SECRET_LENGTH = 32;
@@ -106,6 +137,7 @@ public class MomentAiClient {
   private static final Duration SEARCH_TIMEOUT = Duration.ofSeconds(10);
   private static final Duration ASSET_TIMEOUT = Duration.ofSeconds(12);
   private static final Duration DESCRIBE_TIMEOUT = Duration.ofSeconds(25);
+  private static final Duration MODERATION_TIMEOUT = Duration.ofSeconds(3);
 
   private final Environment env;
   private final JsonMapper json = JsonMapper.builder().build();
@@ -216,6 +248,61 @@ public class MomentAiClient {
     requireStatus(result, "deleted");
   }
 
+  /** Chấm một bình luận. Lỗi được trả về như một kết quả để bình luận không bị mất. */
+  public ModerationResult predictComment(UUID owner, String text) {
+    try {
+      byte[] body = json.writeValueAsBytes(Map.of("text", text));
+      return validatePrediction(
+          send(new Call(owner, MODERATION, "POST", "/api/v1/moderation/predict", body, null)));
+    } catch (RuntimeException unavailable) {
+      return PredictionFailure.AI_UNAVAILABLE;
+    }
+  }
+
+  /** Chỉ tin dự đoán khi đúng phiên bản mô hình, đủ xác suất và nhãn khớp xác suất cao nhất. */
+  static ModerationResult validatePrediction(JsonNode result) {
+    if (!MODERATION_MODEL.equals(result.path("model_version").asText(""))) {
+      return PredictionFailure.MODEL_VERSION_MISMATCH;
+    }
+    JsonNode scores = result.path("probabilities");
+    CommentDisplayLevel[] labels = CommentDisplayLevel.values();
+    if (result.size() != 4
+        || !scores.isObject()
+        || scores.size() != labels.length
+        || !result.path("truncated").isBoolean()) {
+      return PredictionFailure.INVALID_PREDICTION;
+    }
+    double sum = 0;
+    double confidence = -1;
+    CommentDisplayLevel best = null;
+    for (CommentDisplayLevel label : labels) {
+      JsonNode score = scores.path(label.name());
+      if (!score.isNumber()) {
+        return PredictionFailure.INVALID_PREDICTION;
+      }
+      double value = score.asDouble();
+      if (!Double.isFinite(value) || value < 0 || value > 1) {
+        return PredictionFailure.INVALID_PREDICTION;
+      }
+      sum += value;
+      if (value > confidence) {
+        best = label;
+        confidence = value;
+      }
+    }
+    if (Math.abs(sum - 1) > 1e-6
+        || best == null
+        || !best.name().equals(result.path("label").asText())) {
+      return PredictionFailure.INVALID_PREDICTION;
+    }
+    return new CommentPrediction(
+        best,
+        confidence,
+        scores.path(CommentDisplayLevel.HATE.name()).asDouble(),
+        result.path("truncated").asBoolean(),
+        result.toString());
+  }
+
   /**
    * Tạo "giấy phép" dạng JWT ký bằng HMAC-SHA256, chỉ dùng cho đúng người và đúng thao tác, có hạn
    * 45 giây. Nhờ vậy dù token chung bị lộ, kẻ xấu cũng không đọc được dữ liệu của người khác.
@@ -247,7 +334,9 @@ public class MomentAiClient {
   }
 
   private JsonNode send(Call call) {
-    if (!enabled()) {
+    boolean moderation = call.operation().equals(MODERATION);
+    // Kiểm duyệt bình luận chạy độc lập, không phụ thuộc vào việc bật tìm kiếm ảnh.
+    if (!moderation && !enabled()) {
       throw new Unavailable("SEMANTIC_DISABLED");
     }
     String token = serviceToken();
@@ -260,7 +349,9 @@ public class MomentAiClient {
     try {
       HttpRequest request = buildRequest(call, token, secret);
       HttpResponse<byte[]> response =
-          http.send(request, new BoundedBodyHandler(MAX_RESPONSE_BYTES));
+          moderation
+              ? sendWithDeadline(request)
+              : http.send(request, new BoundedBodyHandler(MAX_RESPONSE_BYTES));
       JsonNode body = json.readTree(response.body());
       if (response.statusCode() != 200) {
         String code = body.path("code").asText();
@@ -274,6 +365,21 @@ public class MomentAiClient {
       throw unavailable();
     } catch (Exception e) {
       throw unavailable();
+    }
+  }
+
+  /**
+   * Giới hạn tổng thời gian chờ, kể cả lúc đọc body (timeout của request chỉ tính tới khi nhận
+   * header), vì người dùng đang đợi bình luận được gửi.
+   */
+  private HttpResponse<byte[]> sendWithDeadline(HttpRequest request) throws Exception {
+    var response = http.sendAsync(request, new BoundedBodyHandler(MAX_RESPONSE_BYTES));
+    try {
+      return response.get(MODERATION_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+    } finally {
+      if (!response.isDone()) {
+        response.cancel(true);
+      }
     }
   }
 
@@ -300,6 +406,9 @@ public class MomentAiClient {
   private static Duration timeoutFor(String operation) {
     if (operation.equals("search")) {
       return SEARCH_TIMEOUT;
+    }
+    if (operation.equals(MODERATION)) {
+      return MODERATION_TIMEOUT;
     }
     return operation.startsWith("describe-v1:") ? DESCRIBE_TIMEOUT : ASSET_TIMEOUT;
   }

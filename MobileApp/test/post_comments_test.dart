@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/features/home/application/camera_session.dart';
 import 'package:mobile_app/features/home/presentation/screens/home_screen.dart';
 
+import 'package:mobile_app/features/posts/data/post_comment_api.dart';
+import 'package:mobile_app/features/posts/presentation/post_comments_sheet.dart';
+
 import 'home_screen_test.dart' show FakeCameraSession;
 import 'user_social_test.dart' as fixtures;
 
@@ -20,6 +23,21 @@ void main() {
     const postId = '12345678-1234-1234-1234-123456789000';
     final roots = <Map<String, dynamic>>[];
     final replies = <Map<String, dynamic>>[];
+    bool isCounted(Map<String, dynamic> item) =>
+        item['moderationStatus'] == 'APPROVED' &&
+        const ['CLEAN', 'OFFENSIVE'].contains(item['displayLevel']);
+    int commentCount() {
+      final countedRoots = roots.where(isCounted).toList();
+      final countedIds = countedRoots.map((item) => item['id']).toSet();
+      return countedRoots.length +
+          replies
+              .where(
+                (item) =>
+                    countedIds.contains(item['parentId']) && isCounted(item),
+              )
+              .length;
+    }
+
     final camera = FakeCameraSession()..status = CameraStatus.ready;
     final api = fixtures.apiFor((request) async {
       final path = request.url.path;
@@ -36,6 +54,7 @@ void main() {
               'mine': true,
               'seen': false,
               'canComment': true,
+              'commentCount': commentCount(),
             },
           ],
         });
@@ -49,6 +68,7 @@ void main() {
           return fixtures.json({
             'items': parent == null ? roots : replies,
             'nextCursor': null,
+            'commentCount': commentCount(),
           });
         }
         expect(request.method, 'POST');
@@ -58,12 +78,15 @@ void main() {
         if (parent != null) expect(parent, roots.single['id']);
         final item = <String, dynamic>{
           'id': parent == null ? 'root' : 'reply',
+          'parentId': parent,
           'authorName': 'Chủ bài',
           'body': input['body'],
           'createdAt': '2026-12-29T08:00:00Z',
           'canEdit': true,
           'canHide': false,
           'replyCount': 0,
+          'moderationStatus': 'APPROVED',
+          'displayLevel': 'CLEAN',
         };
         (parent == null ? roots : replies).add(item);
         if (parent != null) roots.single['replyCount'] = 1;
@@ -71,6 +94,7 @@ void main() {
       }
       if (path == '/posts/$postId/comments/root' && request.method == 'PATCH') {
         roots.single['body'] = jsonDecode(request.body)['body'];
+        roots.single['moderationStatus'] = 'UNKNOWN';
         roots.single['editedAt'] = '2026-12-29T09:00:00Z';
         return fixtures.json(roots.single);
       }
@@ -103,7 +127,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Bình luận').hitTestable());
+    await tester.tap(find.byTooltip('0 bình luận').hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('Chưa có bình luận.'), findsOneWidget);
 
@@ -112,6 +136,13 @@ void main() {
     await tester.tap(find.byTooltip('Gửi bình luận'));
     await tester.pumpAndSettle();
     expect(find.text('Màu ảnh đẹp!'), findsOneWidget);
+    expect(find.text('Bình luận (1)'), findsOneWidget);
+    await tester.tap(find.byTooltip('Đóng'));
+    await tester.pumpAndSettle();
+    final commentButton = find.byTooltip('1 bình luận').hitTestable();
+    expect(find.widgetWithText(IconButton, '1'), findsOneWidget);
+    await tester.tap(commentButton);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Trả lời'));
     await tester.pumpAndSettle();
@@ -124,6 +155,7 @@ void main() {
     await tester.tap(find.byTooltip('Về danh sách bình luận'));
     await tester.pumpAndSettle();
     expect(find.text('Trả lời (1)'), findsOneWidget);
+    expect(find.text('Bình luận (2)'), findsOneWidget);
     Future<void> choose(String action) async {
       await tester.tap(find.byTooltip('Thao tác bình luận'));
       await tester.pumpAndSettle();
@@ -143,6 +175,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ảnh hoàng hôn đẹp quá!'), findsOneWidget);
     expect(find.textContaining('Đã sửa'), findsOneWidget);
+    expect(find.text('Bình luận chưa được hiển thị'), findsOneWidget);
+    expect(find.text('Trả lời (1)'), findsNothing);
+    expect(find.text('Bình luận (0)'), findsOneWidget);
     final peer = {
       ...roots.single,
       'id': 'peer',
@@ -152,6 +187,7 @@ void main() {
       'canHide': true,
       'editedAt': null,
       'replyCount': 0,
+      'moderationStatus': 'APPROVED',
     };
     await choose('Xóa');
     expect(
@@ -169,8 +205,9 @@ void main() {
     roots.add(peer);
     await tester.tap(find.byTooltip('Đóng'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Bình luận').hitTestable());
+    await tester.tap(find.byTooltip('0 bình luận').hitTestable());
     await tester.pumpAndSettle();
+    expect(find.text('Bình luận (1)'), findsOneWidget);
     await tester.tap(find.byTooltip('Thao tác bình luận'));
     await tester.pumpAndSettle();
     expect(find.text('Sửa'), findsNothing);
@@ -180,9 +217,195 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Ẩn'));
     await tester.pumpAndSettle();
     expect(find.text('Chưa có bình luận.'), findsOneWidget);
+    expect(find.text('Bình luận (0)'), findsOneWidget);
     expect(roots, isEmpty);
+    await tester.tap(find.byTooltip('Đóng'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('0 bình luận').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     camera.dispose();
   });
+
+  testWidgets('requests a review and confirms only the edited version', (
+    tester,
+  ) async {
+    final actions = <Map<String, dynamic>>[];
+    Map<String, dynamic>? item;
+    var count = 0;
+    final api = fixtures.apiFor((request) async {
+      final path = request.url.path;
+      if (request.method == 'GET') {
+        return fixtures.json({
+          'commentCount': count,
+          'items': [if (item case final draft? when count == 0) draft],
+        });
+      }
+      final data = jsonDecode(request.body) as Map<String, dynamic>;
+      if (request.method == 'POST' && path == '/posts/sample/comments') {
+        item = {
+          'id': 'draft',
+          'body': data['body'],
+          'authorName': 'Tác giả',
+          'createdAt': '2026-12-29T08:00:00Z',
+          'replyCount': 0,
+          'canEdit': true,
+          'canHide': false,
+          'moderationStatus': 'UNKNOWN',
+          'moderationAction': 'BLOCKED',
+          'contentVersion': 1,
+          'canRequestReview': true,
+        };
+      } else if (request.method == 'PATCH' && path.endsWith('/draft')) {
+        item = {
+          ...item!,
+          'body': data['body'],
+          'moderationAction': 'UNCERTAIN_CONFIRM',
+          'contentVersion': 2,
+          'reviewRequested': false,
+        };
+      } else if (request.method == 'PUT' &&
+          path.endsWith('/draft/moderation')) {
+        actions.add(data);
+        if (data['action'] == 'REQUEST_REVIEW') {
+          item = {...item!, 'reviewRequested': true};
+        } else {
+          expect(data['action'], 'CONFIRM');
+          item = {
+            ...item!,
+            'moderationStatus': 'APPROVED',
+            'moderationAction': null,
+            'displayLevel': 'OFFENSIVE',
+          };
+          count++;
+        }
+      } else {
+        fail('Unexpected request ${request.method} $path');
+      }
+      return fixtures.json(item!);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PostCommentsSheet(
+            postId: 'sample',
+            comments: PostCommentApi(api),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byKey(const ValueKey('comment-composer'));
+    await tester.enterText(input, 'Câu đầu');
+    await tester.tap(find.byTooltip('Gửi bình luận'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input).controller!.text, 'Câu đầu');
+    expect(find.text('Bình luận (0)'), findsOneWidget);
+    expect(find.text('Vẫn gửi'), findsNothing);
+
+    await tester.tap(find.text('Yêu cầu xem xét lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã gửi yêu cầu xem xét'), findsOneWidget);
+    expect(find.text('Yêu cầu xem xét lại'), findsNothing);
+    expect(find.text('Bình luận (0)'), findsOneWidget);
+
+    await tester.tap(find.text('Chỉnh sửa'));
+    await tester.enterText(input, 'Câu đã chỉnh sửa');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Lưu chỉnh sửa'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(input).controller!.text,
+      'Câu đã chỉnh sửa',
+    );
+    expect(find.text('Vẫn gửi'), findsOneWidget);
+    expect(find.text('Đã gửi yêu cầu xem xét'), findsNothing);
+    await tester.tap(find.text('Vẫn gửi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bình luận (1)'), findsOneWidget);
+    expect(find.text('Câu đã chỉnh sửa'), findsNothing);
+    expect(actions, [
+      {'contentVersion': 1, 'action': 'REQUEST_REVIEW'},
+      {'contentVersion': 2, 'action': 'CONFIRM'},
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final owner in [false, true]) {
+    testWidgets('shows comment modes for ${owner ? 'owner' : 'friend'}', (
+      tester,
+    ) async {
+      final requests = <String>[];
+      final api = fixtures.apiFor((request) async {
+        final view = request.url.queryParameters['view'] ?? 'DEFAULT';
+        requests.add(view);
+        expect(owner || view != 'ALL', isTrue);
+        return fixtures.json({
+          'canViewAll': owner,
+          'commentCount': 2,
+          'items': [
+            for (final (level, body) in [
+              ('CLEAN', 'Ảnh đẹp quá'),
+              if (view != 'DEFAULT') ('OFFENSIVE', 'Bình luận hạn chế'),
+              if (view == 'ALL') ('HATE', 'Nội dung chỉ chủ bài xem'),
+            ])
+              {
+                'id': level,
+                'displayLevel': level,
+                'authorName': 'Bạn bè',
+                'createdAt': '2026-12-29T08:00:00Z',
+                'body': body,
+                'canEdit': false,
+                'canHide': owner,
+                'replyCount': 0,
+              },
+          ],
+        });
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PostCommentsSheet(
+              postId: 'sample',
+              comments: PostCommentApi(api),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final modes = find.byType(DropdownButton<CommentView>);
+      expect(find.text('Ảnh đẹp quá'), findsOneWidget);
+      expect(find.text('Bình luận hạn chế'), findsNothing);
+      expect(find.text('Bình luận (2)'), findsOneWidget);
+      await tester.tap(modes);
+      await tester.pumpAndSettle();
+      expect(find.text('Xem tất cả'), owner ? findsOneWidget : findsNothing);
+      await tester.tap(find.text('Xem bình luận có thể gây khó chịu').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Bình luận hạn chế'), findsOneWidget);
+      expect(find.text('Nội dung chỉ chủ bài xem'), findsNothing);
+      expect(requests, ['DEFAULT', 'EXPANDED']);
+
+      if (owner) {
+        await tester.tap(modes);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Xem tất cả').last);
+        await tester.pumpAndSettle();
+        expect(requests.last, 'ALL');
+        expect(find.text('Nội dung chỉ chủ bài xem'), findsNothing);
+        await tester.tap(find.text('Hiện bình luận thù ghét'));
+        await tester.pumpAndSettle();
+        expect(find.text('Nội dung chỉ chủ bài xem'), findsOneWidget);
+        expect(find.text('Bình luận (2)'), findsOneWidget);
+        await tester.tap(modes);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Hiển thị mặc định').last);
+        await tester.pumpAndSettle();
+        expect(requests.last, 'DEFAULT');
+        expect(find.text('Nội dung chỉ chủ bài xem'), findsNothing);
+        expect(find.text('Bình luận hạn chế'), findsNothing);
+      }
+    });
+  }
 }

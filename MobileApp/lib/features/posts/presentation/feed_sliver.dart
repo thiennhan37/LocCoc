@@ -480,6 +480,7 @@ class _FeedCardState extends State<_FeedCard> {
                             reactions: widget.reactions!,
                             active: widget.active,
                             onMessage: widget.onMessage,
+                            commentCount: widget.controller.commentCount(post),
                             onComments:
                                 widget.comments != null && post.canComment
                                 ? _showComments
@@ -509,12 +510,18 @@ class _FeedCardState extends State<_FeedCard> {
   void _showComments() {
     final comments = widget.comments;
     if (comments == null) return;
-    final postId = widget.post.id;
+    final post = widget.post;
+    final controller = widget.controller;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => PostCommentsSheet(postId: postId, comments: comments),
+      builder: (_) => PostCommentsSheet(
+        postId: post.id,
+        comments: comments,
+        commentCount: controller.commentCount(post),
+        onCountChanged: (count) => controller.updateCommentCount(post, count),
+      ),
     );
   }
 }

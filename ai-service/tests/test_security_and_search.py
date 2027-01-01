@@ -16,6 +16,7 @@ from app.core.errors import SemanticError
 from app.core.security import cache_key
 from app.main import create_app
 from app.services.gemini_service import GeminiService, validate_vector
+from app.services.moderation import ModerationModel
 from app.services.qdrant_service import QdrantService, point_id
 from app.services.quota import Quota
 
@@ -312,3 +313,30 @@ async def test_quota_failure_prevents_provider_call():
     redis.eval.side_effect = RuntimeError("connection secret=SHOULD_NOT_ESCAPE")
     with pytest.raises(SemanticError, match="QUOTA_UNAVAILABLE"):
         await Quota(settings(), redis).reserve("query")
+
+
+def test_moderation_requires_its_own_scope_and_a_loaded_model():
+    config = Settings(
+        _env_file=None, MODERATION_MODEL_DIR=None, AI_SERVICE_TOKEN="s" * 40, AI_ACTOR_SECRET="a" * 40
+    )
+    path = "/api/v1/moderation/predict"
+    with TestClient(create_app(config)) as client:
+        assert client.post(path, headers=headers("search"), json={"text": "hello"}).status_code == 401
+        assert client.post(path, headers=headers("moderation"), json={"text": "  "}).status_code == 422
+        assert client.post(path, headers=headers("moderation"), json={"text": "hello"}).status_code == 503
+
+
+@pytest.mark.parametrize("fault", ["missing", "extra", "bad_hash"])
+def test_moderation_rejects_invalid_checkpoint_at_startup(tmp_path, fault):
+    for name in ModerationModel.file_hashes:
+        (tmp_path / name).write_bytes(b"invalid")
+    if fault == "missing":
+        (tmp_path / "tokenizer.json").unlink()
+    if fault == "extra":
+        (tmp_path / "adapter_config.json").write_bytes(b"{}")
+    config = Settings(
+        _env_file=None, MODERATION_MODEL_DIR=tmp_path, AI_SERVICE_TOKEN="s" * 40, AI_ACTOR_SECRET="a" * 40
+    )
+    expected = "artifact: config.json" if fault == "bad_hash" else "checkpoint contents"
+    with pytest.raises(ValueError, match=expected), TestClient(create_app(config)):
+        pytest.fail("Unverified checkpoint was accepted")

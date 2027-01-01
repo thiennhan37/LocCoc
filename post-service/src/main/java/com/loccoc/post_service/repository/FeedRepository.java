@@ -108,7 +108,8 @@ public class FeedRepository {
         row.getInt("already_seen") == 1,
         0,
         row.getObject("duration_ms", Integer.class),
-        Post.FRIENDS.equals(row.getString("visibility")));
+        Post.FRIENDS.equals(row.getString("visibility")),
+        0);
   }
 
   /** Người chưa đặt tên hiển thị thì dùng username. */

@@ -17,7 +17,7 @@ import {
   RevenueMetric,
 } from "@/types/admin";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 
 // In-memory state store for interactive mock updates
 let localUsers = [...MOCK_USERS];

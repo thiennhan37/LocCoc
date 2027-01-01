@@ -5,6 +5,8 @@ import java.net.InetSocketAddress;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -64,15 +66,17 @@ class AiPreviewApiTests {
     mvc.perform(post("/posts/photos/enhance").contentType("application/json").content(body(UUID.randomUUID(),"handwritten_diary"))).andExpect(status().isUnauthorized());
     assertThat(calls.get()).isZero();
   }
-  @Test void sendsMultipartAndNeverCallsAgainForDuplicateId() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings={"subject_sticker","film_vintage","anime_illustration","watercolor_painting","cinematic_night"})
+  void sendsMultipartAndNeverCallsAgainForDuplicateId(String filter) throws Exception {
     UUID reqId=UUID.randomUUID();
-    var body=body(reqId,"subject_sticker");
+    var body=body(reqId,filter);
     mvc.perform(post("/posts/photos/enhance").header("Authorization","Bearer valid").contentType("application/json").content(body))
       .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
       .andExpect(jsonPath("mimeType").value("image/png")).andExpect(jsonPath("imageBase64").isString());
     assertThat(receivedServiceToken).isEqualTo(SERVICE_TOKEN);
     assertThat(receivedRequestId).isEqualTo(reqId.toString());
-    assertThat(multipart).contains("name=\"filterId\"", "subject_sticker", "name=\"image\"", "Content-Type: image/png");
+    assertThat(multipart).contains("name=\"filterId\"\r\n\r\n"+filter+"\r\n", "name=\"image\"", "Content-Type: image/png");
     mvc.perform(post("/posts/photos/enhance").header("Authorization","Bearer valid").contentType("application/json").content(body)).andExpect(status().isConflict());
     assertThat(calls.get()).isEqualTo(1);
   }

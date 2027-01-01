@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:mobile_app/features/auth/data/services/auth_api_client.dart';
 import 'package:mobile_app/features/chat/presentation/chat_friends_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,6 +67,24 @@ class FakeChatApi implements ChatRepository {
   Future<void> refreshForSocket() async {
     refreshes++;
     accessToken = 'fresh';
+  }
+
+  int proactiveRefreshes = 0;
+  @override
+  Future<void> proactiveTokenRefresh() async {
+    proactiveRefreshes++;
+  }
+
+  static final Uint8List samplePostPng = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWQ0AAAAASUVORK5CYII=',
+  );
+  final requestedImages = <(String, bool)>[];
+  Future<Uint8List> Function(String mediaKey, bool preview)? onPostImage;
+  @override
+  Future<Uint8List> postImage(String mediaKey, {bool preview = false}) async {
+    requestedImages.add((mediaKey, preview));
+    if (onPostImage != null) return onPostImage!(mediaKey, preview);
+    return samplePostPng;
   }
 
   @override
@@ -664,6 +684,74 @@ void main() {
         c.conversation('conversation')!.peerLastReadSequence,
         BigInt.from(9),
       );
+    },
+  );
+
+  test(
+    'postImage caches futures per mediaKey, retries after failure, and clears on account change or dispose',
+    () async {
+      const attachment = ChatPostAttachment(
+        postId: 'post-1',
+        mediaKey: '/posts/media/11111111-1111-4111-8111-111111111111',
+      );
+      final api = FakeChatApi();
+      final c = ChatController(api: api, socket: FakeRealtime());
+
+      // Invalid mediaKey still rejected via postImageUri validation.
+      expect(
+        c.postImage(
+          const ChatPostAttachment(
+            postId: 'bad',
+            mediaKey: 'https://evil.example/x.png',
+          ),
+        ),
+        isNull,
+      );
+      expect(api.requestedImages, isEmpty);
+
+      // Cache reuse for identical mediaKey; distinct cache entry for preview=true.
+      final first = c.postImage(attachment);
+      final second = c.postImage(attachment);
+      expect(identical(first, second), isTrue);
+      expect(await first!, FakeChatApi.samplePostPng);
+      expect(api.requestedImages, [(attachment.mediaKey, false)]);
+
+      final previewFirst = c.postImage(attachment, preview: true);
+      final previewSecond = c.postImage(attachment, preview: true);
+      expect(identical(previewFirst, previewSecond), isTrue);
+      expect(identical(first, previewFirst), isFalse);
+      expect(await previewFirst!, FakeChatApi.samplePostPng);
+      expect(api.requestedImages, [
+        (attachment.mediaKey, false),
+        (attachment.mediaKey, true),
+      ]);
+
+      // Failure evicts future so next lookup retries.
+      const failingAttachment = ChatPostAttachment(
+        postId: 'post-2',
+        mediaKey: '/posts/media/22222222-2222-4222-8222-222222222222',
+      );
+      api.onPostImage = (_, _) async => throw AuthApiException(401);
+      await expectLater(
+        c.postImage(failingAttachment),
+        throwsA(isA<AuthApiException>()),
+      );
+      api.onPostImage = null;
+      final retried = c.postImage(failingAttachment);
+      expect(await retried!, FakeChatApi.samplePostPng);
+      expect(
+        api.requestedImages
+            .where((r) => r.$1 == failingAttachment.mediaKey)
+            .length,
+        2,
+      );
+
+      // Account switch clears cache and blocks further fetches.
+      api.accountId = 'other-user';
+      expect(c.postImage(attachment), isNull);
+
+      c.dispose();
+      expect(c.postImage(attachment), isNull);
     },
   );
 }

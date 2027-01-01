@@ -9,7 +9,7 @@ This repository now contains the IAM Level 1 platform foundation: an API gateway
 Smart moment search now uses the unified Python `ai-service` (Gemini Embedding 2,
 768 dimensions, Qdrant) and Java `post-service` (private images, PostgreSQL
 metadata/jobs, final ownership checks). `ai-service-2` and its local embedding
-runtime have been removed. Public clients use `/moments`; AI APIs are internal.
+runtime have been removed. Public search uses `/moments`. The embedding API is internal.
 The feature remains disabled until local credentials/infrastructure are configured.
 See the [current operations and migration guide](docs/specs/unified-post-moments.md),
 [implementation report](docs/specs/moments/reports/2026-11-14-runtime.md) and
@@ -28,7 +28,7 @@ Design references: [Home/Profile mockups](docs/design/README.md).
 
 ## Local infrastructure
 
-The Compose stack contains PostgreSQL, Redis, Kafka, Kafbat UI and an optional Kafka CLI container. Copy `.env.example` to `.env`, then provide your own database passwords and key paths:
+Compose exposes PostgreSQL (5433), MySQL (3307), Redis (6379), Kafka (9092), Kafbat UI (9080), Neo4j (7474/7687), Qdrant (6333 HTTP) and media storage (9000) on the host. Copy `.env.example` to `.env`, then provide your own database passwords and key paths:
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
@@ -75,9 +75,15 @@ Routing is defined in [api-gateway/src/service-routes.ts](api-gateway/src/servic
 | --- | --- | --- |
 | `/auth/*` | auth-service | `AUTH_SERVICE_URL` |
 | `/users/*` | user-service | `USER_SERVICE_URL` |
+| `/posts/*`, `/moments/*` | post-service (8089) | `POST_SERVICE_URL` |
+| `/chat/*` | chat-service (8083) | `CHAT_SERVICE_URL` |
+| `/notifications/*` | notification-service (8084) | `NOTIFICATION_SERVICE_URL` |
+| `/ai/*` | ai-service (8087) | `AI_SERVICE_URL` |
 | `/admin/*` | admin-service | `ADMIN_SERVICE_URL` |
 | `/payments/*` | payment-service | `PAYMENT_SERVICE_URL` |
 | `/subscriptions/*` | payment-service | `PAYMENT_SERVICE_URL` |
+
+Chat uses its own `chat-service/.env` for attachment checks. Set `POST_SERVICE_URL=http://127.0.0.1:8089` there and in `api-gateway/.env`. The client connects directly to Socket.IO on 8083.
 
 For example, `POST /auth/login` is forwarded to `POST http://127.0.0.1:8000/auth/login`, while `GET /users/me` is forwarded to user-service. The gateway forwards the method, query string, body, authorization header and `x-request-id`; upstream failures return a sanitized `502` response.
 
@@ -125,13 +131,13 @@ For `postman/LocCoc IAM - API Gateway.postman_collection.json`:
 3. In development, read the newly issued OTP in the auth-service console and update the collection `otp` variable. The default `000000` is a placeholder.
 4. Send **Verify OTP**, then **Login**. After a failed verification caused by a database error, register again with a new email or request a fresh OTP for an existing pending account (respect the resend cooldown). Successful OTP verification consumes its code, so the previous code may no longer work after the table error.
 
-Spring gateway coverage: Spring routes `/auth`, `/users`, `/admin`, `/payments` and `/subscriptions`; the Nest gateway additionally routes `/notifications` to Notification Service. Use the Nest gateway for the complete identity and notification flow. Both provide Redis limits, CORS, request IDs and gateway errors. Spring uses a global per-IP quota, ignores untrusted forwarded client IPs, and has a smaller security-header set than Helmet. Nest's `/health/echo` and `/health/error` test probes are not implemented in Spring; health JSON also differs. See `api-gateway-spring/README.md`.
+The [Spring gateway](api-gateway-spring/README.md) supports the same upstream prefixes. Run one gateway at a time on 8080.
 
 ## Applications
 
 - [Chat Service: chạy và API](chat-service/README.md), [OpenAPI Bruno](chat-service/openapi.yaml), [test hai máy ảo](docs/guides/chat-two-emulators.md).
 - [AI chỉnh ảnh: API, OpenAPI và hướng dẫn import Bruno](ai-service/README.md) xử lý ảnh qua `POST /ai/images/enhance`; [OpenAPI 3.0.3](ai-service/openapi.yaml) có thể import trực tiếp.
-- [user-service](user-service/README.md) starts on port 8081 and currently exposes no application API.
+- [user-service](user-service/README.md) serves the `/users` API on port 8081.
 - [MobileApp](MobileApp/README.md) shows a basic login form. It does not authenticate users yet.
 
 ## Basic auth flow

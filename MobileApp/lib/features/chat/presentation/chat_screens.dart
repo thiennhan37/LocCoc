@@ -658,10 +658,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                                         ],
                                         if (m.postAttachment != null) ...[
                                           ChatPostImage(
-                                            uri: c.postImageUri(
-                                              m.postAttachment!,
-                                            ),
-                                            image: c.postImage(
+                                            identity:
+                                                m.postAttachment!.mediaKey,
+                                            load: () => c.postImage(
                                               m.postAttachment!,
                                             ),
                                           ),
@@ -735,8 +734,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                         width: 64,
                         height: 64,
                         child: ChatPostImage(
-                          uri: c.postImageUri(_pendingPost!),
-                          image: c.postImage(_pendingPost!),
+                          identity: _pendingPost!.mediaKey,
+                          load: () => c.postImage(_pendingPost!, preview: true),
                           preview: true,
                         ),
                       ),

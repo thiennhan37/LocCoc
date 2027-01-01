@@ -56,7 +56,7 @@ pnpm dev:user
 pnpm dev:gateway
 ```
 
-Gateway mặc định `CHAT_SERVICE_URL=http://127.0.0.1:8083`. Các URL nội bộ ở `chat-service/.env` phải trỏ đúng Auth/User. Health trực tiếp:
+Gateway mặc định `CHAT_SERVICE_URL=http://127.0.0.1:8083`. Các URL nội bộ ở `chat-service/.env` phải trỏ đúng Auth (8000), User (8081) và Post (8089). Health trực tiếp:
 
 ```sh
 curl --fail http://127.0.0.1:8083/health
