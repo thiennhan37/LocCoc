@@ -145,6 +145,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(reactions.state.myReaction, '😂');
       expect(find.text('😂'), findsOneWidget);
+
+      await tester.tap(find.text('😂'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('sheet-reaction-🥰')),
+      );
+      await tester.tap(find.byKey(const ValueKey('sheet-reaction-🥰')));
+      await tester.pumpAndSettle();
+      expect(reactions.state.myReaction, '🥰');
+      expect(find.text('🥰'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

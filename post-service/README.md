@@ -13,7 +13,7 @@ Post create, delete, media, feed, reaction, comment, gallery and search APIs req
 
 `POST /posts/photos` retains the stable `requestId` + base64 PNG contract. Database locking and committed upload intent make identical retries safe across service instances. `/moments` preserves the existing gallery API with JPEG/PNG/WebP upload (10 MiB input), normalized PNG display and JPEG embedding. AI disabled/unavailable gives metadata-only search unless semantic results are explicitly required.
 
-See [the environment template](.env.example) for configuration. Apply the [base schema](schema-postgresql.sql) and the [Post migrations](../docs/specs/unified-post-moments.md#running-the-unified-services) for the target database before starting with `POST_DB_DDL_AUTO=validate`.
+See [the environment template](.env.example) for configuration. Apply the [base schema](schema-postgresql.sql) and the [Post migrations](../docs/specs/unified-post-moments.md#running-the-unified-services) for the target database before starting with `POST_DB_DDL_AUTO=validate`. Databases created before video posts also need `migrations/20261230-video-duration.sql` (adds `moments.duration_ms`; safe to rerun).
 
 Run `npm run start:post` from the repository root for local development. Its launcher fills missing semantic flag/service token/actor secret from the existing Python `.env`, without copying Gemini keys or changing files. Explicit Post settings still win. Direct Maven/IDE launches require those values in Post's own environment. An empty Qdrant index with unattempted pending jobs means visual search has not been enabled in Post.
 

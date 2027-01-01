@@ -98,7 +98,7 @@ void main() {
           android: true,
           explicitApi: false,
         ),
-        'http://10.0.2.2:8083',
+        'http://127.0.0.1:8083',
       );
       expect(
         ApiConstants.resolveChatSocketUrl(

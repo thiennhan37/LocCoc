@@ -14,6 +14,104 @@ String validateChatText(String value) {
   return text;
 }
 
+const int maxNoteLength = 60;
+
+String? validateNoteContent(String? value) {
+  if (value == null) return null;
+  final text = value.trim();
+  if (text.isEmpty) return null;
+  if (text.runes.length > maxNoteLength) {
+    throw ArgumentError('Ghi chú tối đa $maxNoteLength ký tự.');
+  }
+  return text;
+}
+
+class PresetGifItem {
+  final String id, title, url;
+  final List<String> tags;
+  const PresetGifItem({
+    required this.id,
+    required this.title,
+    required this.url,
+    required this.tags,
+  });
+  factory PresetGifItem.fromJson(Map<String, dynamic> json) => PresetGifItem(
+    id: json['id'] as String,
+    title: json['title'] as String? ?? '',
+    url: json['url'] as String,
+    tags: (json['tags'] as List? ?? const [])
+        .map((e) => e.toString())
+        .toList(growable: false),
+  );
+}
+
+class ChatNote {
+  final String id, userId;
+  final ChatPeer author;
+  final bool mine;
+  final String? content;
+  final String? gifUrl;
+  final DateTime createdAt, expiresAt;
+  const ChatNote({
+    required this.id,
+    required this.userId,
+    required this.author,
+    required this.mine,
+    this.content,
+    this.gifUrl,
+    required this.createdAt,
+    required this.expiresAt,
+  });
+  bool get isExpired => !expiresAt.isAfter(DateTime.now());
+  factory ChatNote.fromJson(Map<String, dynamic> json) => ChatNote(
+    id: json['id'] as String,
+    userId: json['userId'] as String,
+    author: ChatPeer.fromJson(Map<String, dynamic>.from(json['author'] as Map)),
+    mine: json['mine'] == true,
+    content: json['content'] as String?,
+    gifUrl: json['gifUrl'] as String?,
+    createdAt: DateTime.parse(json['createdAt'] as String),
+    expiresAt: DateTime.parse(json['expiresAt'] as String),
+  );
+}
+
+class ChatNotesFeed {
+  final ChatNote? myNote;
+  final List<ChatNote> friendNotes;
+  const ChatNotesFeed({required this.myNote, required this.friendNotes});
+}
+
+class ChatNoteAttachment {
+  final String noteId, authorId;
+  final String? content;
+  final String? gifUrl;
+  final DateTime createdAt;
+  const ChatNoteAttachment({
+    required this.noteId,
+    required this.authorId,
+    this.content,
+    this.gifUrl,
+    required this.createdAt,
+  });
+  factory ChatNoteAttachment.fromJson(Map<String, dynamic> json) =>
+      ChatNoteAttachment(
+        noteId: json['noteId'] as String,
+        authorId: json['authorId'] as String,
+        content: json['content'] as String?,
+        gifUrl: json['gifUrl'] as String?,
+        createdAt:
+            DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      );
+  Map<String, dynamic> toJson() => {
+    'noteId': noteId,
+    'authorId': authorId,
+    'content': content,
+    'gifUrl': gifUrl,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+  };
+}
+
 class ChatPeer {
   final String id, username, displayName;
   final String? avatarUrl;
@@ -41,11 +139,13 @@ class ChatPostAttachment {
 
 class ChatMessage {
   final ChatPostAttachment? postAttachment;
+  final ChatNoteAttachment? noteAttachment;
   final String id, conversationId, senderId, clientMessageId, text;
   final BigInt sequence;
   final DateTime createdAt;
   const ChatMessage({
     this.postAttachment,
+    this.noteAttachment,
     required this.id,
     required this.conversationId,
     required this.senderId,
@@ -60,6 +160,11 @@ class ChatMessage {
             Map<String, dynamic>.from(json['postAttachment'] as Map),
           )
         : null,
+    noteAttachment: json['noteAttachment'] is Map
+        ? ChatNoteAttachment.fromJson(
+            Map<String, dynamic>.from(json['noteAttachment'] as Map),
+          )
+        : null,
     id: json['id'] as String,
     conversationId: json['conversationId'] as String,
     senderId: json['senderId'] as String,
@@ -71,6 +176,7 @@ class ChatMessage {
   Map<String, dynamic> toJson() => {
     'id': id,
     'postAttachment': postAttachment?.toJson(),
+    'noteAttachment': noteAttachment?.toJson(),
     'conversationId': conversationId,
     'senderId': senderId,
     'clientMessageId': clientMessageId,

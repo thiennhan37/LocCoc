@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { DataSourceOptions } from 'typeorm';
 import { AddPostAttachment1794787200000 } from './database/migrations/1794787200000-AddPostAttachment.js';
 import { CreateChat1794528000000 } from './database/migrations/1794528000000-CreateChat.js';
+import { CreateNotesAndNoteAttachment1795950000000 } from './database/migrations/1795950000000-CreateNotesAndNoteAttachment.js';
 
 export const chatEnvPath = fileURLToPath(new URL('../.env', import.meta.url));
 
@@ -42,6 +43,10 @@ export function chatDatabaseOptions(config: ConfigService): DataSourceOptions {
     type: 'postgres', host: config.getOrThrow('DB_HOST'), port: config.getOrThrow('DB_PORT'),
     username: config.getOrThrow('CHAT_DB_USER'), password: config.getOrThrow('CHAT_DB_PASSWORD'),
     database: config.getOrThrow('CHAT_DB_NAME'), synchronize: false, logging: false,
-    migrations: [CreateChat1794528000000, AddPostAttachment1794787200000], migrationsRun: config.get<boolean>('TYPEORM_MIGRATIONS_RUN', false),
+    migrations: [
+      CreateChat1794528000000,
+      AddPostAttachment1794787200000,
+      CreateNotesAndNoteAttachment1795950000000,
+    ], migrationsRun: config.get<boolean>('TYPEORM_MIGRATIONS_RUN', false),
   };
 }

@@ -1,130 +1,235 @@
 package com.loccoc.post_service.service;
-import java.awt.*;
+
+import com.loccoc.post_service.exception.AppException;
+import com.loccoc.post_service.exception.ErrorCode;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.io.*;
-import javax.imageio.*;
-import javax.imageio.stream.*;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.Locale;
+import java.util.Set;
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
 import org.springframework.stereotype.Component;
-import com.loccoc.post_service.exception.*;
+
+/**
+ * Chuyển đổi ảnh giữa các dạng mà hệ thống cần:
+ *
+ * <ul>
+ *   <li>{@link #normalize}: ảnh người dùng tải lên -> PNG chuẩn để lưu trữ
+ *   <li>{@link #jpeg}: PNG chuẩn -> JPEG để gửi cho AI
+ *   <li>{@link #preview}: PNG chuẩn -> JPEG nhỏ để hiển thị trên bảng tin
+ *   <li>{@link #videoPreview}: vẽ ảnh đại diện cho video
+ * </ul>
+ */
 @Component
 public class MomentImages {
-  public PhotoDecoder.Photo normalize(byte[] bytes,String mime) {
-    if(bytes.length>10*1024*1024) throw new AppException(ErrorCode.REQUEST_TOO_LARGE);
-    if(!java.util.Set.of("image/png","image/jpeg","image/webp").contains(mime)) throw new AppException(ErrorCode.UNSUPPORTED_MEDIA_TYPE);
-    try(var input=ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
-      var readers=ImageIO.getImageReaders(input);
-      if(!readers.hasNext()) throw invalid();
-      var reader=readers.next();
+
+  private static final int MB = 1024 * 1024;
+
+  private static final Set<String> INPUT_TYPES = Set.of("image/png", "image/jpeg", "image/webp");
+  private static final int MAX_INPUT_BYTES = 10 * MB;
+  private static final int MAX_JPEG_BYTES = 2 * MB;
+
+  /** Giới hạn số điểm ảnh: một file nhỏ vẫn có thể bung ra rất lớn khi giải nén. */
+  private static final int MAX_INPUT_SIDE = 12_000;
+  private static final long MAX_INPUT_PIXELS = 40_000_000;
+
+  private static final int STANDARD_SIDE = 1536;
+  private static final int PREVIEW_SIDE = 960;
+  private static final float PREVIEW_QUALITY = 0.82f;
+
+  private static final int CARD_SIDE = 640;
+
+  /** Kiểm tra ảnh tải lên, thu nhỏ, xoay đúng chiều và bỏ hết metadata (vị trí, thông tin máy). */
+  public PhotoDecoder.Photo normalize(byte[] bytes, String mimeType) {
+    if (bytes.length > MAX_INPUT_BYTES) {
+      throw new AppException(ErrorCode.REQUEST_TOO_LARGE);
+    }
+    if (!INPUT_TYPES.contains(mimeType)) {
+      throw new AppException(ErrorCode.UNSUPPORTED_MEDIA_TYPE);
+    }
+    try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+      var readers = ImageIO.getImageReaders(input);
+      if (!readers.hasNext()) {
+        throw invalid();
+      }
+      ImageReader reader = readers.next();
       try {
         reader.setInput(input);
-        String format=reader.getFormatName().toLowerCase(java.util.Locale.ROOT);
-        if(!(mime.equals("image/"+format) || (mime.equals("image/jpeg") && format.equals("jpg")))) throw invalid();
-        int w=reader.getWidth(0),h=reader.getHeight(0);
-        if(w<1 || h<1 || w>12000 || h>12000 || (long)w*h>40_000_000 || reader.getNumImages(true)!=1) throw invalid();
-        var source=reader.read(0);
-        double ratio=Math.min(1,1536.0/Math.max(w,h));
-        var output=new BufferedImage(Math.max(1,(int)(w*ratio)),Math.max(1,(int)(h*ratio)),BufferedImage.TYPE_INT_RGB);
-        var graphics=output.createGraphics();
-        try { graphics.setColor(Color.WHITE);graphics.fillRect(0,0,output.getWidth(),output.getHeight());
-          graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-          graphics.drawImage(source,0,0,output.getWidth(),output.getHeight(),null);
-        } finally { graphics.dispose(); }
-        output=orient(output,orientation(bytes));
-        var buffer=new ByteArrayOutputStream();ImageIO.write(output,"png",buffer);
-        if(buffer.size()>PhotoStorage.MAX_BYTES) throw new AppException(ErrorCode.REQUEST_TOO_LARGE);
-        return new PhotoDecoder.Photo(buffer.toByteArray(),output.getWidth(),output.getHeight());
-      } finally { reader.dispose(); }
-    } catch(IOException|IllegalArgumentException e) { throw invalid(); }
+        // Kiểm tra định dạng và kích thước trước khi giải nén toàn bộ ảnh.
+        requireDeclaredFormat(reader, mimeType);
+        requireReasonableSize(reader);
+        BufferedImage scaled =
+            fitWithin(
+                reader.read(0), STANDARD_SIDE, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        return toStoredPhoto(ExifOrientation.apply(scaled, ExifOrientation.read(bytes)));
+      } finally {
+        reader.dispose();
+      }
+    } catch (IOException | IllegalArgumentException e) {
+      throw invalid();
+    }
   }
+
+  /** Bản JPEG gửi cho AI đánh chỉ mục. */
   public byte[] jpeg(byte[] png) {
     try {
-      var source=ImageIO.read(new ByteArrayInputStream(png));
-      if(source==null) throw invalid();
-      double ratio=Math.min(1,1536.0/Math.max(source.getWidth(),source.getHeight()));
-      var rgb=new BufferedImage(Math.max(1,(int)(source.getWidth()*ratio)),Math.max(1,(int)(source.getHeight()*ratio)),BufferedImage.TYPE_INT_RGB);
-      var g=rgb.createGraphics();try { g.setColor(Color.WHITE);g.fillRect(0,0,rgb.getWidth(),rgb.getHeight());g.drawImage(source,0,0,rgb.getWidth(),rgb.getHeight(),null); } finally { g.dispose(); }
-      var out=new ByteArrayOutputStream();ImageIO.write(rgb,"jpeg",out);
-      if(out.size()>2*1024*1024) throw invalid();return out.toByteArray();
-    } catch(IOException e) { throw invalid(); }
+      BufferedImage image = fitWithin(decode(png), STANDARD_SIDE, null);
+      var output = new ByteArrayOutputStream();
+      ImageIO.write(image, "jpeg", output);
+      return requireJpegWithinLimit(output);
+    } catch (IOException e) {
+      throw invalid();
+    }
   }
-  /** Feed-sized rendition; canonical PNG and embedding input remain independent. */
+
+  /** Bản nhẹ cho bảng tin; không ảnh hưởng tới ảnh gốc hay bản gửi cho AI. */
   public byte[] preview(byte[] png) {
-    return jpeg(png,960,0.82f);
-  }
-  private byte[] jpeg(byte[] png,int maxDimension,float quality) {
     try {
-      var source=ImageIO.read(new ByteArrayInputStream(png));
-      if(source==null) throw invalid();
-      double ratio=Math.min(1,(double)maxDimension/Math.max(source.getWidth(),source.getHeight()));
-      var rgb=new BufferedImage(Math.max(1,(int)(source.getWidth()*ratio)),Math.max(1,(int)(source.getHeight()*ratio)),BufferedImage.TYPE_INT_RGB);
-      var g=rgb.createGraphics();try { g.setColor(Color.WHITE);g.fillRect(0,0,rgb.getWidth(),rgb.getHeight());
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g.drawImage(source,0,0,rgb.getWidth(),rgb.getHeight(),null); } finally { g.dispose(); }
-      var out=new ByteArrayOutputStream();
-      var writer=ImageIO.getImageWritersByFormatName("jpeg").next();
-      try(var output=ImageIO.createImageOutputStream(out)) {
-        writer.setOutput(output);
-        var params=writer.getDefaultWriteParam();params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);params.setCompressionQuality(quality);
-        writer.write(null,new IIOImage(rgb,null,null),params);
-      } finally { writer.dispose(); }
-      if(out.size()>2*1024*1024) throw invalid();return out.toByteArray();
-    } catch(IOException e) { throw invalid(); }
+      BufferedImage image =
+          fitWithin(
+              decode(png), PREVIEW_SIDE, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+      return requireJpegWithinLimit(encodeJpeg(image, PREVIEW_QUALITY));
+    } catch (IOException e) {
+      throw invalid();
+    }
   }
-  // Read only bounded EXIF orientation; never preserve location/device metadata.
-  static int orientation(byte[] bytes) {
+
+  /** Vẽ tấm thẻ có nút phát và thời lượng, thay cho video ở những nơi chỉ hiển thị được ảnh. */
+  public byte[] videoPreview(Integer durationMs) {
+    var card = new BufferedImage(CARD_SIDE, CARD_SIDE, BufferedImage.TYPE_INT_RGB);
+    Graphics2D graphics = card.createGraphics();
     try {
-      if(bytes.length>4 && (bytes[0]&255)==255 && (bytes[1]&255)==216) {
-        int at=2;
-        while(at+4<=bytes.length && (bytes[at]&255)==255) {
-          int marker=bytes[at+1]&255;if(marker==218 || marker==217) break;
-          int length=((bytes[at+2]&255)<<8)|(bytes[at+3]&255);
-          if(length<2 || at+2+length>bytes.length) break;
-          if(marker==225 && length>=8 && bytes[at+4]=='E' && bytes[at+5]=='x' && bytes[at+6]=='i' && bytes[at+7]=='f') return tiff(bytes,at+10,at+2+length);
-          at+=2+length;
-        }
-      } else if(bytes.length>12 && bytes[0]=='R' && bytes[8]=='W') {
-        var buffer=java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN);int at=12;
-        while(at+8<=bytes.length) {
-          int length=buffer.getInt(at+4);if(length<0 || length>bytes.length-at-8) break;
-          if(bytes[at]=='E' && bytes[at+1]=='X' && bytes[at+2]=='I' && bytes[at+3]=='F') {
-            int start=at+8;if(length>6 && bytes[start]=='E' && bytes[start+1]=='x') start+=6;return tiff(bytes,start,at+8+length);
-          }
-          at+=8+length+(length&1);
-        }
+      graphics.setRenderingHint(
+          RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+      // Nền tối
+      graphics.setColor(new Color(0x1C, 0x1C, 0x1E));
+      graphics.fillRect(0, 0, CARD_SIDE, CARD_SIDE);
+      // Nút phát: hình tròn vàng và tam giác đen
+      graphics.setColor(new Color(0xFF, 0xC9, 0x28));
+      graphics.fillOval(250, 250, 140, 140);
+      graphics.setColor(new Color(0x14, 0x14, 0x14));
+      graphics.fillPolygon(new int[] {302, 302, 356}, new int[] {290, 350, 320}, 3);
+      if (durationMs != null && durationMs > 0) {
+        // Làm tròn tới giây gần nhất; video tối đa vài giây nên một chữ số là đủ.
+        int seconds = Math.max(1, (durationMs + 500) / 1000);
+        graphics.setColor(new Color(0xCC, 0xCC, 0xD0));
+        graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 26));
+        graphics.drawString("0:0" + Math.min(9, seconds), 296, 434);
       }
-    } catch(RuntimeException ignored) { }
-    return 1;
+    } finally {
+      graphics.dispose();
+    }
+    try {
+      var output = new ByteArrayOutputStream();
+      ImageIO.write(card, "jpeg", output);
+      return output.toByteArray();
+    } catch (IOException e) {
+      throw invalid();
+    }
   }
-  private static int tiff(byte[] bytes,int start,int end) {
-    if(start<0 || end>bytes.length || end-start<8) return 1;
-    boolean little=bytes[start]=='I' && bytes[start+1]=='I';
-    if(!little && !(bytes[start]=='M' && bytes[start+1]=='M')) return 1;
-    var b=java.nio.ByteBuffer.wrap(bytes).order(little?java.nio.ByteOrder.LITTLE_ENDIAN:java.nio.ByteOrder.BIG_ENDIAN);
-    if(b.getShort(start+2)!=42) return 1;long offset=Integer.toUnsignedLong(b.getInt(start+4));
-    if(offset<8 || offset>end-start-2) return 1;int at=start+(int)offset,count=Short.toUnsignedInt(b.getShort(at));
-    for(int i=0;i<Math.min(count,256);i++) {
-      int entry=at+2+i*12;if(entry+12>end) break;
-      if(Short.toUnsignedInt(b.getShort(entry))==274 && b.getShort(entry+2)==3 && b.getInt(entry+4)==1) {
-        int value=Short.toUnsignedInt(b.getShort(entry+8));return value>=1 && value<=8?value:1;
+
+  /** Nội dung thật của file phải đúng với Content-Type mà client khai báo. */
+  private static void requireDeclaredFormat(ImageReader reader, String mimeType)
+      throws IOException {
+    String format = reader.getFormatName().toLowerCase(Locale.ROOT);
+    boolean matches =
+        mimeType.equals("image/" + format)
+            || (mimeType.equals("image/jpeg") && format.equals("jpg"));
+    if (!matches) {
+      throw invalid();
+    }
+  }
+
+  private static void requireReasonableSize(ImageReader reader) throws IOException {
+    int width = reader.getWidth(0);
+    int height = reader.getHeight(0);
+    if (width < 1
+        || height < 1
+        || width > MAX_INPUT_SIDE
+        || height > MAX_INPUT_SIDE
+        || (long) width * height > MAX_INPUT_PIXELS
+        || reader.getNumImages(true) != 1) { // từ chối ảnh động
+      throw invalid();
+    }
+  }
+
+  private static PhotoDecoder.Photo toStoredPhoto(BufferedImage image) throws IOException {
+    var output = new ByteArrayOutputStream();
+    ImageIO.write(image, "png", output);
+    if (output.size() > PhotoStorage.MAX_BYTES) {
+      throw new AppException(ErrorCode.REQUEST_TOO_LARGE);
+    }
+    return new PhotoDecoder.Photo(output.toByteArray(), image.getWidth(), image.getHeight());
+  }
+
+  private static BufferedImage decode(byte[] png) throws IOException {
+    BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+    if (image == null) {
+      throw invalid();
+    }
+    return image;
+  }
+
+  /**
+   * Thu nhỏ để cạnh dài nhất không quá {@code maxSide} (không bao giờ phóng to), đồng thời thay phần
+   * trong suốt bằng nền trắng.
+   *
+   * @param interpolation cách nội suy khi thu nhỏ, null để dùng mặc định của Java
+   */
+  private static BufferedImage fitWithin(
+      BufferedImage source, int maxSide, Object interpolation) {
+    double ratio =
+        Math.min(1, (double) maxSide / Math.max(source.getWidth(), source.getHeight()));
+    int width = Math.max(1, (int) (source.getWidth() * ratio));
+    int height = Math.max(1, (int) (source.getHeight() * ratio));
+    var result = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+    Graphics2D graphics = result.createGraphics();
+    try {
+      graphics.setColor(Color.WHITE);
+      graphics.fillRect(0, 0, width, height);
+      if (interpolation != null) {
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, interpolation);
       }
-    }return 1;
+      graphics.drawImage(source, 0, 0, width, height, null);
+    } finally {
+      graphics.dispose();
+    }
+    return result;
   }
-  static BufferedImage orient(BufferedImage source,int orientation) {
-    if(orientation<=1 || orientation>8) return source;
-    int w=source.getWidth(),h=source.getHeight();var result=new BufferedImage(orientation>=5?h:w,orientation>=5?w:h,BufferedImage.TYPE_INT_RGB);
-    for(int y=0;y<h;y++) for(int x=0;x<w;x++) {
-      int tx=x,ty=y;
-      switch(orientation) {
-        case 2 -> tx=w-1-x;
-        case 3 -> {tx=w-1-x;ty=h-1-y;}
-        case 4 -> ty=h-1-y;
-        case 5 -> {tx=y;ty=x;}
-        case 6 -> {tx=h-1-y;ty=x;}
-        case 7 -> {tx=h-1-y;ty=w-1-x;}
-        case 8 -> {tx=y;ty=w-1-x;}
-      }
-      result.setRGB(tx,ty,source.getRGB(x,y));
-    }return result;
+
+  /** {@code ImageIO.write} không cho chọn chất lượng nên phải dùng trực tiếp writer. */
+  private static ByteArrayOutputStream encodeJpeg(BufferedImage image, float quality)
+      throws IOException {
+    var buffer = new ByteArrayOutputStream();
+    var writer = ImageIO.getImageWritersByFormatName("jpeg").next();
+    try (var output = ImageIO.createImageOutputStream(buffer)) {
+      writer.setOutput(output);
+      ImageWriteParam params = writer.getDefaultWriteParam();
+      params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+      params.setCompressionQuality(quality);
+      writer.write(null, new IIOImage(image, null, null), params);
+    } finally {
+      writer.dispose();
+    }
+    return buffer;
   }
-  private AppException invalid() { return new AppException(ErrorCode.INVALID_PARAMETER); }
+
+  private static byte[] requireJpegWithinLimit(ByteArrayOutputStream jpeg) {
+    if (jpeg.size() > MAX_JPEG_BYTES) {
+      throw invalid();
+    }
+    return jpeg.toByteArray();
+  }
+
+  private static AppException invalid() {
+    return new AppException(ErrorCode.INVALID_PARAMETER);
+  }
 }

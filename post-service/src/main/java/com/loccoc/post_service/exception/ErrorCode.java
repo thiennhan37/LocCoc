@@ -2,7 +2,11 @@ package com.loccoc.post_service.exception;
 
 import org.springframework.http.HttpStatus;
 
-/** Stable application codes, separate from the HTTP status. */
+/**
+ * Danh mục mã lỗi của ứng dụng, tách biệt với HTTP status.
+ *
+ * <p>Client dựa vào {@code code} để xử lý, nên không đổi số của mã đã phát hành.
+ */
 public enum ErrorCode {
   UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception", HttpStatus.INTERNAL_SERVER_ERROR),
   UNAUTHENTICATED(1001, "Unauthenticated exception", HttpStatus.UNAUTHORIZED),
@@ -45,6 +49,7 @@ public enum ErrorCode {
     return statusCode;
   }
 
+  /** Đổi HTTP status (từ service khác hoặc từ Spring) sang mã lỗi tương ứng của ứng dụng. */
   public static ErrorCode fromHttpStatus(int status) {
     return switch (status) {
       case 400 -> INVALID_PARAMETER;
@@ -65,4 +70,3 @@ public enum ErrorCode {
     };
   }
 }
-

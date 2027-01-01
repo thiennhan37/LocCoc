@@ -115,8 +115,8 @@ class _ProfileMediaScreenState extends State<ProfileMediaScreen> {
                   child: Image.memory(
                     selected!.bytes,
                     fit: BoxFit.cover,
+                    // Chỉ đặt một chiều: đặt cả hai sẽ kéo méo ảnh không đúng tỉ lệ khung.
                     cacheWidth: 1024,
-                    cacheHeight: widget.kind == 'avatar' ? 1024 : 342,
                     errorBuilder: (_, _, _) => const Center(
                       child: Text(
                         'Không thể xem trước ảnh. Hãy chọn ảnh khác.',
@@ -141,22 +141,25 @@ class _ProfileMediaScreenState extends State<ProfileMediaScreen> {
                   ? 'JPEG, PNG hoặc WebP, tối đa 5 MB.'
                   : 'JPEG, PNG hoặc WebP, tối đa 10 MB. Ảnh được cắt theo tỷ lệ 3:1.',
             ),
+            const SizedBox(height: 8),
             const Text(
               'Chọn ảnh để xem trước, sau đó bấm Lưu ảnh. Ảnh hồ sơ có thể được người khác xem và lưu lại.',
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             OutlinedButton.icon(
               key: const Key('pick_gallery'),
               onPressed: busy ? null : () => choose(ImageSource.gallery),
               icon: const Icon(Icons.photo_library_outlined),
               label: const Text('Chọn từ thư viện'),
             ),
+            const SizedBox(height: 12),
             OutlinedButton.icon(
               key: const Key('pick_camera'),
               onPressed: busy ? null : () => choose(ImageSource.camera),
               icon: const Icon(Icons.camera_alt_outlined),
               label: const Text('Chụp ảnh'),
             ),
+            const SizedBox(height: 8),
             TextButton(
               onPressed: busy ? null : () => choose(null),
               child: const Text('Khôi phục ảnh sau khi ứng dụng bị đóng'),
@@ -166,27 +169,32 @@ class _ProfileMediaScreenState extends State<ProfileMediaScreen> {
                 onPressed: busy ? null : () => setState(() => selected = null),
                 child: const Text('Hủy ảnh đã chọn'),
               ),
-            if (error != null)
+            if (error != null) ...[
+              const SizedBox(height: 8),
               Text(
                 error!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
+            ],
             if (busy)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: LinearProgressIndicator(),
               ),
+            const SizedBox(height: 16),
             FilledButton(
               key: const Key('save_media'),
               onPressed: busy || selected == null ? null : save,
               child: Text(busy ? 'Đang xử lý…' : 'Lưu ảnh'),
             ),
-            if (current?.isNotEmpty == true)
+            if (current?.isNotEmpty == true) ...[
+              const SizedBox(height: 8),
               TextButton(
                 key: const Key('remove_media'),
                 onPressed: busy ? null : () => save(remove: true),
                 child: const Text('Gỡ ảnh hiện tại'),
               ),
+            ],
           ],
         ),
       ),

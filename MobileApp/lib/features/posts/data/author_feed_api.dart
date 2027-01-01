@@ -2,7 +2,12 @@ import 'dart:typed_data';
 import 'feed_api.dart';
 
 /// Fetch one authorized server page for the selected author.
-class AuthorFeedApi implements FeedApi, ProtectedFeedImages, FeedImageCache {
+class AuthorFeedApi
+    implements
+        FeedApi,
+        ProtectedFeedImages,
+        ProtectedFeedVideos,
+        FeedImageCache {
   AuthorFeedApi(this.source, this.selectedOwner);
   final SessionFeedApi source;
   final String? Function() selectedOwner;
@@ -12,6 +17,8 @@ class AuthorFeedApi implements FeedApi, ProtectedFeedImages, FeedImageCache {
 
   @override
   Future<Uint8List> image(String key) => source.image(key);
+  @override
+  Future<Uint8List> video(String key) => source.video(key);
   @override
   void clearImages() => source.clearImages();
 

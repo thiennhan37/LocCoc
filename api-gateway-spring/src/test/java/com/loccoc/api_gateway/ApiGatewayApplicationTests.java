@@ -38,8 +38,8 @@ import org.springframework.test.web.servlet.MockMvc;
 class ApiGatewayApplicationTests {
   static final String INTERNAL_TOKEN = "gateway-internal-test-token-32-characters";
   static final String AI_TOKEN = "trusted-ai-service-token-32-characters";
-  static final byte[] SAMPLE_PNG =
-      new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01, 0x02, 0x03};
+  static final byte[] SAMPLE_PNG = new byte[] { (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01, 0x02,
+      0x03 };
 
   static HttpServer upstream;
   static final AtomicReference<String> received = new AtomicReference<>();
@@ -63,9 +63,8 @@ class ApiGatewayApplicationTests {
                 return;
               }
               if ("Bearer suspended".equals(auth)) {
-                byte[] err =
-                    "{\"code\":\"ACCOUNT_UNAVAILABLE\",\"message\":\"Account is unavailable\"}"
-                        .getBytes(StandardCharsets.UTF_8);
+                byte[] err = "{\"code\":\"ACCOUNT_UNAVAILABLE\",\"message\":\"Account is unavailable\"}"
+                    .getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.sendResponseHeaders(403, err.length);
                 exchange.getResponseBody().write(err);
@@ -76,9 +75,8 @@ class ApiGatewayApplicationTests {
                 exchange.close();
                 return;
               }
-              byte[] ok =
-                  "{\"user\":{\"userId\":\"verified-user\",\"role\":\"user\"}}"
-                      .getBytes(StandardCharsets.UTF_8);
+              byte[] ok = "{\"user\":{\"userId\":\"verified-user\",\"role\":\"user\"}}"
+                  .getBytes(StandardCharsets.UTF_8);
               exchange.getResponseHeaders().set("Content-Type", "application/json");
               exchange.sendResponseHeaders(200, ok.length);
               exchange.getResponseBody().write(ok);
@@ -144,12 +142,11 @@ class ApiGatewayApplicationTests {
               body = "SQL secret must not leak".getBytes(StandardCharsets.UTF_8);
               exchange.getResponseHeaders().add("Content-Encoding", "gzip");
             }
-            int status =
-                path.endsWith("denied")
-                    ? 401
-                    : path.endsWith("server-error")
-                        ? 500
-                        : path.endsWith("throttled") ? 429 : 201;
+            int status = path.endsWith("denied")
+                ? 401
+                : path.endsWith("server-error")
+                    ? 500
+                    : path.endsWith("throttled") ? 429 : 201;
             exchange.sendResponseHeaders(status, body.length);
             if (path.endsWith("slow-body")) {
               try {
@@ -182,10 +179,14 @@ class ApiGatewayApplicationTests {
     registry.add("gateway.ai-rate-limit-window-ms", () -> 60000);
   }
 
-  @Autowired MockMvc mvc;
-  @Autowired HttpClient httpClient;
-  @Autowired ScheduledExecutorService scheduler;
-  @MockitoBean RateLimitRepository repository;
+  @Autowired
+  MockMvc mvc;
+  @Autowired
+  HttpClient httpClient;
+  @Autowired
+  ScheduledExecutorService scheduler;
+  @MockitoBean
+  RateLimitRepository repository;
 
   @BeforeEach
   void setup() {
@@ -204,10 +205,10 @@ class ApiGatewayApplicationTests {
   @Test
   void aiPreviewAllowsLongerDeadlineAndResponseWithoutChangingOtherLimits() throws Exception {
     mvc.perform(
-            post("/posts/photos/enhance")
-                .header("Authorization", "Bearer viewer")
-                .contentType("application/json")
-                .content("{}"))
+        post("/posts/photos/enhance")
+            .header("Authorization", "Bearer viewer")
+            .contentType("application/json")
+            .content("{}"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("imageBase64").value("A".repeat(256)));
     Assertions.assertTrue(received.get().contains("Bearer viewer"));
@@ -217,13 +218,13 @@ class ApiGatewayApplicationTests {
   void forwardsChatReplyBodyVerifiedIdentityAndAuthorization() throws Exception {
     String body = "{\"clientMessageId\":\"message\",\"text\":\"hello\",\"postId\":\"post\"}";
     mvc.perform(
-            post("/chat/conversations/peer/messages")
-                .header("Authorization", "Bearer viewer")
-                .header("x-user-id", "forged")
-                .header("x-user-role", "admin")
-                .header("x-service-token", "forged")
-                .contentType("application/json")
-                .content(body))
+        post("/chat/conversations/peer/messages")
+            .header("Authorization", "Bearer viewer")
+            .header("x-user-id", "forged")
+            .header("x-user-role", "admin")
+            .header("x-service-token", "forged")
+            .contentType("application/json")
+            .content(body))
         .andExpect(status().isCreated());
     Assertions.assertTrue(
         received.get().startsWith("POST /chat/conversations/peer/messages " + body));
@@ -233,8 +234,8 @@ class ApiGatewayApplicationTests {
     Assertions.assertNull(receivedHeaders.get().getFirst("x-service-token"));
 
     mvc.perform(
-            get("/chat/conversations/peer/messages?limit=25")
-                .header("Authorization", "Bearer viewer"))
+        get("/chat/conversations/peer/messages?limit=25")
+            .header("Authorization", "Bearer viewer"))
         .andExpect(status().isCreated());
     Assertions.assertTrue(
         received.get().startsWith("GET /chat/conversations/peer/messages?limit=25"));
@@ -251,9 +252,9 @@ class ApiGatewayApplicationTests {
   void allTenServicePrefixesPreserved() throws Exception {
     for (String prefix : GatewayProperties.REQUIRED_ROUTES) {
       mvc.perform(
-              get(URI.create("/" + prefix + "/check?q=a%20b"))
-                  .header("Authorization", "Bearer test")
-                  .header("X-Forwarded-For", "spoof"))
+          get(URI.create("/" + prefix + "/check?q=a%20b"))
+              .header("Authorization", "Bearer test")
+              .header("X-Forwarded-For", "spoof"))
           .andExpect(status().isCreated())
           .andExpect(header().exists("x-request-id"))
           .andExpect(jsonPath("$.upstream").value(true));
@@ -266,24 +267,24 @@ class ApiGatewayApplicationTests {
   @Test
   void forwardsNotificationRoutesWithQueryPatchAndDelete() throws Exception {
     mvc.perform(
-            get(URI.create("/notifications?limit=20&cursor=test"))
-                .header("Authorization", "Bearer viewer")
-                .header("x-user-id", "spoof"))
+        get(URI.create("/notifications?limit=20&cursor=test"))
+            .header("Authorization", "Bearer viewer")
+            .header("x-user-id", "spoof"))
         .andExpect(status().isCreated());
     Assertions.assertTrue(received.get().startsWith("GET /notifications?limit=20&cursor=test"));
     Assertions.assertEquals("verified-user", receivedHeaders.get().getFirst("x-user-id"));
 
     mvc.perform(
-            patch("/notifications/seen")
-                .header("Authorization", "Bearer viewer")
-                .contentType("application/json")
-                .content("{\"seenCursor\":\"signed\"}"))
+        patch("/notifications/seen")
+            .header("Authorization", "Bearer viewer")
+            .contentType("application/json")
+            .content("{\"seenCursor\":\"signed\"}"))
         .andExpect(status().isCreated());
     Assertions.assertTrue(
         received.get().startsWith("PATCH /notifications/seen {\"seenCursor\":\"signed\"}"));
 
     mvc.perform(
-            delete("/notifications/devices/dev-1").header("Authorization", "Bearer viewer"))
+        delete("/notifications/devices/dev-1").header("Authorization", "Bearer viewer"))
         .andExpect(status().isCreated());
     Assertions.assertTrue(received.get().startsWith("DELETE /notifications/devices/dev-1"));
   }
@@ -292,28 +293,27 @@ class ApiGatewayApplicationTests {
   void aiMultipartEnhancementReplacesServiceTokenStreamsBinaryAndBlocksInternalPaths()
       throws Exception {
     String boundary = "----loccoc-ai-boundary";
-    byte[] multipart =
-        ("--"
-                + boundary
-                + "\r\nContent-Disposition: form-data; name=\"filterId\"\r\n\r\nsubject_sticker\r\n"
-                + "--"
-                + boundary
-                + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"photo.png\"\r\n"
-                + "Content-Type: image/png\r\n\r\n\u0000\u0001raw-png\r\n--"
-                + boundary
-                + "--\r\n")
-            .getBytes(StandardCharsets.ISO_8859_1);
+    byte[] multipart = ("--"
+        + boundary
+        + "\r\nContent-Disposition: form-data; name=\"filterId\"\r\n\r\nsubject_sticker\r\n"
+        + "--"
+        + boundary
+        + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"photo.png\"\r\n"
+        + "Content-Type: image/png\r\n\r\n\u0000\u0001raw-png\r\n--"
+        + boundary
+        + "--\r\n")
+        .getBytes(StandardCharsets.ISO_8859_1);
 
     mvc.perform(
-            post("/ai/images/enhance")
-                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .header("Proxy-Connection", "keep-alive")
-                .header("Expect", "100-continue")
-                .header("x-service-token", "spoofed")
-                .header("x-ai-actor", "spoofed")
-                .header("x-ai-metadata", "spoofed")
-                .header("x-user-id", "spoofed")
-                .content(multipart))
+        post("/ai/images/enhance")
+            .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+            .header("Proxy-Connection", "keep-alive")
+            .header("Expect", "100-continue")
+            .header("x-service-token", "spoofed")
+            .header("x-ai-actor", "spoofed")
+            .header("x-ai-metadata", "spoofed")
+            .header("x-user-id", "spoofed")
+            .content(multipart))
         .andExpect(status().isOk())
         .andExpect(header().string("Content-Type", "image/png"))
         .andExpect(header().string("Cache-Control", "no-store"))
@@ -347,26 +347,24 @@ class ApiGatewayApplicationTests {
     var routes = new HashMap<String, URI>();
     for (String r : GatewayProperties.REQUIRED_ROUTES)
       routes.put(r, URI.create("http://127.0.0.1:" + upstream.getAddress().getPort()));
-    var props =
-        new GatewayProperties(
-            routes,
-            60000,
-            100,
-            5,
-            60000,
-            "",
-            true,
-            INTERNAL_TOKEN,
-            3000,
-            10000,
-            8388608,
-            new String[] {"http://localhost:3000"});
+    var props = new GatewayProperties(
+        routes,
+        60000,
+        100,
+        5,
+        60000,
+        "",
+        true,
+        INTERNAL_TOKEN,
+        3000,
+        10000,
+        8388608,
+        new String[] { "http://localhost:3000" });
     var unconfiguredProxy = new ProxyService(httpClient, props, scheduler);
     var req = new MockHttpServletRequest("POST", "/ai/images/enhance");
     var res = new MockHttpServletResponse();
     int before = upstreamCalls.get();
-    AppException ex =
-        Assertions.assertThrows(AppException.class, () -> unconfiguredProxy.forward(req, res));
+    AppException ex = Assertions.assertThrows(AppException.class, () -> unconfiguredProxy.forward(req, res));
     Assertions.assertEquals(ErrorCode.SERVICE_UNAVAILABLE, ex.getErrorCode());
     Assertions.assertEquals(before, upstreamCalls.get());
   }
@@ -376,9 +374,9 @@ class ApiGatewayApplicationTests {
     when(repository.consume(eq("ai:127.0.0.1"), eq(5), eq(60000L), eq(60000L)))
         .thenReturn(new RateLimitDecision(false, 45));
     mvc.perform(
-            post("/ai/images/enhance")
-                .header("X-Forwarded-For", "198.51.100.99")
-                .content("test"))
+        post("/ai/images/enhance")
+            .header("X-Forwarded-For", "198.51.100.99")
+            .content("test"))
         .andExpect(status().isTooManyRequests())
         .andExpect(header().string("Cache-Control", "no-store"))
         .andExpect(header().string("Retry-After", "45"))
@@ -402,18 +400,17 @@ class ApiGatewayApplicationTests {
         .andExpect(jsonPath("$.code").value(1110));
 
     // Public POST auth routes pass without Bearer token
-    for (String publicAuth :
-        new String[] {
-          "/auth/login",
-          "/auth/register",
-          "/auth/verify-otp",
-          "/auth/resend-otp",
-          "/auth/refresh",
-          "/auth/social/google",
-          "/auth/social/apple",
-          "/auth/logout",
-          "/auth/logout-all"
-        }) {
+    for (String publicAuth : new String[] {
+        "/auth/login",
+        "/auth/register",
+        "/auth/verify-otp",
+        "/auth/resend-otp",
+        "/auth/refresh",
+        "/auth/social/google",
+        "/auth/social/apple",
+        "/auth/logout",
+        "/auth/logout-all"
+    }) {
       mvc.perform(post(publicAuth).contentType("application/json").content("{}"))
           .andExpect(status().isCreated());
     }
@@ -422,8 +419,7 @@ class ApiGatewayApplicationTests {
   @Test
   void rejectsAmbiguousAndTraversalPathsBeforeRouting() throws Exception {
     int before = upstreamCalls.get();
-    for (String badPath :
-        new String[] {"/users//me", "/users/../admin/tiers", "/users/%2e%2e/admin", "/posts/./1"}) {
+    for (String badPath : new String[] { "/users//me", "/users/../admin/tiers", "/users/%2e%2e/admin", "/posts/./1" }) {
       mvc.perform(get(URI.create(badPath)).header("Authorization", "Bearer test"))
           .andExpect(status().isNotFound())
           .andExpect(jsonPath("$.code").value(1100));
@@ -434,16 +430,16 @@ class ApiGatewayApplicationTests {
   @Test
   void healthEchoValidatesStrictJsonAndRateLimitsWhileErrorSanitizesStack() throws Exception {
     mvc.perform(
-            post("/health/echo")
-                .contentType("application/json")
-                .content("{\"value\":\"ok\"}"))
+        post("/health/echo")
+            .contentType("application/json")
+            .content("{\"value\":\"ok\"}"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.value").value("ok"));
 
     mvc.perform(
-            post("/health/echo")
-                .contentType("application/json")
-                .content("{\"value\":\"ok\",\"unexpected\":true}"))
+        post("/health/echo")
+            .contentType("application/json")
+            .content("{\"value\":\"ok\",\"unexpected\":true}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value(1003));
 
@@ -464,36 +460,36 @@ class ApiGatewayApplicationTests {
   void binaryMediaUsesDedicatedLimitsAndPreservesBytes() throws Exception {
     String body = "image-bytes-".repeat(30);
     mvc.perform(
-            put("/users/me/media/cover")
-                .header("Authorization", "Bearer test")
-                .contentType("image/png")
-                .content(body))
+        put("/users/me/media/cover")
+            .header("Authorization", "Bearer test")
+            .contentType("image/png")
+            .content(body))
         .andExpect(status().isCreated());
     Assertions.assertTrue(received.get().contains(body));
     mvc.perform(
-            put("/users/me/media/avatar")
-                .header("Authorization", "Bearer test")
-                .contentType("image/png")
-                .content(new byte[5 * 1024 * 1024 + 1]))
+        put("/users/me/media/avatar")
+            .header("Authorization", "Bearer test")
+            .contentType("image/png")
+            .content(new byte[5 * 1024 * 1024 + 1]))
         .andExpect(status().isPayloadTooLarge());
     mvc.perform(
-            put("/users/me/media/cover")
-                .header("Authorization", "Bearer test")
-                .contentType("image/png")
-                .content(new byte[10 * 1024 * 1024 + 1]))
+        put("/users/me/media/cover")
+            .header("Authorization", "Bearer test")
+            .contentType("image/png")
+            .content(new byte[10 * 1024 * 1024 + 1]))
         .andExpect(status().isPayloadTooLarge());
     mvc.perform(
-            put("/users/me/media/cover")
-                .header("Authorization", "Bearer test")
-                .contentType("image/svg+xml")
-                .content("<svg/>"))
+        put("/users/me/media/cover")
+            .header("Authorization", "Bearer test")
+            .contentType("image/svg+xml")
+            .content("<svg/>"))
         .andExpect(status().isUnsupportedMediaType());
     mvc.perform(
-            put("/users/me/media/cover")
-                .header("Authorization", "Bearer test")
-                .contentType("image/png")
-                .header("Content-Encoding", "gzip")
-                .content("bad"))
+        put("/users/me/media/cover")
+            .header("Authorization", "Bearer test")
+            .contentType("image/png")
+            .header("Content-Encoding", "gzip")
+            .content("bad"))
         .andExpect(status().isUnsupportedMediaType());
     verify(repository, atLeastOnce()).consume(eq("media:127.0.0.1"), eq(10), eq(60000L));
   }
@@ -502,23 +498,23 @@ class ApiGatewayApplicationTests {
   void momentImageRoutesPreserveBytesAndRejectLargeOrWrongMime() throws Exception {
     String path = "/moments/11111111-1111-4111-8111-111111111111/image";
     mvc.perform(
-            put(path)
-                .contentType("image/jpeg")
-                .content("moment-bytes")
-                .header("Authorization", "Bearer test"))
+        put(path)
+            .contentType("image/jpeg")
+            .content("moment-bytes")
+            .header("Authorization", "Bearer test"))
         .andExpect(status().isCreated());
     Assertions.assertTrue(received.get().contains("moment-bytes"));
     mvc.perform(
-            put(path)
-                .header("Authorization", "Bearer test")
-                .contentType("image/jpeg")
-                .content(new byte[10 * 1024 * 1024 + 1]))
+        put(path)
+            .header("Authorization", "Bearer test")
+            .contentType("image/jpeg")
+            .content(new byte[10 * 1024 * 1024 + 1]))
         .andExpect(status().isPayloadTooLarge());
     mvc.perform(
-            put(path)
-                .header("Authorization", "Bearer test")
-                .contentType("image/svg+xml")
-                .content("<svg/>"))
+        put(path)
+            .header("Authorization", "Bearer test")
+            .contentType("image/svg+xml")
+            .content("<svg/>"))
         .andExpect(status().isUnsupportedMediaType());
     mvc.perform(post("/ai/internal/search").contentType("application/json").content("{}"))
         .andExpect(status().isNotFound());
@@ -533,10 +529,10 @@ class ApiGatewayApplicationTests {
         .andExpect(status().isCreated());
     Assertions.assertTrue(received.get().startsWith("PUT /posts/123/seen"));
     mvc.perform(
-            post("/posts/photos")
-                .header("Authorization", "Bearer photo-token")
-                .contentType("application/json")
-                .content("{\"imageBase64\":\"abc\"}"))
+        post("/posts/photos")
+            .header("Authorization", "Bearer photo-token")
+            .contentType("application/json")
+            .content("{\"imageBase64\":\"abc\"}"))
         .andExpect(status().isCreated());
     Assertions.assertTrue(
         received.get().startsWith("POST /posts/photos {\"imageBase64\":\"abc\"}"));
@@ -546,6 +542,14 @@ class ApiGatewayApplicationTests {
     Assertions.assertTrue(received.get().startsWith("POST /posts {\"mediaType\":0}"));
     mvc.perform(delete("/posts/123?ownerId=456")).andExpect(status().isCreated());
     Assertions.assertTrue(received.get().startsWith("DELETE /posts/123?ownerId=456"));
+    String videoPayload = "{\"videoBase64\":\"" + "V".repeat(512) + "\"}";
+    mvc.perform(
+        post("/posts/videos")
+            .header("Authorization", "Bearer video-token")
+            .contentType("application/json")
+            .content(videoPayload))
+        .andExpect(status().isCreated());
+    Assertions.assertTrue(received.get().startsWith("POST /posts/videos " + videoPayload));
   }
 
   @Test
@@ -555,10 +559,10 @@ class ApiGatewayApplicationTests {
     Assertions.assertTrue(received.get().startsWith("GET /posts/123/reactions"));
     Assertions.assertTrue(received.get().endsWith("Bearer viewer 127.0.0.1"));
     mvc.perform(
-            put("/posts/123/reaction")
-                .header("Authorization", "Bearer viewer")
-                .contentType("application/json")
-                .content("{\"emoji\":\"💛\"}"))
+        put("/posts/123/reaction")
+            .header("Authorization", "Bearer viewer")
+            .contentType("application/json")
+            .content("{\"emoji\":\"💛\"}"))
         .andExpect(status().isCreated());
     Assertions.assertTrue(received.get().startsWith("PUT /posts/123/reaction {\"emoji\":\"💛\"}"));
     Assertions.assertTrue(received.get().endsWith("Bearer viewer 127.0.0.1"));
@@ -572,10 +576,10 @@ class ApiGatewayApplicationTests {
   void preservesWebhookBytesAndCookies() throws Exception {
     String body = "{ \"amount\": 1000 }";
     mvc.perform(
-            post("/payments/webhook/payos")
-                .contentType("application/json")
-                .content(body)
-                .header("x-request-id", "test-id"))
+        post("/payments/webhook/payos")
+            .contentType("application/json")
+            .content(body)
+            .header("x-request-id", "test-id"))
         .andExpect(status().isCreated())
         .andExpect(header().string("x-request-id", "test-id"))
         .andExpect(header().stringValues("Set-Cookie", "a=1; HttpOnly", "b=2; HttpOnly"));
@@ -619,9 +623,9 @@ class ApiGatewayApplicationTests {
   @Test
   void bodyLimit() throws Exception {
     mvc.perform(
-            post("/payments/create-checkout")
-                .header("Authorization", "Bearer test")
-                .content("x".repeat(129)))
+        post("/payments/create-checkout")
+            .header("Authorization", "Bearer test")
+            .content("x".repeat(129)))
         .andExpect(status().isPayloadTooLarge());
   }
 
@@ -634,9 +638,9 @@ class ApiGatewayApplicationTests {
   @Test
   void corsPreflight() throws Exception {
     mvc.perform(
-            options("/users/me")
-                .header("Origin", "http://localhost:3000")
-                .header("Access-Control-Request-Method", "GET"))
+        options("/users/me")
+            .header("Origin", "http://localhost:3000")
+            .header("Access-Control-Request-Method", "GET"))
         .andExpect(status().isOk())
         .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"));
   }

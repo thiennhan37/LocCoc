@@ -1,0 +1,33 @@
+# Caddy tự xin và gia hạn chứng chỉ HTTPS cho ba địa chỉ dưới đây.
+{
+	email {$ACME_EMAIL}
+}
+
+# API cho app mobile.
+api.{$DOMAIN} {
+	reverse_proxy api-gateway:8080
+}
+
+# Socket.IO của chat: gateway không chuyển tiếp được WebSocket nên đi thẳng vào chat-service.
+chat.{$DOMAIN} {
+	reverse_proxy chat-service:8083
+}
+
+# Ảnh đại diện và ảnh bìa. Bên ngoài chỉ được xem từng ảnh; ghi và xóa chỉ đi từ mạng nội bộ
+# của Docker và vẫn phải có khóa S3.
+media.{$DOMAIN} {
+	@public {
+		method GET HEAD
+		path_regexp ^/loccoc-media/.+
+	}
+	handle @public {
+		reverse_proxy media-store:8333
+	}
+	@internal remote_ip private_ranges
+	handle @internal {
+		reverse_proxy media-store:8333
+	}
+	handle {
+		respond 404
+	}
+}

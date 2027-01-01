@@ -1,6 +1,31 @@
 import '../../users/data/user_api_client.dart';
 
-const postReactionEmoji = ['💛', '🔥', '😍', '😂', '👏'];
+const postReactionEmoji = [
+  '💛',
+  '🔥',
+  '😍',
+  '😂',
+  '👏',
+  '🥰',
+  '💗',
+  '🫶',
+  '🤩',
+  '😭',
+  '😮',
+  '🥺',
+  '😡',
+  '🎉',
+  '👍',
+  '💯',
+  '✨',
+  '🙏',
+  '🤭',
+  '😎',
+  '😴',
+  '🤔',
+  '🥳',
+  '👀',
+];
 
 class ReactionSummary {
   final Map<String, int> counts;

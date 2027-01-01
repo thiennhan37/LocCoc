@@ -40,5 +40,36 @@ export class ChatPolicy {
     if (data.relationshipStatus !== 'FRIENDS') throw unavailable();
     return { id: peerId, username: data.username, displayName: typeof data.displayName === 'string' ? data.displayName : null, avatarUrl: typeof data.avatarUrl === 'string' ? data.avatarUrl : null };
   }
+
+  async audience(authorization: string): Promise<{ viewerId: string; authors: Map<string, SafePeer> }> {
+    let response: Response;
+    try {
+      response = await fetch(`${this.config.getOrThrow<string>('USER_SERVICE_URL').replace(/\/$/, '')}/users/me/feed-audience`, {
+        headers: { authorization }, redirect: 'error', signal: AbortSignal.timeout(5000),
+      });
+    } catch { throw new ServiceUnavailableException('Audience verification unavailable'); }
+    if (response.status === 401) throw new UnauthorizedException('Authentication required');
+    if (response.status === 403) throw new ForbiddenException('Account cannot access notes');
+    if (!response.ok) throw new ServiceUnavailableException('Audience verification unavailable');
+    let data: Record<string, unknown>;
+    try { data = await response.json() as Record<string, unknown>; }
+    catch { throw new ServiceUnavailableException('Invalid audience response'); }
+    if (!data || typeof data.viewerId !== 'string' || !Array.isArray(data.authors)) {
+      throw new ServiceUnavailableException('Invalid audience response');
+    }
+    const authors = new Map<string, SafePeer>();
+    for (const raw of data.authors) {
+      if (!raw || typeof raw !== 'object') continue;
+      const entry = raw as Record<string, unknown>;
+      if (typeof entry.id !== 'string' || typeof entry.username !== 'string') continue;
+      authors.set(entry.id.toLowerCase(), {
+        id: entry.id.toLowerCase(),
+        username: entry.username,
+        displayName: typeof entry.displayName === 'string' ? entry.displayName : null,
+        avatarUrl: typeof entry.avatarUrl === 'string' ? entry.avatarUrl : null,
+      });
+    }
+    return { viewerId: data.viewerId.toLowerCase(), authors };
+  }
 }
 function unavailable() { return new ForbiddenException({ code: 'CHAT_UNAVAILABLE', message: 'Conversation cannot accept new interactions' }); }

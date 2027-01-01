@@ -1,0 +1,323 @@
+# Chạy LocCoc trên một máy chủ (ví dụ EC2 8 GB RAM). Hướng dẫn: deploy/README.md
+#   docker compose -f compose.prod.yaml --env-file deploy/.env up -d --build
+# Chỉ Caddy mở cổng ra Internet; mọi thứ khác nằm trong mạng nội bộ của Docker.
+name: loccoc-prod
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-node-env: &node-env
+  NODE_ENV: production
+  SERVICE_BIND_HOST: 0.0.0.0
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?}
+  DB_HOST: db
+  DB_PORT: 5432
+  TYPEORM_MIGRATIONS_RUN: "true"
+  REDIS_URL: redis://redis:6379
+  KAFKA_BROKERS: kafka:9092
+  AUTH_SERVICE_URL: http://auth-service:8000
+  USER_SERVICE_URL: http://user-service:8081
+  POST_SERVICE_URL: http://post-service:8089
+  JWT_PUBLIC_KEY_PATH: /run/loccoc/jwt-public.pem
+  JWT_KID: ${JWT_KID:?}
+
+x-infra-ready: &infra-ready
+  db: { condition: service_healthy }
+  redis: { condition: service_healthy }
+  kafka: { condition: service_healthy }
+
+services:
+  caddy:
+    <<: *service
+    image: caddy:2.10-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    networks:
+      default:
+        # user-service bắt buộc dùng HTTPS để ghi ảnh, nên gọi thẳng vào Caddy qua tên miền này.
+        aliases: ["media.${DOMAIN:?}"]
+
+  api-gateway:
+    <<: *service
+    build: ./api-gateway-spring
+    mem_limit: 512m
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
+      SPRING_PROFILES_ACTIVE: prod
+      # Lấy IP thật của người dùng do Caddy gửi kèm; nếu không, mọi người sẽ dùng chung một hạn mức.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      REDIS_URL: redis://redis:6379
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?}
+      AUTH_SERVICE_URL: http://auth-service:8000
+      USER_SERVICE_URL: http://user-service:8081
+      POST_SERVICE_URL: http://post-service:8089
+      CHAT_SERVICE_URL: http://chat-service:8083
+      NOTIFICATION_SERVICE_URL: http://notification-service:8084
+      AI_SERVICE_URL: http://ai-service:8087
+      CORS_ORIGINS: https://api.${DOMAIN:?}
+    depends_on:
+      redis: { condition: service_healthy }
+
+  auth-service:
+    <<: *service
+    build: { context: ., dockerfile: deploy/node-service.Dockerfile, args: { SERVICE: auth-service } }
+    mem_limit: 384m
+    environment:
+      <<: *node-env
+      AUTH_DB_NAME: accounts
+      AUTH_DB_USER: auth_service
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?}
+      JWT_PRIVATE_KEY_PATH: /run/loccoc/jwt-private.pem
+      OTP_EVENT_SECRET: ${OTP_EVENT_SECRET:?}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+    volumes: ["./deploy/secrets:/run/loccoc:ro"]
+    depends_on: *infra-ready
+
+  user-service:
+    <<: *service
+    build: { context: ., dockerfile: deploy/node-service.Dockerfile, args: { SERVICE: user-service } }
+    mem_limit: 512m
+    environment:
+      <<: *node-env
+      USER_DB_NAME: users
+      USER_DB_USER: user_service
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?}
+      DISCOVERY_ENABLED: ${DISCOVERY_ENABLED:-false}
+      NEO4J_HTTP_URL: http://neo4j:7474
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:?}
+      MEDIA_ENABLED: "true"
+      MEDIA_S3_ENDPOINT: https://media.${DOMAIN:?}
+      MEDIA_S3_BUCKET: loccoc-media
+      MEDIA_S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      MEDIA_S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+      MEDIA_PUBLIC_BASE_URL: https://media.${DOMAIN:?}/loccoc-media
+    volumes: ["./deploy/secrets/jwt-public.pem:/run/loccoc/jwt-public.pem:ro"]
+    depends_on:
+      <<: *infra-ready
+      storage-init: { condition: service_completed_successfully }
+
+  chat-service:
+    <<: *service
+    build: { context: ., dockerfile: deploy/node-service.Dockerfile, args: { SERVICE: chat-service } }
+    mem_limit: 384m
+    environment:
+      <<: *node-env
+      CHAT_SERVICE_PORT: 8083
+      CHAT_DB_NAME: chat
+      CHAT_DB_USER: chat_service
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:?}
+      CORS_ORIGINS: https://api.${DOMAIN:?}
+    depends_on: *infra-ready
+
+  notification-service:
+    <<: *service
+    build: { context: ., dockerfile: deploy/node-service.Dockerfile, args: { SERVICE: notification-service } }
+    mem_limit: 384m
+    environment:
+      <<: *node-env
+      NOTIFICATION_DB_NAME: notifications
+      NOTIFICATION_DB_USER: notification_service
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?}
+      NOTIFICATION_CURSOR_SECRET: ${NOTIFICATION_CURSOR_SECRET:?}
+      OTP_EVENT_SECRET: ${OTP_EVENT_SECRET:?}
+      BREVO_MAIL_API_KEY: ${BREVO_MAIL_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      FCM_ENABLED: ${FCM_ENABLED:-false}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/loccoc/firebase.json
+    volumes:
+      - ./deploy/secrets/jwt-public.pem:/run/loccoc/jwt-public.pem:ro
+      - ./deploy/secrets/firebase.json:/run/loccoc/firebase.json:ro
+    depends_on: *infra-ready
+
+  post-service:
+    <<: *service
+    build: ./post-service
+    mem_limit: 768m
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
+      SPRING_PROFILES_ACTIVE: prod
+      POST_DB_URL: jdbc:postgresql://db:5432/posts
+      POST_DB_USER: post_service
+      POST_DB_PASSWORD: ${POST_DB_PASSWORD:?}
+      # Bảng do post-migrate tạo; service chỉ kiểm tra chứ không tự sửa cấu trúc database.
+      POST_DB_DDL_AUTO: validate
+      USER_SERVICE_URL: http://user-service:8081
+      AI_SERVICE_URL: http://ai-service:8087
+      POST_AI_SERVICE_URL: http://ai-service:8087
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?}
+      AI_ACTOR_SECRET: ${AI_ACTOR_SECRET:?}
+      SEMANTIC_SEARCH_ENABLED: ${SEMANTIC_SEARCH_ENABLED:-false}
+      IMAGE_DESCRIPTION_ENABLED: ${IMAGE_DESCRIPTION_ENABLED:-false}
+      KAFKA_BROKERS: kafka:9092
+      POST_MEDIA_DIR: /tmp/legacy-posts
+      POST_S3_ENDPOINT: http://media-store:8333
+      POST_S3_BUCKET: loccoc-posts
+      POST_S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      POST_S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+    depends_on:
+      kafka: { condition: service_healthy }
+      post-migrate: { condition: service_completed_successfully }
+      storage-init: { condition: service_completed_successfully }
+
+  # --- Việc chạy một lần khi deploy ---
+  post-migrate:
+    image: postgres:17
+    restart: "no"
+    entrypoint: ["sh", "/deploy/migrate-posts.sh"]
+    environment:
+      PGHOST: db
+      PGDATABASE: posts
+      PGUSER: post_service
+      PGPASSWORD: ${POST_DB_PASSWORD:?}
+    volumes:
+      - ./deploy/migrate-posts.sh:/deploy/migrate-posts.sh:ro
+      - ./post-service/schema-postgresql.sql:/sql/schema-postgresql.sql:ro
+      - ./post-service/migrations:/sql/migrations:ro
+    depends_on:
+      db: { condition: service_healthy }
+
+  storage-init:
+    build: { context: ., dockerfile: deploy/node-service.Dockerfile, args: { SERVICE: user-service } }
+    restart: "no"
+    command: ["node", "/deploy/init-storage.mjs"]
+    environment:
+      S3_ENDPOINT: http://media-store:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+      PROFILE_BUCKET: loccoc-media
+      POST_BUCKET: loccoc-posts
+    volumes: ["./deploy/init-storage.mjs:/deploy/init-storage.mjs:ro"]
+    depends_on: [media-store]
+
+  # --- Hạ tầng ---
+  db:
+    <<: *service
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:?}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?}
+      POST_DB_PASSWORD: ${POST_DB_PASSWORD:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    healthcheck:
+      # -h 127.0.0.1: chỉ báo sẵn sàng khi đã tạo xong các database ở lần chạy đầu.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *service
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis_data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  kafka:
+    <<: *service
+    image: apache/kafka:4.3.1
+    mem_limit: 1g
+    environment:
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: CONTROLLER://:29093,INTERNAL://:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+    volumes: ["kafka_data:/var/lib/kafka/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 15s
+      retries: 12
+      start_period: 30s
+
+  media-store:
+    <<: *service
+    image: chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0
+    entrypoint: ["weed", "mini", "-dir=/data", "-s3.port=8333"]
+    command: []
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+    volumes: ["media_data:/data"]
+
+  # --- Tùy chọn: bật bằng COMPOSE_PROFILES trong deploy/.env ---
+  neo4j:
+    <<: *service
+    profiles: [discovery]
+    image: neo4j:5.26.33-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?}
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+      NEO4J_db_transaction_timeout: 3s
+    volumes: ["neo4j_data:/data"]
+
+  qdrant:
+    <<: *service
+    profiles: [ai]
+    image: qdrant/qdrant@sha256:9bfc89f9914fc14876a88c05270685921a55b8877b254a98bcc1cc2f0a424cd2
+    volumes: ["qdrant_data:/qdrant/storage"]
+
+  ai-service:
+    <<: *service
+    profiles: [ai]
+    build: ./ai-service
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?}
+      AI_ACTOR_SECRET: ${AI_ACTOR_SECRET:?}
+      QDRANT_URL: http://qdrant:6333
+      REDIS_URL: redis://redis:6379
+      SEMANTIC_SEARCH_ENABLED: ${SEMANTIC_SEARCH_ENABLED:-false}
+      IMAGE_DESCRIPTION_ENABLED: ${IMAGE_DESCRIPTION_ENABLED:-false}
+      GEMINI_EMBEDDING_API_KEY: ${GEMINI_EMBEDDING_API_KEY:-}
+      GEMINI_QUERY_RPM: ${GEMINI_QUERY_RPM:-0}
+      GEMINI_INGEST_RPM: ${GEMINI_INGEST_RPM:-0}
+      GEMINI_DAILY_REQUEST_CAP: ${GEMINI_DAILY_REQUEST_CAP:-0}
+      GEMINI_MONTHLY_REQUEST_CAP: ${GEMINI_MONTHLY_REQUEST_CAP:-0}
+      IMAGE_ENHANCEMENT_ENABLED: ${IMAGE_ENHANCEMENT_ENABLED:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_IMAGE_MODEL: ${GEMINI_IMAGE_MODEL:-}
+      GEMINI_ENHANCEMENT_RPM: ${GEMINI_ENHANCEMENT_RPM:-0}
+      GEMINI_ENHANCEMENT_DAILY_CAP: ${GEMINI_ENHANCEMENT_DAILY_CAP:-0}
+      GEMINI_ENHANCEMENT_MONTHLY_CAP: ${GEMINI_ENHANCEMENT_MONTHLY_CAP:-0}
+    depends_on:
+      qdrant: { condition: service_started }
+      redis: { condition: service_healthy }
+
+volumes:
+  caddy_data:
+  postgres_data:
+  redis_data:
+  kafka_data:
+  media_data:
+  neo4j_data:
+  qdrant_data:

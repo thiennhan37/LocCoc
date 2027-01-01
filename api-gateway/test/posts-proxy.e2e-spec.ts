@@ -103,4 +103,24 @@ describe('Post proxy routes', () => {
     expect(JSON.parse(options.body).imageBase64).toBe(imageBase64);
     expect(options.headers.get('authorization')).toBe('Bearer photo-token');
   });
+
+  it('forwards short video JSON larger than 8MB with extended deadline', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      const videoBase64 = 'V'.repeat(9 * 1024 * 1024);
+      upstream.mockResolvedValueOnce(new Response('{"id":"video-id","mediaType":1}', { status: 201 }));
+      await request(app.getHttpServer())
+        .post('/posts/videos')
+        .set('Authorization', 'Bearer video-token')
+        .send({ videoBase64, caption: '7s clip' })
+        .expect(201);
+      const [url, options] = upstream.mock.calls.at(-1)!;
+      expect(url.toString()).toBe('http://localhost:8089/posts/videos');
+      expect(JSON.parse(options.body).videoBase64.length).toBe(videoBase64.length);
+      expect(options.headers.get('authorization')).toBe('Bearer video-token');
+      expect(timeout).toHaveBeenCalledWith(60000);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
 });

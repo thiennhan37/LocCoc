@@ -79,6 +79,21 @@ export class ChatSocketService implements ChatEvents, OnApplicationShutdown {
     }));
   }
 
+  async publishNote(accountIds: string[], event: 'note:updated' | 'note:deleted', payload: unknown): Promise<void> {
+    if (this.stopping) return;
+    const recipients = [...new Set(accountIds.map(id => id.toLowerCase()))]
+      .flatMap(accountId => [...(this.sessions.get(accountId) ?? [])]);
+    await Promise.all(recipients.map(async session => {
+      if (!session.socket.connected) return;
+      try {
+        await this.authorize(session);
+        if (!this.stopping && session.socket.connected) session.socket.emit(event, payload);
+      } catch (error: unknown) {
+        this.reject(session, safeError(error));
+      }
+    }));
+  }
+
   async onApplicationShutdown(): Promise<void> {
     this.stopping = true;
     for (const sessions of this.sessions.values()) {
