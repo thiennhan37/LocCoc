@@ -21,7 +21,8 @@ public enum ErrorCode {
   CONFLICT(1109, "Request conflicts with the current resource state", HttpStatus.CONFLICT),
   SERVICE_UNAVAILABLE(1110, "Service unavailable", HttpStatus.SERVICE_UNAVAILABLE),
   UPSTREAM_CLIENT_ERROR(1111, "Upstream rejected the request", HttpStatus.BAD_REQUEST),
-  UPSTREAM_SERVER_ERROR(1112, "Upstream service failed", HttpStatus.BAD_GATEWAY);
+  UPSTREAM_SERVER_ERROR(1112, "Upstream service failed", HttpStatus.BAD_GATEWAY),
+  PRO_SUBSCRIPTION_REQUIRED(1113, "Pro tier or above is required for smart image search", HttpStatus.FORBIDDEN);
 
   private final int code;
   private final String message;

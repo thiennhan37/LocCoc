@@ -48,6 +48,11 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+    const subscription =
+      await this.usersRepository.findCurrentSubscription(userId);
+    user.currentTierCode = subscription?.tierCode ?? null;
+    user.currentTierName = subscription?.tierName ?? null;
+    user.currentTierExpiresAt = subscription?.expiresAt ?? null;
     return profile(user);
   }
 

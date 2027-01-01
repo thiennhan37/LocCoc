@@ -62,11 +62,13 @@ describe('UsersService', () => {
   beforeEach(() => {
     repo = {
       findById: vi.fn(),
+      findCurrentSubscription: vi.fn(),
       findByEmail: vi.fn(),
       findAll: vi.fn(),
       updateProfile: vi.fn(),
       softDelete: vi.fn(),
     };
+    repo.findCurrentSubscription?.mockResolvedValue(null);
     service = new UsersService(repo as unknown as UsersRepository);
   });
 
@@ -76,6 +78,35 @@ describe('UsersService', () => {
       const result = await service.getMyProfile(regularUser.userId);
       expect(result).toEqual(sampleUser);
       expect(repo.findById).toHaveBeenCalledWith(regularUser.userId);
+    });
+
+    it('returns the active subscription projection for the authenticated user', async () => {
+      const expiresAt = new Date(Date.now() + 60_000);
+      repo.findById?.mockResolvedValue({ ...sampleUser });
+      repo.findCurrentSubscription?.mockResolvedValue({
+        tierCode: 'PRO',
+        tierName: 'Pro',
+        expiresAt,
+      });
+
+      const result = await service.getMyProfile(regularUser.userId);
+
+      expect(result.currentTierCode).toBe('PRO');
+      expect(result.currentTierName).toBe('Pro');
+      expect(result.currentTierExpiresAt).toEqual(expiresAt);
+      expect(repo.findCurrentSubscription).toHaveBeenCalledWith(
+        regularUser.userId,
+      );
+    });
+
+    it('leaves users without an active projection on the free tier', async () => {
+      repo.findById?.mockResolvedValue({ ...sampleUser });
+      repo.findCurrentSubscription?.mockResolvedValue(null);
+
+      const result = await service.getMyProfile(regularUser.userId);
+
+      expect(result.currentTierCode).toBeNull();
+      expect(result.currentTierExpiresAt).toBeNull();
     });
 
     it('throws 404 NotFoundException when not found', async () => {

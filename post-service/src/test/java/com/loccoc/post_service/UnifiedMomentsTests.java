@@ -47,6 +47,8 @@ class UnifiedMomentsTests {
     jobs.deleteAll();labels.deleteAll();posts.deleteAll();objects.clear();owner=UUID.randomUUID();friend=UUID.randomUUID();stranger=UUID.randomUUID();
     when(identity.resolve(null)).thenThrow(new AppException(ErrorCode.UNAUTHENTICATED));
     when(identity.resolve("Bearer owner")).thenReturn(owner);when(identity.resolve("Bearer friend")).thenReturn(friend);
+    when(identity.resolveSearchIdentity("Bearer owner")).thenReturn(new UserIdentityClient.SearchIdentity(owner,"PRO",Instant.now().plusSeconds(3600)));
+    when(identity.resolveSearchIdentity("Bearer friend")).thenReturn(new UserIdentityClient.SearchIdentity(friend,"PRO",Instant.now().plusSeconds(3600)));
     when(audience.resolve(null)).thenThrow(new AppException(ErrorCode.UNAUTHENTICATED));
     var authors=Map.of(owner,new FeedAudienceClient.Author(owner,"owner",null),friend,new FeedAudienceClient.Author(friend,"friend",null));
     when(audience.resolve("Bearer owner")).thenReturn(new FeedAudienceClient.Audience(owner,authors));
@@ -89,6 +91,31 @@ class UnifiedMomentsTests {
     var page=moments.list("Bearer owner",1,null);assertThat(page.get("nextCursor")).isNotNull();
     assertThat((List<?>)moments.list("Bearer owner",1,(String)page.get("nextCursor")).get("items")).hasSize(1);
     mvc.perform(post("/moments/search").header("Authorization","Bearer owner").contentType("application/json").content("{\"query\":\"x\",\"limit\":51}")).andExpect(status().isBadRequest());
+  }
+  @Test void smartSearchRequiresAnActiveProOrHigherSubscription() throws Exception {
+    privatePhoto("Coffee Hanoi");
+    var query=new MomentSearch("Coffee",20,null,null,null,null,false);
+    when(identity.resolveSearchIdentity("Bearer owner")).thenReturn(new UserIdentityClient.SearchIdentity(owner,"FREE",Instant.now().plusSeconds(3600)));
+    mvc.perform(post("/moments/search").header("Authorization","Bearer owner").contentType("application/json").content("{\"query\":\"Coffee\"}"))
+      .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(1113));
+    verify(ai,never()).search(any(),any());
+
+    when(identity.resolveSearchIdentity("Bearer owner")).thenReturn(new UserIdentityClient.SearchIdentity(owner,"PRO",Instant.now().minusSeconds(1)));
+    assertThatThrownBy(()->moments.search("Bearer owner",query))
+      .isInstanceOf(AppException.class).extracting(e->((AppException)e).getErrorCode()).isEqualTo(ErrorCode.PRO_SUBSCRIPTION_REQUIRED);
+    verify(ai,never()).search(any(),any());
+
+    when(identity.resolveSearchIdentity("Bearer owner")).thenReturn(new UserIdentityClient.SearchIdentity(owner,"PRO",Instant.now().plusSeconds(3600)));
+    assertThat(moments.search("Bearer owner",query).get("items")).isNotNull();
+    verify(ai).search(eq(owner),any());
+  }
+  @Test void smartSearchEntitlementRecognizesHigherTiersAndFailsClosedForUnknownTiers() {
+    Instant expires=Instant.now().plusSeconds(3600);
+    for(String tier:List.of("PRO","VIP","ENTERPRISE")) {
+      assertThat(new UserIdentityClient.SearchIdentity(owner,tier,expires).canUseSmartSearch(Instant.now())).isTrue();
+    }
+    assertThat(new UserIdentityClient.SearchIdentity(owner,"FUTURE_TIER",expires).canUseSmartSearch(Instant.now())).isFalse();
+    assertThat(new UserIdentityClient.SearchIdentity(owner,null,expires).canUseSmartSearch(Instant.now())).isFalse();
   }
   @Test void fuzzyCaptionUsesOriginalQueryAndNeverGrantsAnotherOwnerAccess() throws Exception {
     UUID id=privatePhoto("Cà phê cùng bạn");

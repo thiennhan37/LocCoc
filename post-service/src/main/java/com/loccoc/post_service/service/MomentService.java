@@ -104,7 +104,9 @@ public class MomentService {
     });
   }
   public Map<String,Object> search(String token,MomentSearch input) {
-    UUID owner=identity.resolve(token);var query=MomentQuery.resolve(input,Instant.now());
+    var caller=identity.resolveSearchIdentity(token);
+    if(!caller.canUseSmartSearch(Instant.now())) throw new AppException(ErrorCode.PRO_SUBSCRIPTION_REQUIRED);
+    UUID owner=caller.userId();var query=MomentQuery.resolve(input,Instant.now());
     List<MomentAiClient.Hit> semantic=List.of();boolean available=false;String unavailableReason="SEMANTIC_UNAVAILABLE";
     try { semantic=ai.search(owner,query);available=true; } catch(RuntimeException e) {
       if(e instanceof MomentAiClient.Unavailable failure) unavailableReason=failure.reason();

@@ -455,7 +455,11 @@ class AuthApiClient {
             (data['retryAfter'] is num
                 ? Duration(seconds: (data['retryAfter'] as num).toInt())
                 : null),
-        code: data['code'] is String ? data['code'] as String : null,
+        code: data['code'] is String
+            ? data['code'] as String
+            : data['code'] is num
+            ? (data['code'] as num).toInt().toString()
+            : null,
         message: data['message'] is String ? data['message'] as String : null,
         nextDisplayNameChangeAt: data['nextDisplayNameChangeAt'] is String
             ? DateTime.tryParse(data['nextDisplayNameChangeAt'] as String)

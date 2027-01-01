@@ -17,6 +17,26 @@ export class UsersRepository {
     return this.repo.findOne({ where: { id } });
   }
 
+  async findCurrentSubscription(
+    userId: string,
+  ): Promise<{
+    tierCode: string;
+    tierName: string | null;
+    expiresAt: Date;
+  } | null> {
+    const rows: {
+      tierCode: string;
+      tierName: string | null;
+      expiresAt: Date;
+    }[] = await this.repo.manager.query(
+      `SELECT tier_code AS "tierCode",tier_name AS "tierName",expires_at AS "expiresAt"
+       FROM user_subscription_projection
+       WHERE user_id=$1 AND expires_at>now()`,
+      [userId],
+    );
+    return rows[0] ?? null;
+  }
+
   async findByEmail(email: string): Promise<User | null> {
     return this.repo.findOne({ where: { email } });
   }

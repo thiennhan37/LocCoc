@@ -594,6 +594,9 @@ class _MomentUploadScreenState extends State<MomentUploadScreen> {
 
 String momentError(Object e) {
   if (e is AuthApiException) {
+    if (e.code == '1113') {
+      return 'Tìm kiếm ảnh thông minh cần gói Pro trở lên.';
+    }
     if (e.statusCode == 413) return 'Ảnh vượt quá giới hạn 10 MiB.';
     if (e.statusCode == 429) {
       return 'Đã đạt giới hạn yêu cầu. Vui lòng thử lại sau.';
