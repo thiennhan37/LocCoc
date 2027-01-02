@@ -69,7 +69,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(sentQuery, 'người');
       expect(controller.offset, 0);
-      expect(find.text('Result 0').hitTestable(), findsOneWidget);
+      expect(
+        find
+            .byKey(const ValueKey('11111111-1111-4111-8111-000000000000'))
+            .hitTestable(),
+        findsOneWidget,
+      );
       expect(tester.widget<TextField>(input).controller!.text, 'người');
       expect(
         tester.widget<TextField>(input).controller!.selection.baseOffset,

@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../core/theme/lc_tokens.dart';
+import '../../../core/theme/phosphor_icons.dart';
+import '../../../core/widgets/lc_widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../../users/data/profile_image_picker.dart';
@@ -178,6 +181,56 @@ class _MomentsScreenState extends State<MomentsScreen> {
     if (current && selected != null) setState(() => dates = selected);
   }
 
+  Future<void> choosePlace() async {
+    final draft = TextEditingController(text: place.text);
+    final value = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          20 + MediaQuery.viewInsetsOf(ctx).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Lọc theo địa điểm',
+              style: LcType.barTitle.copyWith(color: ctx.lc.text),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: draft,
+              autofocus: true,
+              maxLength: 120,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (v) => Navigator.pop(ctx, v),
+              decoration: const InputDecoration(
+                hintText: 'Ví dụ: Đà Lạt',
+                prefixIcon: Icon(PhosphorIconsRegular.mapPin),
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 12),
+            LcButton(
+              label: 'Áp dụng',
+              onPressed: () => Navigator.pop(ctx, draft.text),
+            ),
+          ],
+        ),
+      ),
+    );
+    draft.dispose();
+    if (value == null || !current) return;
+    setState(() => place.text = value.trim());
+    if (appliedQuery.isNotEmpty) await load(search: true);
+  }
+
   Future<void> add() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -192,26 +245,35 @@ class _MomentsScreenState extends State<MomentsScreen> {
   }
 
   Future<void> remove(Map<String, dynamic> moment) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Xóa khoảnh khắc?'),
-        content: const Text(
-          'Ảnh sẽ không còn xuất hiện trong thư viện hoặc kết quả tìm kiếm.',
+    final t = context.lc;
+    final id = moment['id'] as String;
+    final caption = (moment['caption'] as String?)?.trim();
+    final confirmed = await showLcConfirmSheet(
+      context,
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(LcTokens.rCard),
+        child: SizedBox(
+          width: 84,
+          height: 84,
+          child: moment['state'] == 'active'
+              ? FutureBuilder<Uint8List>(
+                  future: imageFor(id),
+                  builder: (_, snap) => snap.hasData
+                      ? Image.memory(snap.data!, fit: BoxFit.cover)
+                      : ColoredBox(color: t.surface2),
+                )
+              : ColoredBox(color: t.surface2),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Xóa'),
-          ),
-        ],
       ),
+      title: 'Xóa khoảnh khắc này?',
+      subtitle: caption == null || caption.isEmpty ? null : caption,
+      message:
+          'Ảnh sẽ không còn xuất hiện trong thư viện hoặc kết quả tìm kiếm.',
+      confirmLabel: 'Xóa khoảnh khắc',
+      confirmKey: const Key('confirm_delete_moment'),
+      danger: true,
     );
-    if (confirmed != true || !current) return;
+    if (!confirmed || !current) return;
     try {
       await widget.api.remove(moment['id'] as String);
       if (current) {
@@ -234,126 +296,230 @@ class _MomentsScreenState extends State<MomentsScreen> {
     super.dispose();
   }
 
+  String _dd(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+
+  Widget _filterChip({
+    required IconData icon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+    VoidCallback? onClear,
+  }) {
+    final t = context.lc;
+    return Material(
+      color: active ? t.ink : t.surface,
+      shape: StadiumBorder(side: BorderSide(color: active ? t.ink : t.line)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: active && onClear != null ? onClear : onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                active && onClear != null ? PhosphorIconsBold.x : icon,
+                size: 16,
+                color: active ? t.onInk : t.text,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: LcType.label.copyWith(
+                  color: active ? t.onInk : t.text,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _empty() {
+    final (title, message) = appliedQuery.isEmpty
+        ? ('Chưa có khoảnh khắc', 'Hãy thêm bức ảnh đầu tiên của bạn.')
+        : degraded
+        ? (
+            'Chưa có kết quả',
+            'Chưa có kết quả theo chú thích. Tìm kiếm nội dung ảnh đang tạm gián đoạn.',
+          )
+        : (
+            'Không tìm thấy khoảnh khắc phù hợp.',
+            'Thử từ khóa khác hoặc bỏ bớt bộ lọc.',
+          );
+    return Padding(
+      padding: const EdgeInsets.only(top: 32),
+      child: LcEmptyState(
+        framed: true,
+        icon: appliedQuery.isEmpty
+            ? PhosphorIconsRegular.camera
+            : PhosphorIconsRegular.magnifyingGlass,
+        title: title,
+        message: message,
+        actions: [
+          if (appliedQuery.isEmpty)
+            LcButton(
+              label: 'Thêm khoảnh khắc',
+              icon: PhosphorIconsBold.plus,
+              expand: false,
+              onPressed: busy ? null : add,
+            ),
+        ],
+      ),
+    );
+  }
+
+  String get _countLine {
+    if (appliedQuery.isEmpty) {
+      return '${items.length}${cursor == null ? '' : '+'} khoảnh khắc';
+    }
+    final where = place.text.trim().isEmpty ? '' : ' ở ${place.text.trim()}';
+    return '${items.length} kết quả cho “$appliedQuery”$where';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!widget.api.isCurrent) return const SizedBox.shrink();
+    final t = context.lc;
+    final placeText = place.text.trim();
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Khoảnh khắc của tôi'),
-        actions: [
-          IconButton(
-            onPressed: busy ? null : add,
-            tooltip: 'Thêm ảnh',
-            icon: const Icon(Icons.add_photo_alternate_outlined),
-          ),
-        ],
+      backgroundColor: t.bg,
+      appBar: LcTopBar(
+        title: 'Khoảnh khắc của tôi',
+        trailing: IconButton(
+          onPressed: busy ? null : add,
+          tooltip: 'Thêm ảnh',
+          icon: Icon(PhosphorIconsBold.plus, color: t.text),
+        ),
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextField(
                   controller: query,
                   maxLength: 500,
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => load(search: true),
+                  onChanged: (_) => setState(() {}),
+                  style: LcType.body.copyWith(color: t.text),
                   decoration: InputDecoration(
-                    labelText: 'Tìm khoảnh khắc',
-                    hintText: 'Ví dụ: hoàng hôn bên bờ biển',
-                    suffixIcon: IconButton(
+                    hintText: 'Tìm khoảnh khắc',
+                    counterText: '',
+                    prefixIcon: IconButton(
                       tooltip: 'Tìm kiếm',
                       onPressed: busy ? null : () => load(search: true),
-                      icon: const Icon(Icons.search),
+                      icon: const Icon(PhosphorIconsRegular.magnifyingGlass),
                     ),
+                    suffixIcon: query.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Xóa tìm kiếm',
+                            onPressed: () {
+                              query.clear();
+                              load(search: true);
+                            },
+                            icon: const Icon(PhosphorIconsFill.xCircle),
+                          ),
                   ),
                 ),
+                const SizedBox(height: 10),
                 Row(
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: place,
-                        maxLength: 120,
-                        decoration: const InputDecoration(
-                          labelText: 'Địa điểm (tùy chọn)',
-                          counterText: '',
-                        ),
-                      ),
+                    _filterChip(
+                      icon: PhosphorIconsRegular.mapPin,
+                      label: placeText.isEmpty ? 'Địa điểm' : placeText,
+                      active: placeText.isNotEmpty,
+                      onTap: choosePlace,
+                      onClear: () {
+                        setState(place.clear);
+                        if (appliedQuery.isNotEmpty) load(search: true);
+                      },
                     ),
-                    IconButton(
-                      tooltip: 'Lọc ngày chụp',
-                      onPressed: chooseDates,
-                      icon: const Icon(Icons.date_range),
+                    const SizedBox(width: 8),
+                    _filterChip(
+                      icon: PhosphorIconsRegular.calendarBlank,
+                      label: dates == null
+                          ? 'Chọn ngày'
+                          : '${_dd(dates!.start)} – ${_dd(dates!.end)}',
+                      active: dates != null,
+                      onTap: chooseDates,
+                      onClear: () => setState(() => dates = null),
                     ),
                   ],
                 ),
-                if (dates != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: InputChip(
-                      label: Text(
-                        '${dates!.start.day}/${dates!.start.month}/${dates!.start.year} – ${dates!.end.day}/${dates!.end.month}/${dates!.end.year}',
-                      ),
-                      onDeleted: () => setState(() => dates = null),
-                    ),
-                  ),
                 if (degraded)
                   const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Text(
-                      'Tìm kiếm hình ảnh tạm gián đoạn. Đang tìm theo chú thích, thẻ và địa điểm.',
+                    padding: EdgeInsets.only(top: 10),
+                    child: LcNotice(
+                      tone: LcTone.warning,
+                      icon: PhosphorIconsRegular.info,
+                      message:
+                          'Tìm kiếm hình ảnh tạm gián đoạn. Đang tìm theo chú thích, thẻ và địa điểm.',
                     ),
                   ),
                 if (appliedFilters['dateFrom'] != null ||
                     appliedFilters['dateTo'] != null)
                   Padding(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       'Khoảng ngày đang áp dụng: ${filterDate(appliedFilters['dateFrom'])} – ${filterDate(appliedFilters['dateTo'])}',
+                      style: LcType.caption.copyWith(color: t.text2),
                     ),
                   ),
                 if (error != null)
-                  Row(
-                    children: [
-                      Expanded(child: Text(error!)),
-                      TextButton(
-                        onPressed: () => load(),
-                        child: const Text('Thử lại'),
-                      ),
-                    ],
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: LcNotice(
+                      tone: LcTone.danger,
+                      icon: PhosphorIconsFill.warningCircle,
+                      message: error!,
+                      actions: [
+                        TextButton(
+                          onPressed: () => load(),
+                          child: const Text('Thử lại'),
+                        ),
+                      ],
+                    ),
                   ),
               ],
             ),
           ),
-          if (busy) const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          if (busy) LinearProgressIndicator(color: t.accent),
           Expanded(
             child: RefreshIndicator(
+              color: t.accent,
               onRefresh: () => load(),
               child: ListView.builder(
                 key: const Key('moment_search_results'),
                 controller: resultsScroll,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 itemCount: items.isEmpty
                     ? (loaded ? 1 : 0)
-                    : items.length + (cursor == null ? 0 : 1),
+                    : items.length + 1 + (cursor == null ? 0 : 1),
                 itemBuilder: (context, index) {
-                  if (items.isEmpty) {
+                  if (items.isEmpty) return _empty();
+                  if (index == 0) {
                     return Padding(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: Text(
-                        appliedQuery.isEmpty
-                            ? 'Chưa có khoảnh khắc. Hãy thêm ảnh đầu tiên.'
-                            : degraded
-                            ? 'Chưa có kết quả theo chú thích. Tìm kiếm nội dung ảnh đang tạm gián đoạn.'
-                            : 'Không tìm thấy khoảnh khắc phù hợp.',
+                        _countLine,
+                        style: LcType.caption.copyWith(color: t.text2),
                       ),
                     );
                   }
-                  if (index < items.length) return _card(items[index]);
-                  return TextButton(
+                  if (index <= items.length) return _card(items[index - 1]);
+                  return LcButton(
+                    label: 'Xem thêm',
+                    kind: LcButtonKind.tonal,
                     onPressed: busy ? null : () => load(more: true),
-                    child: const Text('Xem thêm'),
                   );
                 },
               ),
@@ -365,72 +531,157 @@ class _MomentsScreenState extends State<MomentsScreen> {
   }
 
   Widget _card(Map<String, dynamic> m) {
+    final t = context.lc;
     final id = m['id'] as String;
-    return Card(
+    final caption = (m['caption'] as String?)?.isNotEmpty == true
+        ? m['caption'] as String
+        : 'Khoảnh khắc';
+    final taken = DateTime.tryParse(
+      (m['capturedAt'] ?? m['createdAt'] ?? '') as String,
+    )?.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final meta = [
+      if (taken != null)
+        '${two(taken.day)}/${two(taken.month)}/${taken.year}, ${two(taken.hour)}:${two(taken.minute)}',
+      if ((m['place'] as String?)?.isNotEmpty == true) m['place'] as String,
+    ].join(' · ');
+    final status = m['state'] == 'draft'
+        ? 'Bản nháp · Chưa tải ảnh'
+        : m['indexStatus'] == 'ready'
+        ? null
+        : m['indexStatus'] == 'failed'
+        ? 'Chưa lập chỉ mục · Ảnh đã được lưu'
+        : 'Đã lưu ảnh · Đang lập chỉ mục';
+    Widget photo;
+    if (m['state'] == 'active') {
+      photo = FutureBuilder<Uint8List>(
+        future: imageFor(id),
+        builder: (context, snap) {
+          if (snap.hasData && widget.api.isCurrent) {
+            return Image.memory(
+              snap.data!,
+              fit: BoxFit.cover,
+              gaplessPlayback: false,
+            );
+          }
+          if (snap.hasError) {
+            return Center(
+              child: LcButton(
+                label: 'Tải lại ảnh',
+                icon: PhosphorIconsRegular.arrowClockwise,
+                kind: LcButtonKind.neutral,
+                expand: false,
+                onPressed: () => setState(() => images.remove(id)),
+              ),
+            );
+          }
+          return Center(child: CircularProgressIndicator(color: t.accent));
+        },
+      );
+    } else {
+      photo = Center(
+        child: Icon(PhosphorIconsRegular.image, size: 40, color: t.text3),
+      );
+    }
+    return Padding(
       key: ValueKey(id),
-      clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (m['state'] == 'active')
-            FutureBuilder<Uint8List>(
-              future: imageFor(id),
-              builder: (context, snap) {
-                if (snap.hasData && widget.api.isCurrent) {
-                  return Image.memory(
-                    snap.data!,
-                    height: 220,
-                    fit: BoxFit.contain,
-                    gaplessPlayback: false,
-                  );
-                }
-                if (snap.hasError) {
-                  return TextButton(
-                    onPressed: () => setState(() => images.remove(id)),
-                    child: const Text('Tải lại ảnh'),
-                  );
-                }
-                return const SizedBox(
-                  height: 150,
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              },
-            ),
-          ListTile(
-            title: Text(
-              (m['caption'] as String?)?.isNotEmpty == true
-                  ? m['caption'] as String
-                  : 'Khoảnh khắc',
-            ),
-            subtitle: Text(
-              '${m['place'] ?? ''}\n${m['state'] == 'draft'
-                  ? 'Bản nháp · Chưa tải ảnh'
-                  : m['indexStatus'] == 'ready'
-                  ? 'Sẵn sàng tìm kiếm thông minh'
-                  : m['indexStatus'] == 'failed'
-                  ? 'Chưa lập chỉ mục · Ảnh đã được lưu'
-                  : 'Đã lưu ảnh · Đang lập chỉ mục'}',
-            ),
-            trailing: IconButton(
-              tooltip: 'Xóa khoảnh khắc',
-              onPressed: () => remove(m),
-              icon: const Icon(Icons.delete_outline),
+      padding: const EdgeInsets.only(bottom: 14),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(LcTokens.rPhoto * .7),
+        child: LayoutBuilder(
+          builder: (context, box) => SizedBox(
+            height: (box.maxWidth / .86).clamp(0, 440),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(color: t.surface2, child: photo),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment(0, .3),
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Colors.black54],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: LcCircleButton(
+                    tooltip: 'Xóa khoảnh khắc',
+                    icon: PhosphorIconsRegular.trash,
+                    size: 36,
+                    background: Colors.black.withValues(alpha: .35),
+                    foreground: Colors.white,
+                    onPressed: () => remove(m),
+                  ),
+                ),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 14,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (status != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .4),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              status,
+                              style: LcType.caption.copyWith(
+                                fontSize: 11,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      Text(
+                        caption,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: LcType.bodyStrong.copyWith(color: Colors.white),
+                      ),
+                      if (meta.isNotEmpty)
+                        Text(
+                          meta,
+                          style: LcType.caption.copyWith(color: Colors.white70),
+                        ),
+                      if (m['indexStatus'] == 'failed')
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: LcButton(
+                            label: 'Thử lập chỉ mục lại',
+                            kind: LcButtonKind.neutral,
+                            height: 36,
+                            expand: false,
+                            onPressed: () async {
+                              try {
+                                await widget.api.retry(id);
+                                if (current) await load();
+                              } catch (e) {
+                                if (current) {
+                                  setState(() => error = momentError(e));
+                                }
+                              }
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          if (m['indexStatus'] == 'failed')
-            TextButton(
-              onPressed: () async {
-                try {
-                  await widget.api.retry(id);
-                  if (current) await load();
-                } catch (e) {
-                  if (current) setState(() => error = momentError(e));
-                }
-              },
-              child: const Text('Thử lập chỉ mục lại'),
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -507,89 +758,271 @@ class _MomentUploadScreenState extends State<MomentUploadScreen> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: Scaffold(
-      appBar: AppBar(title: const Text('Thêm khoảnh khắc')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          if (selected != null)
-            Image.memory(selected!.bytes, height: 220, fit: BoxFit.contain),
-          Wrap(
-            spacing: 12,
+  static const _weekdays = [
+    'Thứ Hai',
+    'Thứ Ba',
+    'Thứ Tư',
+    'Thứ Năm',
+    'Thứ Sáu',
+    'Thứ Bảy',
+    'Chủ Nhật',
+  ];
+
+  Future<void> _pickDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: capturedAt,
+      firstDate: DateTime(1900),
+      lastDate: DateTime.now(),
+    );
+    if (current && date != null) setState(() => capturedAt = date);
+  }
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(top: 18, bottom: 8),
+    child: Text(text, style: LcType.label.copyWith(color: context.lc.text2)),
+  );
+
+  Widget _picker() {
+    final t = context.lc;
+    final locked = busy || draftId != null;
+    if (selected != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(LcTokens.rCard),
+        child: AspectRatio(
+          aspectRatio: 4 / 3,
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              OutlinedButton.icon(
-                onPressed: busy || draftId != null
-                    ? null
-                    : () => choose(ImageSource.gallery),
-                icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Chọn ảnh'),
-              ),
-              OutlinedButton.icon(
-                onPressed: busy || draftId != null
-                    ? null
-                    : () => choose(ImageSource.camera),
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: const Text('Chụp ảnh'),
+              Image.memory(selected!.bytes, fit: BoxFit.cover),
+              Positioned(
+                right: 12,
+                bottom: 12,
+                child: LcButton(
+                  label: 'Đổi ảnh',
+                  icon: PhosphorIconsRegular.image,
+                  kind: LcButtonKind.ink,
+                  height: 36,
+                  expand: false,
+                  onPressed: locked ? null : () => choose(ImageSource.gallery),
+                ),
               ),
             ],
           ),
-          TextField(
-            controller: caption,
-            maxLength: 1000,
-            enabled: !busy && draftId == null,
-            decoration: const InputDecoration(labelText: 'Chú thích'),
-          ),
-          TextField(
-            controller: place,
-            maxLength: 120,
-            enabled: !busy && draftId == null,
-            decoration: const InputDecoration(labelText: 'Địa điểm'),
-          ),
-          TextButton(
-            onPressed: busy || draftId != null
-                ? null
-                : () async {
-                    final date = await showDatePicker(
-                      context: context,
-                      initialDate: capturedAt,
-                      firstDate: DateTime(1900),
-                      lastDate: DateTime.now(),
-                    );
-                    if (current && date != null) {
-                      setState(() => capturedAt = date);
-                    }
-                  },
-            child: Text(
-              'Ngày chụp: ${capturedAt.day}/${capturedAt.month}/${capturedAt.year}',
+        ),
+      );
+    }
+    return CustomPaint(
+      foregroundPainter: _DashedRRect(color: t.accent, radius: LcTokens.rCard),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 36, 20, 28),
+        decoration: BoxDecoration(
+          color: t.accentSoft,
+          borderRadius: BorderRadius.circular(LcTokens.rCard),
+        ),
+        child: Column(
+          children: [
+            Icon(PhosphorIconsRegular.image, size: 40, color: t.accent),
+            const SizedBox(height: 10),
+            Text(
+              'Thêm một bức ảnh',
+              style: LcType.bodyStrong.copyWith(color: t.text),
             ),
-          ),
-          const Text(
-            'Khi tìm kiếm thông minh được bật, ảnh đã xử lý và câu tìm kiếm được gửi tới Google Gemini.',
-          ),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(error!),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: LcButton(
+                    label: 'Thư viện',
+                    icon: PhosphorIconsRegular.images,
+                    onPressed: locked
+                        ? null
+                        : () => choose(ImageSource.gallery),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: LcButton(
+                    label: 'Chụp ảnh',
+                    icon: PhosphorIconsRegular.camera,
+                    kind: LcButtonKind.neutral,
+                    onPressed: locked ? null : () => choose(ImageSource.camera),
+                  ),
+                ),
+              ],
             ),
-          FilledButton(
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    final editable = !busy && draftId == null;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return PopScope(
+      canPop: !busy,
+      child: Scaffold(
+        backgroundColor: t.bg,
+        appBar: const LcTopBar(title: 'Thêm khoảnh khắc'),
+        body: LcPinnedFooterScroll(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          maxWidth: 520,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _picker(),
+              _label('Chú thích'),
+              TextField(
+                controller: caption,
+                maxLength: 1000,
+                enabled: editable,
+                style: LcType.body.copyWith(color: t.text),
+                decoration: const InputDecoration(
+                  hintText: 'Kể một chút về bức ảnh',
+                  prefixIcon: Icon(PhosphorIconsRegular.textT),
+                  counterText: '',
+                ),
+              ),
+              _label('Địa điểm'),
+              TextField(
+                controller: place,
+                maxLength: 120,
+                enabled: editable,
+                style: LcType.body.copyWith(color: t.text),
+                decoration: const InputDecoration(
+                  hintText: 'Ví dụ: Đà Lạt',
+                  prefixIcon: Icon(PhosphorIconsRegular.mapPin),
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Material(
+                color: t.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(LcTokens.rControl),
+                  side: BorderSide(color: t.line),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(LcTokens.rControl),
+                  onTap: editable ? _pickDate : null,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: t.accentSoft,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            PhosphorIconsRegular.calendarBlank,
+                            color: t.accent,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ngày chụp',
+                                style: LcType.bodyStrong.copyWith(
+                                  color: t.text,
+                                ),
+                              ),
+                              Text(
+                                '${_weekdays[capturedAt.weekday - 1]}, ${two(capturedAt.day)}/${two(capturedAt.month)}/${capturedAt.year}',
+                                style: LcType.caption.copyWith(color: t.text2),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          PhosphorIconsRegular.caretRight,
+                          size: 18,
+                          color: t.text3,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(PhosphorIconsRegular.sparkle, size: 16, color: t.text2),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Khi tìm kiếm thông minh được bật, ảnh đã xử lý và câu tìm kiếm được gửi tới Google Gemini.',
+                      style: LcType.caption.copyWith(color: t.text2),
+                    ),
+                  ),
+                ],
+              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: LcNotice(
+                    tone: LcTone.danger,
+                    icon: PhosphorIconsFill.warningCircle,
+                    message: error!,
+                  ),
+                ),
+            ],
+          ),
+          footer: LcButton(
+            label: busy
+                ? 'Đang lưu ảnh…'
+                : draftId == null
+                ? 'Lưu khoảnh khắc'
+                : 'Thử tải ảnh lại',
+            loading: busy,
             onPressed: selected == null || busy || uncertainCreate
                 ? null
                 : save,
-            child: Text(
-              busy
-                  ? 'Đang lưu ảnh…'
-                  : draftId == null
-                  ? 'Lưu khoảnh khắc'
-                  : 'Thử tải ảnh lại',
-            ),
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _DashedRRect extends CustomPainter {
+  _DashedRRect({required this.color, required this.radius});
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          Radius.circular(radius),
+        ).deflate(.75),
+      );
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 12) {
+        canvas.drawPath(metric.extractPath(d, d + 6), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRRect old) =>
+      old.color != color || old.radius != radius;
 }
 
 String momentError(Object e) {
