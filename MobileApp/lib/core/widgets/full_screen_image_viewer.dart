@@ -1,6 +1,6 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
 import '../utils/avatar_url.dart';
 
 /// Full-screen viewer for user avatars and cover images with pinch-to-zoom.
@@ -76,7 +76,7 @@ class FullScreenImageViewer extends StatelessWidget {
                   value: expected != null && expected > 0
                       ? loaded / expected
                       : null,
-                  color: AppColors.primary,
+                  color: context.lc.accent,
                 ),
               );
             },
@@ -100,10 +100,7 @@ class FullScreenImageViewer extends StatelessWidget {
           );
 
     if (heroTag != null && uri != null) {
-      imageWidget = Hero(
-        tag: heroTag!,
-        child: imageWidget,
-      );
+      imageWidget = Hero(tag: heroTag!, child: imageWidget);
     }
 
     return Scaffold(

@@ -1,5 +1,5 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../data/login_history_api.dart';
 
@@ -200,10 +200,7 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen>
           width: 130,
           child: Text(
             label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 12,
-            ),
+            style: TextStyle(color: context.lc.text2, fontSize: 12),
           ),
         ),
         Expanded(child: Text(value, style: const TextStyle(fontSize: 12))),
@@ -221,12 +218,12 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen>
           Row(
             children: [
               CircleAvatar(
-                backgroundColor: AppColors.coralLight,
+                backgroundColor: context.lc.accentSoft,
                 child: Icon(
                   entry.platform == 'web'
                       ? Icons.computer_rounded
                       : Icons.phone_android_rounded,
-                  color: AppColors.primary,
+                  color: context.lc.accent,
                 ),
               ),
               const SizedBox(width: 12),
@@ -251,9 +248,9 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen>
                 visualDensity: VisualDensity.compact,
               ),
               if (entry.isCurrent)
-                const Chip(
+                Chip(
                   label: Text('Phiên hiện tại'),
-                  backgroundColor: AppColors.coralLight,
+                  backgroundColor: context.lc.accentSoft,
                   visualDensity: VisualDensity.compact,
                 ),
             ],
@@ -276,10 +273,7 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen>
                   alignment: Alignment.centerLeft,
                   child: Text(
                     entry.userAgent!,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: context.lc.text2, fontSize: 12),
                   ),
                 ),
               ],
@@ -303,7 +297,7 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.background,
+    backgroundColor: context.lc.bg,
     appBar: AppBar(
       title: const Text('Lịch sử đăng nhập'),
       actions: [
@@ -320,14 +314,14 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
         children: [
-          const Text(
+          Text(
             'Đăng nhập thành công trong 90 ngày và các phiên còn hiệu lực.',
-            style: TextStyle(color: AppColors.textSecondary, height: 1.5),
+            style: TextStyle(color: context.lc.text2, height: 1.5),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Phiên còn hiệu lực không có nghĩa thiết bị đang online.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            style: TextStyle(color: context.lc.text2, fontSize: 12),
           ),
           const SizedBox(height: 18),
           if (loading || revoking) const LinearProgressIndicator(),
@@ -347,14 +341,14 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen>
               ),
             ),
           if (!loading && error == null && entries.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 64),
               child: Column(
                 children: [
                   Icon(
                     Icons.history_rounded,
                     size: 64,
-                    color: AppColors.textSecondary,
+                    color: context.lc.text2,
                   ),
                   SizedBox(height: 16),
                   Text('Chưa có lịch sử đăng nhập.'),

@@ -1,6 +1,6 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
 import '../domain/chat_models.dart';
 import 'chat_controller.dart';
 import 'chat_post_image.dart';
@@ -102,7 +102,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen>
                     color: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
-                      side: const BorderSide(color: AppColors.border),
+                      side: BorderSide(color: context.lc.line),
                     ),
                     child: ListTile(
                       contentPadding: const EdgeInsets.symmetric(
@@ -130,9 +130,9 @@ class _ChatInboxScreenState extends State<ChatInboxScreen>
                         children: [
                           Text(
                             _clock(row.lastMessage?.createdAt ?? row.updatedAt),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: AppColors.textMuted,
+                              color: context.lc.text3,
                             ),
                           ),
                           if (row.unreadCount > 0)
@@ -273,9 +273,9 @@ class _ChatFriendPickerScreenState extends State<ChatFriendPickerScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(
+                            : Icon(
                                 Icons.chat_bubble_outline_rounded,
-                                color: AppColors.primary,
+                                color: context.lc.accent,
                               ),
                         onTap: busy == null ? () => _choose(peer) : null,
                       ),
@@ -491,9 +491,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               child: Text(
                                 day,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: AppColors.textMuted,
+                                  color: context.lc.text3,
                                 ),
                               ),
                             ),
@@ -514,7 +514,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                                 ),
                                 decoration: BoxDecoration(
                                   color: mine
-                                      ? AppColors.primary
+                                      ? context.lc.accent
                                       : Colors.white,
                                   borderRadius: BorderRadius.only(
                                     topLeft: const Radius.circular(18),
@@ -540,7 +540,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                                       style: TextStyle(
                                         color: mine
                                             ? Colors.white
-                                            : AppColors.textPrimary,
+                                            : context.lc.text,
                                         fontSize: 15,
                                         height: 1.4,
                                       ),
@@ -574,9 +574,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                                       bubble.status == ChatSendStatus.pending
                                           ? 'Đang gửi…'
                                           : '${_clock(m.createdAt)}${mine ? ' · ${read ? 'Đã đọc' : 'Đã gửi'}' : ''}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 10,
-                                        color: AppColors.textMuted,
+                                        color: context.lc.text3,
                                       ),
                                     ),
                             ),
@@ -607,14 +607,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
               ),
             ),
           if (c.isTyping(id))
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 20, vertical: 6),
                 child: Text(
                   'Đang nhập…',
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: context.lc.text2,
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -624,9 +624,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
             top: false,
             child: Container(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: Colors.white,
-                border: Border(top: BorderSide(color: AppColors.border)),
+                border: Border(top: BorderSide(color: context.lc.line)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -679,19 +679,17 @@ class _PeerAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CircleAvatar(
     radius: radius,
-    backgroundColor: AppColors.coralLight,
+    backgroundColor: context.lc.accentSoft,
     child: peer?.avatarUrl == null
-        ? const Icon(Icons.person_outline_rounded, color: AppColors.primary)
+        ? Icon(Icons.person_outline_rounded, color: context.lc.accent)
         : ClipOval(
             child: Image.network(
               peer!.avatarUrl!,
               width: radius * 2,
               height: radius * 2,
               fit: BoxFit.cover,
-              errorBuilder: (_, error, stack) => const Icon(
-                Icons.person_outline_rounded,
-                color: AppColors.primary,
-              ),
+              errorBuilder: (_, error, stack) =>
+                  Icon(Icons.person_outline_rounded, color: context.lc.accent),
             ),
           ),
   );
@@ -705,25 +703,18 @@ class _ConnectionBanner extends StatelessWidget {
       ? const SizedBox.shrink()
       : Container(
           width: double.infinity,
-          color: AppColors.coralLight,
+          color: context.lc.accentSoft,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           child: Row(
             children: [
-              const Icon(
-                Icons.wifi_off_rounded,
-                size: 16,
-                color: AppColors.primary,
-              ),
+              Icon(Icons.wifi_off_rounded, size: 16, color: context.lc.accent),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   controller.expired
                       ? 'Phiên chat đã kết thúc. Hãy đăng nhập lại.'
                       : 'Đang kết nối lại · bản nháp vẫn được giữ',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: TextStyle(fontSize: 12, color: context.lc.text),
                 ),
               ),
             ],
@@ -743,7 +734,7 @@ class _ErrorNotice extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(color: AppColors.error, fontSize: 12),
+            style: TextStyle(color: context.lc.danger, fontSize: 12),
           ),
         ),
         TextButton(onPressed: retry, child: const Text('Tải lại')),
@@ -768,8 +759,8 @@ class _EmptyState extends StatelessWidget {
       children: [
         CircleAvatar(
           radius: 40,
-          backgroundColor: AppColors.coralLight,
-          child: Icon(icon, size: 36, color: AppColors.primary),
+          backgroundColor: context.lc.accentSoft,
+          child: Icon(icon, size: 36, color: context.lc.accent),
         ),
         const SizedBox(height: 20),
         Text(
@@ -781,7 +772,7 @@ class _EmptyState extends StatelessWidget {
         Text(
           subtitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textSecondary, height: 1.5),
+          style: TextStyle(color: context.lc.text2, height: 1.5),
         ),
       ],
     ),

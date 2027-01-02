@@ -1,8 +1,8 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../data/post_api.dart';
@@ -93,9 +93,7 @@ class _AiPreviewScreenState extends State<AiPreviewScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primaryLight,
-              ),
+              style: TextButton.styleFrom(foregroundColor: context.lc.accent),
               child: const Text('Hủy'),
             ),
           ],
@@ -164,10 +162,10 @@ class _AiPreviewScreenState extends State<AiPreviewScreen> {
                             selected: _filter == entry.key,
                             backgroundColor: const Color(0xFF1A1A1A),
                             selectedColor: const Color(0xFF3B1D1A),
-                            checkmarkColor: AppColors.primaryLight,
+                            checkmarkColor: context.lc.accent,
                             side: BorderSide(
                               color: _filter == entry.key
-                                  ? AppColors.primaryLight
+                                  ? context.lc.accent
                                   : const Color(0xFF3A3A3A),
                             ),
                             labelStyle: TextStyle(
@@ -202,7 +200,7 @@ class _AiPreviewScreenState extends State<AiPreviewScreen> {
                       key: const ValueKey('generate-ai'),
                       onPressed: _busy ? null : _generate,
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: context.lc.accent,
                         foregroundColor: Colors.white,
                         disabledBackgroundColor: const Color(0xFF2C2C2C),
                         disabledForegroundColor: Colors.white54,
@@ -220,10 +218,10 @@ class _AiPreviewScreenState extends State<AiPreviewScreen> {
                       ),
                     ),
                     if (_busy)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 12),
                         child: LinearProgressIndicator(
-                          color: AppColors.primaryLight,
+                          color: context.lc.accent,
                           backgroundColor: Color(0xFF2A2A2A),
                         ),
                       ),
@@ -233,7 +231,7 @@ class _AiPreviewScreenState extends State<AiPreviewScreen> {
                         child: Text(
                           _error!,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: AppColors.primaryLight),
+                          style: TextStyle(color: context.lc.accent),
                         ),
                       ),
                     if (_result != null)

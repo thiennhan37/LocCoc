@@ -1,5 +1,5 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
 
 class AuthHeader extends StatelessWidget {
@@ -14,11 +14,11 @@ class AuthHeader extends StatelessWidget {
           width: 80,
           height: 80,
           decoration: BoxDecoration(
-            color: AppColors.primarySoft,
+            color: context.lc.accentSoft,
             borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.15),
+                color: context.lc.accent.withValues(alpha: 0.15),
                 blurRadius: 20,
                 offset: const Offset(0, 8),
               ),
@@ -29,7 +29,7 @@ class AuthHeader extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: context.lc.accent,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: const Icon(
@@ -43,25 +43,25 @@ class AuthHeader extends StatelessWidget {
         const SizedBox(height: 16),
 
         // App Title
-        const Text(
+        Text(
           AppStrings.appName,
           style: TextStyle(
             fontSize: 32,
             fontWeight: FontWeight.w900,
             letterSpacing: -0.5,
-            color: AppColors.textPrimary,
+            color: context.lc.text,
           ),
         ),
         const SizedBox(height: 6),
 
         // App Tagline
-        const Text(
+        Text(
           AppStrings.appTagline,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w400,
-            color: AppColors.textSecondary,
+            color: context.lc.text2,
           ),
         ),
       ],

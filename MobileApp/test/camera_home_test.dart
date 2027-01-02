@@ -1,3 +1,4 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -170,7 +171,7 @@ void main() {
     camera.dispose();
   });
 
-  testWidgets('Home opens camera on black and moves stories to Friends', (
+  testWidgets('Home follows the app theme and moves stories to Friends', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -215,7 +216,11 @@ void main() {
     expect(
       tester
           .widgetList<Scaffold>(find.byType(Scaffold))
-          .every((s) => s.backgroundColor == Colors.black),
+          .every(
+            (s) =>
+                s.backgroundColor == null ||
+                s.backgroundColor == LcTokens.light.bg,
+          ),
       isTrue,
     );
     await tester.tap(find.byKey(const Key('home_tab_friends')));
@@ -226,22 +231,17 @@ void main() {
           .widgetList<Scaffold>(find.byType(Scaffold))
           .every(
             (s) =>
-                s.backgroundColor == null || s.backgroundColor == Colors.black,
+                s.backgroundColor == null ||
+                s.backgroundColor == LcTokens.light.bg,
           ),
       isTrue,
-    );
-    expect(
-      Theme.of(
-        tester.element(find.text('Một chút hôm nay.')),
-      ).scaffoldBackgroundColor,
-      Colors.black,
     );
     for (final tab in ['memories', 'profile']) {
       await tester.tap(find.byKey(Key('home_tab_$tab')));
       await tester.pumpAndSettle();
       expect(
         Theme.of(tester.element(find.byKey(Key('home_tab_$tab')))).brightness,
-        Brightness.dark,
+        Brightness.light,
       );
     }
 

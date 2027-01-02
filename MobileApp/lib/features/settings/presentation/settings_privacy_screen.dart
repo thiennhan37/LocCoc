@@ -1,8 +1,8 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'change_password_screen.dart';
 import '../../users/presentation/discovery_privacy_screen.dart';
 import '../../users/presentation/friends_screen.dart';
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../users/data/user_api_client.dart';
 import '../data/login_history_api.dart';
 import 'login_history_screen.dart';
@@ -75,7 +75,7 @@ class _SettingsPrivacyScreenState extends State<SettingsPrivacyScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
     child: Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.lc.bg,
       appBar: AppBar(title: const Text('Cài đặt và quyền riêng tư')),
       body: ListView(
         padding: const EdgeInsets.all(20),
@@ -91,9 +91,9 @@ class _SettingsPrivacyScreenState extends State<SettingsPrivacyScreen> {
             child: ListTile(
               key: const Key('discovery_privacy_settings'),
               contentPadding: const EdgeInsets.all(16),
-              leading: const CircleAvatar(
-                backgroundColor: AppColors.coralLight,
-                child: Icon(Icons.people_outline, color: AppColors.primary),
+              leading: CircleAvatar(
+                backgroundColor: context.lc.accentSoft,
+                child: Icon(Icons.people_outline, color: context.lc.accent),
               ),
               title: const Text(
                 'Quyền riêng tư kết bạn',
@@ -115,9 +115,9 @@ class _SettingsPrivacyScreenState extends State<SettingsPrivacyScreen> {
             child: ListTile(
               key: const Key('blocked_users_settings'),
               contentPadding: const EdgeInsets.all(16),
-              leading: const CircleAvatar(
-                backgroundColor: AppColors.coralLight,
-                child: Icon(Icons.block_rounded, color: AppColors.primary),
+              leading: CircleAvatar(
+                backgroundColor: context.lc.accentSoft,
+                child: Icon(Icons.block_rounded, color: context.lc.accent),
               ),
               title: const Text(
                 'Người dùng đã chặn',
@@ -190,9 +190,9 @@ class _SettingsPrivacyScreenState extends State<SettingsPrivacyScreen> {
             child: ListTile(
               key: const Key('login_history_settings'),
               contentPadding: const EdgeInsets.all(16),
-              leading: const CircleAvatar(
-                backgroundColor: AppColors.coralLight,
-                child: Icon(Icons.history_rounded, color: AppColors.primary),
+              leading: CircleAvatar(
+                backgroundColor: context.lc.accentSoft,
+                child: Icon(Icons.history_rounded, color: context.lc.accent),
               ),
               title: const Text(
                 'Lịch sử đăng nhập',

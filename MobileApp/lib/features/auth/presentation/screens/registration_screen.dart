@@ -1,6 +1,6 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../../core/widgets/custom_text_field.dart';
 import '../../data/services/auth_api_client.dart';
@@ -95,7 +95,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.background,
+    backgroundColor: context.lc.bg,
     appBar: AppBar(title: const Text('Đăng ký tài khoản')),
     body: SafeArea(
       child: Center(

@@ -1,3 +1,4 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import '../../../posts/data/author_feed_api.dart';
 import '../widgets/author_picker.dart';
 import '../../../posts/application/gallery_controller.dart';
@@ -31,10 +32,11 @@ import '../../../notifications/data/notification_api.dart';
 import '../../../notifications/data/push_notifications.dart';
 import '../../../notifications/presentation/notifications_screen.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/lc_widgets.dart';
+import 'package:mobile_app/core/theme/phosphor_icons.dart';
 import '../../../users/presentation/profile_share_card.dart';
 import '../../../users/presentation/profile_link_session.dart';
 
-import '../widgets/home_theme.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../auth/data/services/auth_api_client.dart';
@@ -221,6 +223,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _startRealtime() {
     if (!session.authenticated || session.accessToken.isEmpty) return;
     final chat = _chat = _createChatController();
+    chat.addListener(_onChatChanged);
     _feedEvents = chat.socket.events.listen((event) {
       if (event.name == 'connect' ||
           (event.name == 'feed:new' &&
@@ -236,9 +239,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  int _unreadChats = 0;
+  bool _unreadSyncQueued = false;
+
+  // ChatController can notify while a chat route is building; defer the
+  // header badge update to after the frame.
+  void _onChatChanged() {
+    if (_unreadSyncQueued) return;
+    _unreadSyncQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _unreadSyncQueued = false;
+      final count =
+          _chat?.conversations.where((c) => c.unreadCount > 0).length ?? 0;
+      if (mounted && count != _unreadChats) {
+        setState(() => _unreadChats = count);
+      }
+    });
+  }
+
   void _stopRealtime() {
     unawaited(_feedEvents?.cancel());
     _feedEvents = null;
+    _chat?.removeListener(_onChatChanged);
     _chat?.dispose();
     _chat = null;
   }
@@ -862,7 +884,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           TextButton(
             key: const Key('confirm_delete_account_button'),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(foregroundColor: HomeColors.error),
+            style: TextButton.styleFrom(foregroundColor: context.lc.danger),
             child: const Text(AppStrings.deleteAccountConfirmButton),
           ),
         ],
@@ -962,10 +984,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Container(
               width: width,
               height: height,
-              color: HomeColors.coralLight,
-              child: const Icon(
+              color: context.lc.accentSoft,
+              child: Icon(
                 Icons.image_outlined,
-                color: HomeColors.primary,
+                color: context.lc.accent,
                 size: 20,
               ),
             );
@@ -978,17 +1000,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     auth: _authService,
     api: _effectiveUserApi,
     onEnding: _stopSessionWork,
-    child: Theme(
-      data: HomeColors.theme,
-      child: Builder(builder: _buildContent),
-    ),
+    child: Builder(builder: _buildContent),
   );
 
   Widget _buildContent(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: context.lc.bg,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: SafeArea(
           child: IndexedStack(
             index: _currentTab.index,
@@ -1156,87 +1176,86 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _feed.refresh();
   }
 
-  Widget _buildHomeHeader() => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Row(
+  Widget _buildHomeHeader() {
+    final t = context.lc;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
         children: [
-          IconButton.filledTonal(
+          LcCircleButton(
             key: const ValueKey('open-photo-gallery'),
             tooltip: 'Thư viện ảnh',
+            icon: PhosphorIconsRegular.squaresFour,
             onPressed: _openPhotoGallery,
-            style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFF202020),
-            ),
-            icon: const Icon(Icons.grid_view_rounded, color: Colors.white),
           ),
-          IconButton.filledTonal(
-            tooltip: 'Thông báo',
-            onPressed: _realSession ? _openNotifications : null,
-            style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFF202020),
-            ),
-            icon: Badge(
-              isLabelVisible: _unseenCount > 0,
-              label: Text('$_unseenCount'),
-              child: const Icon(Icons.campaign_outlined, color: Colors.white),
-            ),
-          ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Expanded(
-            child: FilledButton.icon(
-              onPressed: _realSession ? _chooseHomeAuthor : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF202020),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 14,
-                ),
-              ),
-              icon: Icon(
-                _authorMenuOpen ? Icons.expand_less : Icons.expand_more,
-              ),
-              label: Text(
-                _selectedAuthor.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+            child: Material(
+              color: t.surface2,
+              shape: const StadiumBorder(),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: _realSession ? _chooseHomeAuthor : null,
+                child: SizedBox(
+                  height: 44,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          _selectedAuthor.id == null
+                              ? PhosphorIconsFill.usersThree
+                              : PhosphorIconsFill.user,
+                          size: 20,
+                          color: t.text,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _selectedAuthor.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: LcType.bodyStrong.copyWith(
+                              color: t.text,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          _authorMenuOpen
+                              ? PhosphorIconsBold.caretUp
+                              : PhosphorIconsBold.caretDown,
+                          size: 14,
+                          color: t.text2,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          IconButton(
-            tooltip: 'Mở hồ sơ cá nhân',
-            onPressed: () => _selectTab(HomeTab.profile),
-            icon: _ownAvatar(42),
+          const SizedBox(width: 8),
+          LcCircleButton(
+            key: const Key('home_chat'),
+            tooltip: 'Tin nhắn',
+            icon: PhosphorIconsRegular.chatCircle,
+            badge: _unreadChats,
+            onPressed: _realSession ? _openChat : null,
+          ),
+          const SizedBox(width: 8),
+          LcCircleButton(
+            tooltip: 'Thông báo',
+            icon: PhosphorIconsRegular.bell,
+            badge: _unseenCount,
+            onPressed: _realSession ? _openNotifications : null,
           ),
         ],
       ),
-      const SizedBox(height: 8),
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          key: const Key('home_chat'),
-          onPressed: _realSession ? _openChat : null,
-          icon: const Icon(Icons.chat_bubble_outline_rounded),
-          label: const Text('Tin nhắn'),
-          style: OutlinedButton.styleFrom(
-            backgroundColor: const Color(0xFF202020),
-            foregroundColor: Colors.white,
-            side: const BorderSide(color: HomeColors.border),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
+    );
+  }
 
   Future<void> _openHistory() async {
     if (!_homePages.hasClients) return;
@@ -1251,7 +1270,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     button: true,
     label: 'Tìm tài khoản',
     child: Material(
-      color: HomeColors.surface,
+      color: context.lc.surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         key: const Key('home_account_search'),
@@ -1260,26 +1279,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           decoration: BoxDecoration(
-            border: Border.all(color: HomeColors.border),
+            border: Border.all(color: context.lc.line),
             borderRadius: BorderRadius.circular(18),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.search_rounded, color: HomeColors.primary),
+              Icon(Icons.search_rounded, color: context.lc.accent),
               SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'Tìm bạn bằng tên hoặc @username',
-                  style: TextStyle(
-                    color: HomeColors.textSecondary,
-                    fontSize: 14,
-                  ),
+                  style: TextStyle(color: context.lc.text2, fontSize: 14),
                 ),
               ),
               Icon(
                 Icons.arrow_forward_rounded,
                 size: 18,
-                color: HomeColors.textSecondary,
+                color: context.lc.text2,
               ),
             ],
           ),
@@ -1322,13 +1338,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildTitleSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: const [
+      children: [
         Text(
           AppStrings.homeTitle,
           style: TextStyle(
             fontSize: 25,
             fontWeight: FontWeight.w800,
-            color: HomeColors.textPrimary,
+            color: context.lc.text,
             letterSpacing: -0.6,
           ),
         ),
@@ -1338,7 +1354,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w400,
-            color: HomeColors.textSecondary,
+            color: context.lc.text2,
           ),
         ),
       ],
@@ -1371,27 +1387,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     height: 56,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: HomeColors.coralLight,
-                      border: Border.all(
-                        color: HomeColors.coralBorder,
-                        width: 1.5,
-                      ),
+                      color: context.lc.accentSoft,
+                      border: Border.all(color: context.lc.line, width: 1.5),
                     ),
-                    child: const Center(
+                    child: Center(
                       child: Icon(
                         Icons.add_rounded,
-                        color: HomeColors.primary,
+                        color: context.lc.accent,
                         size: 24,
                       ),
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Thêm tin',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      color: HomeColors.textSecondary,
+                      color: context.lc.text2,
                     ),
                   ),
                 ],
@@ -1410,7 +1423,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     height: 56,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: HomeColors.primary, width: 2.2),
+                      border: Border.all(color: context.lc.accent, width: 2.2),
                       color: Colors.white,
                     ),
                     padding: const EdgeInsets.all(2.5),
@@ -1418,14 +1431,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       child: _buildSafeAssetImage(
                         story['asset']!,
                         fallback: Container(
-                          color: HomeColors.primarySoft,
+                          color: context.lc.accentSoft,
                           child: Center(
                             child: Text(
                               story['name']![0],
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: HomeColors.primary,
+                                color: context.lc.accent,
                               ),
                             ),
                           ),
@@ -1436,10 +1449,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 6),
                   Text(
                     story['name']!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: HomeColors.textPrimary,
+                      color: context.lc.text,
                     ),
                   ),
                 ],
@@ -2143,17 +2156,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ? null
                           : _logout,
                       style: IconButton.styleFrom(
-                        backgroundColor: HomeColors.surface,
+                        backgroundColor: context.lc.surface,
                         padding: const EdgeInsets.all(12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18),
-                          side: const BorderSide(color: HomeColors.border),
+                          side: BorderSide(color: context.lc.line),
                         ),
                       ),
-                      icon: const Icon(
-                        Icons.logout_rounded,
-                        color: HomeColors.textPrimary,
-                      ),
+                      icon: Icon(Icons.logout_rounded, color: context.lc.text),
                     ),
                   ],
                 ),
@@ -2169,26 +2179,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         height: 40,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: HomeColors.surface,
-                          border: Border.all(color: HomeColors.border),
+                          color: context.lc.surface,
+                          border: Border.all(color: context.lc.line),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Icon(
                             Icons.arrow_back_rounded,
-                            color: HomeColors.textPrimary,
+                            color: context.lc.text,
                             size: 20,
                           ),
                         ),
                       ),
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         AppStrings.profileTitle,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 16.5,
                           fontWeight: FontWeight.w700,
-                          color: HomeColors.textPrimary,
+                          color: context.lc.text,
                         ),
                       ),
                     ),
@@ -2235,7 +2245,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: HomeColors.primary,
+                                  color: context.lc.accent,
                                   width: 2.5,
                                 ),
                                 color: Colors.white,
@@ -2248,7 +2258,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             bottom: 0,
                             right: 0,
                             child: Material(
-                              color: HomeColors.primary,
+                              color: context.lc.accent,
                               shape: const CircleBorder(),
                               child: IconButton(
                                 key: const Key('edit_avatar_url'),
@@ -2267,28 +2277,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       const SizedBox(height: 12),
                       Text(
                         _displayName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: HomeColors.textPrimary,
+                          color: context.lc.text,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         _displayHandle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: HomeColors.textSecondary,
+                          color: context.lc.text2,
                         ),
                       ),
                       const SizedBox(height: 6),
                       if (!_realSession)
-                        const Text(
+                        Text(
                           'Gom những ngày bình thường đáng nhớ.',
                           style: TextStyle(
                             fontSize: 13,
-                            color: HomeColors.textSecondary,
+                            color: context.lc.text2,
                           ),
                         ),
                     ],
@@ -2301,9 +2311,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   decoration: BoxDecoration(
-                    color: HomeColors.surface,
+                    color: context.lc.surface,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: HomeColors.border),
+                    border: Border.all(color: context.lc.line),
                   ),
                   child: Wrap(
                     alignment: WrapAlignment.spaceEvenly,
@@ -2342,11 +2352,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: HomeColors.primary,
-                    side: const BorderSide(
-                      color: HomeColors.primary,
-                      width: 1.5,
-                    ),
+                    foregroundColor: context.lc.accent,
+                    side: BorderSide(color: context.lc.accent, width: 1.5),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -2388,32 +2395,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text(
+                    Text(
                       AppStrings.memoryGallery,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: HomeColors.textPrimary,
+                        color: context.lc.text,
                       ),
                     ),
                     GestureDetector(
                       onTap: _openMemoriesCalendar,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
+                        children: [
                           Text(
                             AppStrings.seeAll,
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: HomeColors.primary,
+                              color: context.lc.accent,
                             ),
                           ),
                           SizedBox(width: 4),
                           Icon(
                             Icons.arrow_forward_rounded,
                             size: 14,
-                            color: HomeColors.primary,
+                            color: context.lc.accent,
                           ),
                         ],
                       ),
@@ -2433,14 +2440,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   )
                 else if (_realSession && _memories.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: Text(
                       'Chưa có kỷ niệm nào.',
-                      style: TextStyle(
-                        color: HomeColors.textSecondary,
-                        fontSize: 13,
-                      ),
+                      style: TextStyle(color: context.lc.text2, fontSize: 13),
                     ),
                   )
                 else
@@ -2490,8 +2494,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 // Logout Button
                 CustomButton(
                   text: 'Chuyển tài khoản',
-                  textColor: HomeColors.primary,
-                  backgroundColor: HomeColors.primary,
+                  textColor: context.lc.accent,
+                  backgroundColor: context.lc.accent,
                   isOutlined: true,
                   icon: Icons.switch_account_outlined,
                   onPressed: _isLoggingOut || _isDeletingAccount
@@ -2501,8 +2505,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 12),
                 CustomButton(
                   text: AppStrings.logout,
-                  textColor: HomeColors.primary,
-                  backgroundColor: HomeColors.primary,
+                  textColor: context.lc.accent,
+                  backgroundColor: context.lc.accent,
                   isOutlined: true,
                   isLoading: _isLoggingOut && !_awaitingLogoutChoice,
                   onPressed: _isLoggingOut || _isDeletingAccount
@@ -2519,8 +2523,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       : AppStrings.deleteAccount,
                   isOutlined: true,
                   isLoading: _isDeletingAccount,
-                  backgroundColor: HomeColors.error,
-                  textColor: HomeColors.error,
+                  backgroundColor: context.lc.danger,
+                  textColor: context.lc.danger,
                   icon: Icons.delete_outline_rounded,
                   onPressed: _isDeletingAccount || _isLoggingOut
                       ? null
@@ -2540,19 +2544,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       children: [
         Text(
           num,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w800,
-            color: HomeColors.textPrimary,
+            color: context.lc.text,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w500,
-            color: HomeColors.textSecondary,
+            color: context.lc.text2,
           ),
         ),
       ],
@@ -2569,8 +2573,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         margin: const EdgeInsets.only(right: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: HomeColors.border),
-          color: HomeColors.surface,
+          border: Border.all(color: context.lc.line),
+          color: context.lc.surface,
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -2583,14 +2587,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   return Image.memory(snap.data!, fit: BoxFit.cover);
                 }
                 return Container(
-                  color: HomeColors.surface,
-                  child: const Center(
+                  color: context.lc.surface,
+                  child: Center(
                     child: SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: HomeColors.primary,
+                        color: context.lc.accent,
                       ),
                     ),
                   ),
@@ -2636,7 +2640,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       margin: const EdgeInsets.only(right: 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: HomeColors.border),
+        border: Border.all(color: context.lc.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -2678,16 +2682,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildSettingRow(IconData icon, String title, String? trailingText) =>
       Card(
         child: ListTile(
-          leading: Icon(icon, color: HomeColors.primary),
+          leading: Icon(icon, color: context.lc.accent),
           title: Text(
             title,
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           subtitle: trailingText == null ? null : Text(trailingText),
-          trailing: const Icon(
-            Icons.chevron_right,
-            color: HomeColors.textSecondary,
-          ),
+          trailing: Icon(Icons.chevron_right, color: context.lc.text2),
         ),
       );
 }

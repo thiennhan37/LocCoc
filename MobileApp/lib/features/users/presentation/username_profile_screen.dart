@@ -1,9 +1,9 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../core/widgets/user_cover.dart';
 import '../../../core/widgets/full_screen_image_viewer.dart';
 import 'mutual_friends.dart';
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../data/user_api_client.dart';
 
@@ -257,7 +257,7 @@ class _UsernameProfileScreenState extends State<UsernameProfileScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.background,
+    backgroundColor: context.lc.bg,
     appBar: AppBar(
       title: const Text('Trang cá nhân'),
       actions: [
@@ -304,10 +304,10 @@ class _UsernameProfileScreenState extends State<UsernameProfileScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 64),
                             child: Column(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.person_off_outlined,
                                   size: 64,
-                                  color: AppColors.textSecondary,
+                                  color: context.lc.text2,
                                 ),
                                 const SizedBox(height: 20),
                                 Text(
@@ -339,17 +339,15 @@ class _UsernameProfileScreenState extends State<UsernameProfileScreen> {
                                 padding: const EdgeInsets.all(28),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(28),
-                                  gradient: const LinearGradient(
+                                  gradient: LinearGradient(
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                     colors: [
-                                      AppColors.coralLight,
+                                      context.lc.accentSoft,
                                       Colors.white,
                                     ],
                                   ),
-                                  border: Border.all(
-                                    color: AppColors.coralBorder,
-                                  ),
+                                  border: Border.all(color: context.lc.line),
                                 ),
                                 child: Column(
                                   children: [
@@ -369,8 +367,8 @@ class _UsernameProfileScreenState extends State<UsernameProfileScreen> {
                                     const SizedBox(height: 6),
                                     Text(
                                       '@${profile!['username']}',
-                                      style: const TextStyle(
-                                        color: AppColors.textSecondary,
+                                      style: TextStyle(
+                                        color: context.lc.text2,
                                         fontSize: 15,
                                       ),
                                     ),
@@ -391,7 +389,7 @@ class _UsernameProfileScreenState extends State<UsernameProfileScreen> {
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(22),
-                                  border: Border.all(color: AppColors.border),
+                                  border: Border.all(color: context.lc.line),
                                 ),
                                 child: Column(
                                   crossAxisAlignment:
@@ -418,8 +416,8 @@ class _UsernameProfileScreenState extends State<UsernameProfileScreen> {
                                         _ =>
                                           'Gửi lời mời để bắt đầu kết nối với người bạn này.',
                                       },
-                                      style: const TextStyle(
-                                        color: AppColors.textSecondary,
+                                      style: TextStyle(
+                                        color: context.lc.text2,
                                         height: 1.5,
                                       ),
                                     ),

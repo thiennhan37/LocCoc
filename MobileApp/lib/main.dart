@@ -2,6 +2,7 @@ import 'features/auth/presentation/widgets/session_boundary.dart';
 import 'package:flutter/material.dart';
 import 'features/notifications/data/push_notifications.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'core/navigation/app_route_observer.dart';
 import 'features/auth/presentation/screens/auth_screen.dart';
 import 'features/auth/data/services/google_sign_in_service.dart';
@@ -15,65 +16,78 @@ import 'features/users/presentation/username_profile_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PushNotifications.initialize();
-  runApp(const LocCocApp());
+  final theme = ThemeController();
+  await theme.load();
+  runApp(LocCocApp(themeController: theme));
 }
 
 class LocCocApp extends StatefulWidget {
   final ProfileLinkSession? linkSession;
-  const LocCocApp({super.key, this.linkSession});
+  final ThemeController? themeController;
+  const LocCocApp({super.key, this.linkSession, this.themeController});
   @override
   State<LocCocApp> createState() => _LocCocAppState();
 }
 
 class _LocCocAppState extends State<LocCocApp> {
   late final links = widget.linkSession ?? ProfileLinkSession();
+  late final theme = widget.themeController ?? ThemeController();
   @override
   void dispose() {
     if (widget.linkSession == null) links.dispose();
+    if (widget.themeController == null) theme.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ProfileLinkScope(
-      session: links,
-      child: MaterialApp(
-        navigatorObservers: [appRouteObserver],
-        title: 'LocCoc',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        onGenerateRoute: (settings) {
-          final name = settings.name ?? '/';
-          final username = profileUsernameFromLink(name);
-          return MaterialPageRoute(
-            settings: settings,
-            builder: (_) {
-              if (name == '/') {
-                return AnimatedBuilder(
-                  animation: links,
-                  builder: (_, _) {
-                    final api = links.api;
-                    return api == null
-                        ? const AuthScreen()
-                        : HomeScreen(
-                            session: api.session,
-                            googleAuthService: links.auth,
-                            profile: links.profile,
-                            userApi: api,
-                          );
-                  },
-                );
-              }
-              if (username != null) {
-                return _ProfileLinkEntry(username: username, links: links);
-              }
-              return Scaffold(
-                appBar: AppBar(title: const Text('Liên kết không hợp lệ')),
-                body: const Center(child: Text('Không tìm thấy trang.')),
+    return ThemeScope(
+      controller: theme,
+      child: ProfileLinkScope(
+        session: links,
+        child: ValueListenableBuilder<ThemeMode>(
+          valueListenable: theme,
+          builder: (context, mode, _) => MaterialApp(
+            navigatorObservers: [appRouteObserver],
+            title: 'LocCoc',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: mode,
+            onGenerateRoute: (settings) {
+              final name = settings.name ?? '/';
+              final username = profileUsernameFromLink(name);
+              return MaterialPageRoute(
+                settings: settings,
+                builder: (_) {
+                  if (name == '/') {
+                    return AnimatedBuilder(
+                      animation: links,
+                      builder: (_, _) {
+                        final api = links.api;
+                        return api == null
+                            ? const AuthScreen()
+                            : HomeScreen(
+                                session: api.session,
+                                googleAuthService: links.auth,
+                                profile: links.profile,
+                                userApi: api,
+                              );
+                      },
+                    );
+                  }
+                  if (username != null) {
+                    return _ProfileLinkEntry(username: username, links: links);
+                  }
+                  return Scaffold(
+                    appBar: AppBar(title: const Text('Liên kết không hợp lệ')),
+                    body: const Center(child: Text('Không tìm thấy trang.')),
+                  );
+                },
               );
             },
-          );
-        },
+          ),
+        ),
       ),
     );
   }

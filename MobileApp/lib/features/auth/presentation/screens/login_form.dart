@@ -1,6 +1,6 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../../core/widgets/custom_text_field.dart';
@@ -67,7 +67,7 @@ class _LoginFormState extends State<LoginForm> {
     _passwordController.clear();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: AppColors.success,
+        backgroundColor: context.lc.success,
         content: Text(
           message ??
               '${AppStrings.googleLoginSuccess} (${session.user.email ?? session.user.id})',
@@ -140,14 +140,17 @@ class _LoginFormState extends State<LoginForm> {
           break;
         case AuthFailure(:final message):
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(backgroundColor: AppColors.error, content: Text(message)),
+            SnackBar(
+              backgroundColor: context.lc.danger,
+              content: Text(message),
+            ),
           );
       }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: AppColors.error,
+          backgroundColor: context.lc.danger,
           content: const Text('Chưa thể đăng nhập. Vui lòng thử lại.'),
         ),
       );
@@ -174,14 +177,17 @@ class _LoginFormState extends State<LoginForm> {
           );
         case AuthFailure(:final message):
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(backgroundColor: AppColors.error, content: Text(message)),
+            SnackBar(
+              backgroundColor: context.lc.danger,
+              content: Text(message),
+            ),
           );
       }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: AppColors.error,
+          backgroundColor: context.lc.danger,
           content: const Text(AppStrings.googleLoginFailed),
         ),
       );
@@ -206,8 +212,8 @@ class _LoginFormState extends State<LoginForm> {
     _identifierController.text = email;
     _passwordController.clear();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        backgroundColor: AppColors.success,
+      SnackBar(
+        backgroundColor: context.lc.success,
         content: Text(
           'Xác thực email thành công! Đăng nhập bằng mật khẩu bạn vừa tạo.',
         ),
@@ -283,13 +289,13 @@ class _LoginFormState extends State<LoginForm> {
               onPressed: (_isLoading || _isGoogleLoading)
                   ? null
                   : _enterDemoSession,
-              child: const Text(
+              child: Text(
                 'Khám phá ngay (Tài khoản thử nghiệm)',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
+                  color: context.lc.accent,
                 ),
               ),
             ),

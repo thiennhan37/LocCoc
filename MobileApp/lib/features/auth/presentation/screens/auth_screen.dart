@@ -1,7 +1,7 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../data/services/auth_api_client.dart';
 import '../../data/services/google_sign_in_service.dart';
 import '../../domain/models/auth_session.dart';
@@ -217,7 +217,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.lc.bg,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

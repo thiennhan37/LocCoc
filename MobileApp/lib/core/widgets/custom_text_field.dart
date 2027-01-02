@@ -1,5 +1,5 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
 
 class CustomTextField extends StatefulWidget {
   final String label;
@@ -43,10 +43,10 @@ class _CustomTextFieldState extends State<CustomTextField> {
       children: [
         Text(
           widget.label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+            color: context.lc.text,
           ),
         ),
         const SizedBox(height: 8),
@@ -63,19 +63,15 @@ class _CustomTextFieldState extends State<CustomTextField> {
             }
           },
           validator: widget.validator,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w500,
-            color: AppColors.textPrimary,
+            color: context.lc.text,
           ),
           decoration: InputDecoration(
             hintText: widget.hint,
             prefixIcon: widget.prefixIcon != null
-                ? Icon(
-                    widget.prefixIcon,
-                    color: AppColors.textSecondary,
-                    size: 20,
-                  )
+                ? Icon(widget.prefixIcon, color: context.lc.text2, size: 20)
                 : null,
             suffixIcon: widget.isPassword
                 ? IconButton(
@@ -83,7 +79,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
                       _obscureText
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
-                      color: AppColors.textSecondary,
+                      color: context.lc.text2,
                       size: 20,
                     ),
                     onPressed: () {

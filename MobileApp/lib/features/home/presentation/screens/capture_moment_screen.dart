@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../../core/theme/lc_tokens.dart';
+import '../../../../core/widgets/lc_widgets.dart';
+import 'package:mobile_app/core/theme/phosphor_icons.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../users/data/user_api_client.dart';
 import '../../../users/data/profile_image_picker.dart';
@@ -178,243 +181,232 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
   }
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: ThemeData.dark(useMaterial3: true).copyWith(
-      colorScheme: const ColorScheme.dark(
-        primary: Color(0xFFFFC928),
-        surface: Color(0xFF202020),
-      ),
-    ),
-    child: Scaffold(
-      backgroundColor: Colors.black,
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    return Scaffold(
+      backgroundColor: t.bg,
       appBar: widget.embedded
           ? null
-          : AppBar(
-              title: const Text('Khoảnh khắc của bạn'),
-              backgroundColor: Colors.black,
-            ),
+          : const LcTopBar(title: 'Khoảnh khắc của bạn'),
       body: SafeArea(
-        top: !widget.embedded,
+        top: false,
         bottom: !widget.embedded,
         child: AnimatedBuilder(
           animation: _camera,
           builder: (context, _) => LayoutBuilder(
-            builder: (context, constraints) => NotificationListener<ScrollNotification>(
-              onNotification: _onCameraScroll,
-              child: SingleChildScrollView(
-                physics: widget.embedded ? const ClampingScrollPhysics() : null,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: Center(
+            builder: (context, constraints) =>
+                NotificationListener<ScrollNotification>(
+                  onNotification: _onCameraScroll,
+                  child: SingleChildScrollView(
+                    physics: widget.embedded
+                        ? const ClampingScrollPhysics()
+                        : null,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 540),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            if (widget.header != null) widget.header!,
-                            const SizedBox(height: 24),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(48),
-                              child: AspectRatio(
-                                aspectRatio: 1,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    const ColoredBox(color: Color(0xFF202020)),
-                                    if (_camera.status == CameraStatus.ready)
-                                      _camera.preview()
-                                    else
-                                      Center(
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(24),
-                                          child:
-                                              _camera.status ==
-                                                      CameraStatus.loading &&
-                                                  _running
-                                              ? const CircularProgressIndicator()
-                                              : SingleChildScrollView(
-                                                  primary: false,
-                                                  child: Column(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      const Icon(
-                                                        Icons
-                                                            .camera_alt_outlined,
-                                                        size: 40,
-                                                      ),
-                                                      const SizedBox(
-                                                        height: 12,
-                                                      ),
-                                                      Text(
-                                                        _camera.message.isEmpty
-                                                            ? 'Camera đang tạm dừng.'
-                                                            : _camera.message,
-                                                        textAlign:
-                                                            TextAlign.center,
-                                                      ),
-                                                      if (_camera.status ==
-                                                          CameraStatus
-                                                              .unavailable) ...[
-                                                        const SizedBox(
-                                                          height: 12,
-                                                        ),
-                                                        FilledButton.icon(
-                                                          key: const ValueKey(
-                                                            'unavailable-gallery-fallback',
-                                                          ),
-                                                          onPressed:
-                                                              widget.active &&
-                                                                  !_editing
-                                                              ? () =>
-                                                                    _takePhoto(
-                                                                      gallery:
-                                                                          true,
-                                                                    )
-                                                              : null,
-                                                          icon: const Icon(
-                                                            Icons
-                                                                .photo_library_outlined,
-                                                            size: 18,
-                                                          ),
-                                                          label: const Text(
-                                                            'Chọn ảnh từ thư viện',
-                                                          ),
-                                                        ),
-                                                      ],
-                                                      TextButton(
-                                                        onPressed:
-                                                            widget.active &&
-                                                                !_editing
-                                                            ? _camera.start
-                                                            : null,
-                                                        child: const Text(
-                                                          'Thử lại',
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                        ),
-                                      ),
-                                    Positioned(
-                                      top: 16,
-                                      left: 16,
-                                      child: IconButton.filledTonal(
-                                        tooltip: 'Flash',
-                                        style: IconButton.styleFrom(
-                                          backgroundColor: Colors.black38,
-                                        ),
-                                        onPressed: _camera.ready && !_editing
-                                            ? _camera.toggleFlash
-                                            : null,
-                                        icon: Icon(
-                                          _camera.flash
-                                              ? Icons.flash_on
-                                              : Icons.flash_off,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            if (_camera.message.isNotEmpty &&
-                                _camera.status == CameraStatus.ready)
-                              Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Text(_camera.message),
-                              ),
-                            const SizedBox(height: 28),
-                            Row(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 540),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                            child: Column(
                               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                               children: [
-                                IconButton(
-                                  tooltip: 'Chọn ảnh từ thư viện',
-                                  iconSize: 36,
-                                  onPressed: _editing
-                                      ? null
-                                      : () => _takePhoto(gallery: true),
-                                  icon: const Icon(
-                                    Icons.photo_library_outlined,
-                                  ),
-                                ),
-                                Semantics(
-                                  label: 'Chụp ảnh',
-                                  button: true,
-                                  child: SizedBox(
-                                    width: 94,
-                                    height: 94,
-                                    child: OutlinedButton(
-                                      key: const ValueKey('capture-moment'),
-                                      onPressed: _camera.ready && !_editing
-                                          ? _takePhoto
-                                          : null,
-                                      style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.all(6),
-                                        shape: const CircleBorder(),
-                                        side: const BorderSide(
-                                          color: Color(0xFFFFC928),
-                                          width: 4,
-                                        ),
-                                      ),
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: _camera.ready && !_editing
-                                              ? Colors.white
-                                              : Colors.white38,
-                                        ),
+                                if (widget.header != null) widget.header!,
+                                const SizedBox(height: 16),
+                                _viewfinder(t),
+                                if (_camera.message.isNotEmpty &&
+                                    _camera.status == CameraStatus.ready)
+                                  Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Text(
+                                      _camera.message,
+                                      style: LcType.caption.copyWith(
+                                        color: t.text2,
                                       ),
                                     ),
                                   ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Đổi camera',
-                                  iconSize: 36,
-                                  onPressed:
-                                      _camera.ready &&
-                                          _camera.canFlip &&
-                                          !_editing
-                                      ? _camera.flip
-                                      : null,
-                                  icon: const Icon(Icons.cameraswitch_outlined),
-                                ),
+                                const SizedBox(height: 24),
+                                _controls(t),
+                                const SizedBox(height: 20),
+                                if (widget.onHistory != null)
+                                  TextButton(
+                                    onPressed: _editing
+                                        ? null
+                                        : widget.onHistory,
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: t.text,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Lịch sử',
+                                          style: LcType.barTitle.copyWith(
+                                            color: t.text,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Icon(
+                                          PhosphorIconsBold.caretDown,
+                                          size: 14,
+                                          color: t.text2,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                               ],
                             ),
-                            const SizedBox(height: 24),
-                            if (widget.onHistory != null)
-                              TextButton.icon(
-                                onPressed: _editing ? null : widget.onHistory,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                ),
-                                icon: const Icon(Icons.keyboard_arrow_down),
-                                label: const Text(
-                                  'Lịch sử',
-                                  style: TextStyle(
-                                    fontSize: 21,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _viewfinder(LcTokens t) {
+    final ready = _camera.status == CameraStatus.ready;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(LcTokens.rPhoto),
+      child: AspectRatio(
+        aspectRatio: ready ? 0.85 : 0.9,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: ready ? t.photo : t.surface2),
+            if (ready)
+              _camera.preview()
+            else if (_camera.status == CameraStatus.loading && _running)
+              Center(child: CircularProgressIndicator(color: t.accent))
+            else
+              Center(
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: LcEmptyState(
+                    framed: true,
+                    icon: PhosphorIconsRegular.cameraSlash,
+                    title: _camera.status == CameraStatus.unavailable
+                        ? 'Chưa mở được camera'
+                        : 'Camera đang tạm dừng',
+                    message: _camera.message.isEmpty
+                        ? 'Camera đang tạm dừng.'
+                        : _camera.message,
+                    actions: [
+                      if (_camera.status == CameraStatus.unavailable)
+                        LcButton(
+                          key: const ValueKey('unavailable-gallery-fallback'),
+                          expand: false,
+                          height: 44,
+                          icon: PhosphorIconsRegular.image,
+                          label: 'Chọn ảnh từ thư viện',
+                          onPressed: widget.active && !_editing
+                              ? () => _takePhoto(gallery: true)
+                              : null,
+                        ),
+                      LcButton(
+                        expand: false,
+                        height: 44,
+                        kind: LcButtonKind.ghost,
+                        label: 'Thử lại',
+                        onPressed: widget.active && !_editing
+                            ? _camera.start
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (ready)
+              Positioned(
+                top: 16,
+                left: 16,
+                child: LcCircleButton(
+                  tooltip: 'Flash',
+                  background: Colors.black38,
+                  foreground: Colors.white,
+                  icon: _camera.flash
+                      ? PhosphorIconsFill.lightning
+                      : PhosphorIconsRegular.lightningSlash,
+                  onPressed: _camera.ready && !_editing
+                      ? _camera.toggleFlash
+                      : null,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _controls(LcTokens t) {
+    final canShoot = _camera.ready && !_editing;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Tooltip(
+            message: 'Chọn ảnh từ thư viện',
+            child: Material(
+              color: t.surface2,
+              borderRadius: BorderRadius.circular(LcTokens.rControl),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(LcTokens.rControl),
+                onTap: _editing ? null : () => _takePhoto(gallery: true),
+                child: SizedBox.square(
+                  dimension: 56,
+                  child: Icon(PhosphorIconsRegular.image, color: t.text),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    ),
-  );
+        Semantics(
+          label: 'Chụp ảnh',
+          button: true,
+          child: SizedBox.square(
+            dimension: 88,
+            child: OutlinedButton(
+              key: const ValueKey('capture-moment'),
+              onPressed: canShoot ? _takePhoto : null,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                padding: const EdgeInsets.all(7),
+                shape: const CircleBorder(),
+                side: BorderSide(
+                  color: canShoot ? t.accent : t.text3,
+                  width: 5,
+                ),
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: canShoot ? t.accent : t.surface2,
+                ),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: LcCircleButton(
+            tooltip: 'Đổi camera',
+            size: 56,
+            icon: PhosphorIconsRegular.cameraRotate,
+            onPressed: _camera.ready && _camera.canFlip && !_editing
+                ? _camera.flip
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
 }

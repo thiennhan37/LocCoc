@@ -1,7 +1,7 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../data/services/auth_api_client.dart';
 import '../../domain/models/registration_challenge.dart';
@@ -121,7 +121,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.background,
+    backgroundColor: context.lc.bg,
     appBar: AppBar(title: const Text('Xác thực email')),
     body: SafeArea(
       child: Center(
@@ -134,10 +134,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.mark_email_unread_outlined,
                     size: 64,
-                    color: AppColors.primary,
+                    color: context.lc.accent,
                   ),
                   const SizedBox(height: 20),
                   Text(

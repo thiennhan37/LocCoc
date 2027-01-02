@@ -1,5 +1,5 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
 
 class CustomButton extends StatelessWidget {
   final String text;
@@ -25,9 +25,9 @@ class CustomButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveBgColor =
         backgroundColor ??
-        (isOutlined ? Colors.transparent : AppColors.primary);
+        (isOutlined ? Colors.transparent : context.lc.accent);
     final effectiveTextColor =
-        textColor ?? (isOutlined ? AppColors.primary : Colors.white);
+        textColor ?? (isOutlined ? context.lc.accent : Colors.white);
 
     return ConstrainedBox(
       constraints: const BoxConstraints(
@@ -39,7 +39,7 @@ class CustomButton extends StatelessWidget {
               onPressed: isLoading ? null : onPressed,
               style: OutlinedButton.styleFrom(
                 side: BorderSide(
-                  color: backgroundColor ?? AppColors.primary,
+                  color: backgroundColor ?? context.lc.accent,
                   width: 1.5,
                 ),
                 shape: RoundedRectangleBorder(
@@ -53,7 +53,7 @@ class CustomButton extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: effectiveBgColor,
                 elevation: 0,
-                shadowColor: AppColors.primary.withValues(alpha: 0.3),
+                shadowColor: context.lc.accent.withValues(alpha: 0.3),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
