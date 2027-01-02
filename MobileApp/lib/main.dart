@@ -1,5 +1,8 @@
 import 'features/auth/presentation/widgets/session_boundary.dart';
 import 'package:flutter/material.dart';
+import 'core/widgets/lc_widgets.dart';
+import 'core/theme/phosphor_icons.dart';
+import 'core/theme/lc_tokens.dart';
 import 'features/notifications/data/push_notifications.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
@@ -79,10 +82,7 @@ class _LocCocAppState extends State<LocCocApp> {
                   if (username != null) {
                     return _ProfileLinkEntry(username: username, links: links);
                   }
-                  return Scaffold(
-                    appBar: AppBar(title: const Text('Liên kết không hợp lệ')),
-                    body: const Center(child: Text('Không tìm thấy trang.')),
-                  );
+                  return const InvalidLinkScreen();
                 },
               );
             },
@@ -148,4 +148,33 @@ class _ProfileLinkEntryState extends State<_ProfileLinkEntry> {
       },
     );
   }
+}
+
+/// Design 13: a deep link that points nowhere.
+class InvalidLinkScreen extends StatelessWidget {
+  const InvalidLinkScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.lc.bg,
+    appBar: const LcTopBar(title: 'Liên kết'),
+    body: Center(
+      child: LcEmptyState(
+        framed: true,
+        icon: PhosphorIconsRegular.linkBreak,
+        title: 'Không tìm thấy trang',
+        message: 'Liên kết này đã hết hạn hoặc không còn tồn tại.',
+        actions: [
+          LcButton(
+            label: 'Về trang chủ',
+            icon: PhosphorIconsRegular.house,
+            expand: false,
+            onPressed: () => Navigator.of(
+              context,
+            ).pushNamedAndRemoveUntil('/', (_) => false),
+          ),
+        ],
+      ),
+    ),
+  );
 }

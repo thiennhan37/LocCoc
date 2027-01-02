@@ -1,7 +1,8 @@
 import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/custom_button.dart';
+import '../../../../core/theme/phosphor_icons.dart';
+import '../../../../core/widgets/lc_widgets.dart';
 import '../../../../core/widgets/custom_text_field.dart';
 import '../../data/services/auth_api_client.dart';
 import '../../domain/password_policy.dart';
@@ -94,99 +95,97 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.lc.bg,
-    appBar: AppBar(title: const Text('Đăng ký tài khoản')),
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Form(
-              key: _form,
-              child: AbsorbPointer(
-                absorbing: _busy,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Tạo tài khoản LocCoc',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Đăng ký bằng email của bạn. Chúng tôi sẽ gửi mã OTP để xác thực.',
-                    ),
-                    const SizedBox(height: 24),
-                    CustomTextField(
-                      label: 'Email',
-                      hint: 'Nhập email của bạn',
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      prefixIcon: Icons.alternate_email_rounded,
-                      validator: (value) =>
-                          RegExp(
-                            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                          ).hasMatch(value?.trim() ?? '')
-                          ? null
-                          : 'Vui lòng nhập email hợp lệ.',
-                    ),
-                    const SizedBox(height: 16),
-                    CustomTextField(
-                      label: 'Mật khẩu',
-                      hint: 'Từ 6 đến 128 ký tự',
-                      controller: _password,
-                      isPassword: true,
-                      prefixIcon: Icons.lock_outline_rounded,
-                      validator: (value) => newPasswordError(
-                        value ?? '',
-                        _email.text,
-                        minimumLength: 6,
-                      )?.replaceFirst('Mật khẩu mới', 'Mật khẩu'),
-                    ),
-                    const SizedBox(height: 16),
-                    CustomTextField(
-                      label: 'Xác nhận mật khẩu',
-                      hint: 'Nhập lại mật khẩu',
-                      controller: _confirmation,
-                      isPassword: true,
-                      textInputAction: TextInputAction.done,
-                      validator: (value) =>
-                          value == _password.text &&
-                              (value?.isNotEmpty ?? false)
-                          ? null
-                          : 'Mật khẩu xác nhận chưa khớp.',
-                    ),
-                    const SizedBox(height: 16),
-                    if (_error != null) ...[
-                      Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    CustomButton(
-                      text: 'Tạo tài khoản',
-                      isLoading: _busy,
-                      onPressed: _busy ? null : _register,
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      child: const Text('Đã có tài khoản? Đăng nhập'),
-                    ),
-                  ],
-                ),
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    return Form(
+      key: _form,
+      child: AbsorbPointer(
+        absorbing: _busy,
+        child: LcFormScaffold(
+          title: 'Đăng ký',
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Tạo tài khoản LocCoc',
+                style: LcType.contentTitle.copyWith(color: t.text),
               ),
-            ),
+              const SizedBox(height: 6),
+              Text(
+                'Chúng tôi sẽ gửi mã OTP đến email để xác thực.',
+                style: LcType.body.copyWith(color: t.text2, fontSize: 14),
+              ),
+              const SizedBox(height: 24),
+              CustomTextField(
+                label: 'Email',
+                hint: 'Nhập email của bạn',
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                prefixIcon: PhosphorIconsRegular.at,
+                validator: (value) =>
+                    RegExp(
+                      r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                    ).hasMatch(value?.trim() ?? '')
+                    ? null
+                    : 'Vui lòng nhập email hợp lệ.',
+              ),
+              const SizedBox(height: 16),
+              CustomTextField(
+                label: 'Mật khẩu',
+                hint: 'Từ 6 đến 128 ký tự',
+                controller: _password,
+                isPassword: true,
+                autofillHints: const [AutofillHints.newPassword],
+                prefixIcon: PhosphorIconsRegular.lockSimple,
+                validator: (value) => newPasswordError(
+                  value ?? '',
+                  _email.text,
+                  minimumLength: 6,
+                )?.replaceFirst('Mật khẩu mới', 'Mật khẩu'),
+              ),
+              const SizedBox(height: 16),
+              CustomTextField(
+                label: 'Xác nhận mật khẩu',
+                hint: 'Nhập lại mật khẩu',
+                controller: _confirmation,
+                isPassword: true,
+                prefixIcon: PhosphorIconsRegular.lockSimple,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _register(),
+                validator: (value) =>
+                    value == _password.text && (value?.isNotEmpty ?? false)
+                    ? null
+                    : 'Mật khẩu xác nhận chưa khớp.',
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 20),
+                LcNotice(
+                  tone: LcTone.danger,
+                  icon: PhosphorIconsFill.warningCircle,
+                  message: _error!,
+                ),
+              ],
+            ],
+          ),
+          footer: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LcButton(
+                label: 'Tạo tài khoản',
+                loading: _busy,
+                onPressed: _busy ? null : _register,
+              ),
+              const SizedBox(height: 4),
+              LcPromptLink(
+                prompt: 'Đã có tài khoản?',
+                action: 'Đăng nhập',
+                onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              ),
+            ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

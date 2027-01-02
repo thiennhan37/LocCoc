@@ -47,9 +47,16 @@ class LcButton extends StatelessWidget {
         : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: 8)],
+              if (icon != null) ...[
+                Icon(icon, size: 20),
+                const SizedBox(width: 8),
+              ],
               Flexible(
-                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           );
@@ -162,7 +169,8 @@ class LcTopBar extends StatelessWidget implements PreferredSizeWidget {
                     ? LcCircleButton(
                         icon: Icons.arrow_back_ios_new_rounded,
                         tooltip: 'Quay lại',
-                        onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+                        onPressed:
+                            onBack ?? () => Navigator.of(context).maybePop(),
                       )
                     : null,
               ),
@@ -210,7 +218,9 @@ class LcChip extends StatelessWidget {
       button: true,
       child: Material(
         color: selected ? t.ink : t.surface,
-        shape: StadiumBorder(side: BorderSide(color: selected ? t.ink : t.line)),
+        shape: StadiumBorder(
+          side: BorderSide(color: selected ? t.ink : t.line),
+        ),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: onTap,
@@ -221,7 +231,10 @@ class LcChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 6)],
+                if (icon != null) ...[
+                  Icon(icon, size: 16, color: fg),
+                  const SizedBox(width: 6),
+                ],
                 Text(
                   label,
                   style: LcType.label.copyWith(
@@ -240,7 +253,12 @@ class LcChip extends StatelessWidget {
 
 /// Small status pill ("Còn hiệu lực", "Chờ thanh toán").
 class LcStatusPill extends StatelessWidget {
-  const LcStatusPill({super.key, required this.label, required this.tone, this.icon});
+  const LcStatusPill({
+    super.key,
+    required this.label,
+    required this.tone,
+    this.icon,
+  });
 
   final String label;
   final LcTone tone;
@@ -251,11 +269,17 @@ class LcStatusPill extends StatelessWidget {
     final (bg, fg) = tone.colors(context.lc);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 14, color: fg), const SizedBox(width: 4)],
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: fg),
+            const SizedBox(width: 4),
+          ],
           Text(label, style: LcType.badge.copyWith(color: fg)),
         ],
       ),
@@ -403,10 +427,15 @@ class LcListRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: LcType.bodyStrong.copyWith(color: danger ? t.danger : t.text),
+                    style: LcType.bodyStrong.copyWith(
+                      color: danger ? t.danger : t.text,
+                    ),
                   ),
                   if (subtitle != null)
-                    Text(subtitle!, style: LcType.caption.copyWith(color: t.text2)),
+                    Text(
+                      subtitle!,
+                      style: LcType.caption.copyWith(color: t.text2),
+                    ),
                 ],
               ),
             ),
@@ -430,7 +459,10 @@ class LcSectionLabel extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Text(text, style: LcType.label.copyWith(color: context.lc.text2)),
+          child: Text(
+            text,
+            style: LcType.label.copyWith(color: context.lc.text2),
+          ),
         ),
         ?trailing,
       ],
@@ -477,7 +509,10 @@ class LcEmptyState extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: LcType.barTitle.copyWith(color: t.text, fontWeight: FontWeight.w700),
+            style: LcType.barTitle.copyWith(
+              color: t.text,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -503,7 +538,12 @@ class LcEmptyState extends StatelessWidget {
 
 /// Accent corner brackets around a child ("Khung ngắm").
 class LcViewfinder extends StatelessWidget {
-  const LcViewfinder({super.key, required this.size, required this.child, this.color});
+  const LcViewfinder({
+    super.key,
+    required this.size,
+    required this.child,
+    this.color,
+  });
   final double size;
   final Widget child;
   final Color? color;
@@ -545,4 +585,239 @@ class _CornerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CornerPainter old) => old.color != color;
+}
+
+/// Bottom confirmation sheet ("Gỡ phiên", "Xóa khỏi thiết bị", "Hủy kết bạn").
+/// Resolves to true only when the confirm button is pressed.
+Future<bool> showLcConfirmSheet(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  Widget? leading,
+  String? subtitle,
+  bool danger = false,
+  Key? confirmKey,
+  String cancelLabel = 'Hủy',
+}) async {
+  final result = await showModalBottomSheet<bool>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) {
+      final t = context.lc;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (leading != null) ...[leading, const SizedBox(height: 16)],
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: LcType.contentTitle.copyWith(color: t.text, fontSize: 20),
+            ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: LcType.caption.copyWith(color: t.text2),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: LcType.body.copyWith(color: t.text2, fontSize: 14),
+            ),
+            const SizedBox(height: 24),
+            LcButton(
+              key: confirmKey,
+              label: confirmLabel,
+              kind: danger ? LcButtonKind.danger : LcButtonKind.primary,
+              onPressed: () => Navigator.pop(context, true),
+            ),
+            const SizedBox(height: 10),
+            LcButton(
+              label: cancelLabel,
+              kind: LcButtonKind.neutral,
+              onPressed: () => Navigator.pop(context, false),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+  return result ?? false;
+}
+
+/// Avatar with a small round badge icon at its lower-right corner.
+class LcBadgedAvatar extends StatelessWidget {
+  const LcBadgedAvatar({
+    super.key,
+    required this.avatar,
+    required this.icon,
+    this.danger = false,
+    this.size = 72,
+  });
+  final Widget avatar;
+  final IconData icon;
+  final bool danger;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    return SizedBox.square(
+      dimension: size + 6,
+      child: Stack(
+        children: [
+          Positioned.fill(right: 6, bottom: 6, child: ClipOval(child: avatar)),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: danger ? t.danger : t.accent,
+                shape: BoxShape.circle,
+                border: Border.all(color: t.surface, width: 2.5),
+              ),
+              child: Icon(
+                icon,
+                size: 14,
+                color: danger ? t.onDanger : t.onAccent,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Screen with a top bar, scrolling body and a footer pinned to the bottom
+/// (registration, OTP, username, password forms).
+class LcFormScaffold extends StatelessWidget {
+  const LcFormScaffold({
+    super.key,
+    required this.title,
+    required this.body,
+    this.footer,
+    this.trailing,
+    this.showBack = true,
+  });
+
+  final String title;
+  final Widget body;
+  final Widget? footer;
+  final Widget? trailing;
+  final bool showBack;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.lc.bg,
+    appBar: LcTopBar(title: title, trailing: trailing, showBack: showBack),
+    body: SafeArea(
+      top: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                  child: body,
+                ),
+              ),
+              if (footer != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: footer,
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// "Chưa có tài khoản? Đăng ký" style line: muted prompt + accent link.
+class LcPromptLink extends StatelessWidget {
+  const LcPromptLink({
+    super.key,
+    required this.prompt,
+    required this.action,
+    required this.onPressed,
+  });
+  final String prompt;
+  final String action;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.center,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(prompt, style: LcType.body.copyWith(color: context.lc.text2)),
+      TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          minimumSize: const Size(0, 36),
+          textStyle: LcType.bodyStrong.copyWith(fontWeight: FontWeight.w700),
+        ),
+        child: Text(action),
+      ),
+    ],
+  );
+}
+
+/// Scrollable content with a footer that sits at the bottom of the screen
+/// when there is room and scrolls after the content when there is not.
+class LcPinnedFooterScroll extends StatelessWidget {
+  const LcPinnedFooterScroll({
+    super.key,
+    required this.body,
+    required this.footer,
+    this.padding = const EdgeInsets.fromLTRB(20, 36, 20, 12),
+    this.maxWidth = 420,
+  });
+  final Widget body;
+  final Widget footer;
+  final EdgeInsets padding;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final side = ((constraints.maxWidth - maxWidth) / 2).clamp(
+        0.0,
+        double.infinity,
+      );
+      return SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Padding(
+            padding: padding.add(EdgeInsets.symmetric(horizontal: side)),
+            // An unbounded Column still honours minHeight, and spaceBetween
+            // hands the spare room to the gap above the footer.
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                body,
+                Padding(padding: const EdgeInsets.only(top: 24), child: footer),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

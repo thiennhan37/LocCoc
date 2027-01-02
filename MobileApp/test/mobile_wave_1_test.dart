@@ -104,7 +104,7 @@ void main() {
         expect(tester.widget<SnackBar>(find.byType(SnackBar)).action, isNull);
         expect(find.text('Vào Demo'), findsNothing);
         expect(
-          find.text('Khám phá ngay (Tài khoản thử nghiệm)'),
+          find.text('Khám phá bằng tài khoản thử'),
           findsOneWidget,
         );
         expect(find.byType(HomeScreen), findsNothing);

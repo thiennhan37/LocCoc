@@ -1,5 +1,7 @@
 import 'package:mobile_app/core/theme/lc_tokens.dart';
 import '../../../../core/widgets/user_avatar.dart';
+import '../../../../core/theme/phosphor_icons.dart';
+import '../../../../core/widgets/lc_widgets.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/services/auth_api_client.dart';
@@ -129,25 +131,32 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Widget _sheetAvatar(
+    SavedAccount account,
+    IconData icon, {
+    bool danger = false,
+  }) => LcBadgedAvatar(
+    icon: icon,
+    danger: danger,
+    avatar: UserAvatar(
+      avatarUrl: account.avatarUrl,
+      displayName: _name(account),
+      size: 72,
+    ),
+  );
+
+  String _name(SavedAccount a) => a.name ?? a.username ?? a.email;
+
   Future<void> _remove(SavedAccount account) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Xóa tài khoản khỏi thiết bị?'),
-        content: Text(
-          'Thông tin đã lưu của ${account.email} sẽ được xóa. Tài khoản của bạn vẫn tồn tại.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Xóa khỏi thiết bị'),
-          ),
-        ],
-      ),
+    final confirmed = await showLcConfirmSheet(
+      context,
+      leading: _sheetAvatar(account, PhosphorIconsFill.trash, danger: true),
+      title: 'Xóa khỏi thiết bị này?',
+      subtitle: account.email,
+      message:
+          'Thông tin đã lưu sẽ bị xóa khỏi máy. Tài khoản LocCoc của bạn vẫn tồn tại.',
+      confirmLabel: 'Xóa khỏi thiết bị',
+      danger: true,
     );
     if (confirmed != true || !mounted) return;
     setState(() {
@@ -171,25 +180,15 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _removeSession(SavedAccount account) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Gỡ phiên đăng nhập?'),
-        content: Text(
-          '${account.email} vẫn được giữ trong danh sách. Lần đăng nhập tiếp theo cần xác thực lại.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            key: const Key('confirm_remove_session'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Gỡ phiên'),
-          ),
-        ],
-      ),
+    final confirmed = await showLcConfirmSheet(
+      context,
+      leading: _sheetAvatar(account, PhosphorIconsFill.lockSimple),
+      title: 'Gỡ phiên đăng nhập?',
+      subtitle: account.email,
+      message:
+          'Tài khoản vẫn ở trong danh sách. Lần sau bạn cần nhập lại mật khẩu.',
+      confirmLabel: 'Gỡ phiên',
+      confirmKey: const Key('confirm_remove_session'),
     );
     if (confirmed != true || !mounted) return;
     setState(() {
@@ -214,135 +213,205 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.lc.bg,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+  Future<void> _accountOptions(SavedAccount account) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: LcListCard(
+          children: [
+            if (account.canContinue)
+              LcListRow(
+                key: ValueKey('remove_session_${account.id}'),
+                icon: PhosphorIconsRegular.lockSimpleOpen,
+                title: 'Gỡ phiên đăng nhập',
+                subtitle: 'Giữ tài khoản, lần sau nhập lại mật khẩu',
+                trailing: const SizedBox.shrink(),
+                onTap: () => Navigator.pop(context, 'session'),
+              ),
+            LcListRow(
+              key: ValueKey('remove_account_${account.id}'),
+              icon: PhosphorIconsRegular.trash,
+              title: 'Xóa khỏi thiết bị',
+              danger: true,
+              trailing: const SizedBox.shrink(),
+              onTap: () => Navigator.pop(context, 'remove'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'session') await _removeSession(account);
+    if (action == 'remove') await _remove(account);
+  }
+
+  Future<void> _backToChooser() async {
+    final saved = await auth.vault.list();
+    if (mounted) {
+      setState(() {
+        accounts = saved;
+        choosing = true;
+        error = null;
+      });
+    }
+  }
+
+  Widget _savedRow(SavedAccount account) {
+    final t = context.lc;
+    return InkWell(
+      key: ValueKey('saved_${account.id}'),
+      onTap: () => _select(account),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
+        child: Row(
+          children: [
+            UserAvatar(
+              avatarUrl: account.avatarUrl,
+              displayName: _name(account),
+              size: 48,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const AuthHeader(),
-                  const SizedBox(height: 32),
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Text(
-                        error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
-                  if (error != null && !loading)
-                    TextButton(onPressed: _load, child: const Text('Thử lại')),
-                  if (loading)
-                    const Center(child: CircularProgressIndicator())
-                  else if (choosing && accounts.isNotEmpty) ...[
+                  Text(
+                    _name(account),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: LcType.bodyStrong.copyWith(color: t.text),
+                  ),
+                  if (_name(account) != account.email)
                     Text(
-                      'Chọn tài khoản',
-                      style: Theme.of(context).textTheme.titleLarge,
+                      account.email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LcType.caption.copyWith(color: t.text2),
                     ),
-                    const SizedBox(height: 12),
-                    for (final account in accounts)
-                      Card(
-                        child: Column(
-                          children: [
-                            ListTile(
-                              key: ValueKey('saved_${account.id}'),
-                              leading: UserAvatar(
-                                avatarUrl: account.avatarUrl,
-                                displayName:
-                                    account.name ??
-                                    account.username ??
-                                    account.email,
-                              ),
-                              title: Text(
-                                account.name ??
-                                    account.username ??
-                                    account.email,
-                              ),
-                              subtitle: Text(
-                                '${account.email}\n${account.canContinue ? 'Đã lưu phiên · Chạm để đăng nhập' : 'Chỉ lưu tài khoản · Cần đăng nhập lại'}',
-                              ),
-                              isThreeLine: true,
-                              onTap: () => _select(account),
-                              trailing: IconButton(
-                                tooltip: 'Xóa khỏi thiết bị',
-                                icon: const Icon(Icons.close),
-                                onPressed: () => _remove(account),
-                              ),
-                            ),
-                            if (account.canContinue)
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(
-                                    right: 8,
-                                    bottom: 4,
-                                  ),
-                                  child: TextButton.icon(
-                                    key: ValueKey(
-                                      'remove_session_${account.id}',
-                                    ),
-                                    onPressed: () => _removeSession(account),
-                                    icon: const Icon(
-                                      Icons.lock_reset,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Gỡ phiên đăng nhập'),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () => setState(() {
-                        email = '';
-                        choosing = false;
-                        error = null;
-                      }),
-                      icon: const Icon(Icons.person_add_alt),
-                      label: const Text('Dùng tài khoản khác'),
+                  const SizedBox(height: 2),
+                  Text(
+                    account.canContinue
+                        ? 'Đã lưu phiên, chạm để vào ngay'
+                        : 'Cần nhập lại mật khẩu',
+                    style: LcType.caption.copyWith(
+                      color: account.canContinue ? t.success : t.text2,
+                      fontWeight: account.canContinue
+                          ? FontWeight.w600
+                          : FontWeight.w400,
                     ),
-                  ] else ...[
-                    if (accounts.isNotEmpty)
-                      TextButton.icon(
-                        onPressed: () async {
-                          final saved = await auth.vault.list();
-                          if (mounted) {
-                            setState(() {
-                              accounts = saved;
-                              choosing = true;
-                              error = null;
-                            });
-                          }
-                        },
-                        icon: const Icon(Icons.arrow_back),
-                        label: const Text('Tài khoản đã lưu'),
-                      ),
-                    LoginForm(
-                      key: ValueKey(email),
-                      initialEmail: email,
-                      googleAuthService: auth,
-                      authApiClient: widget.authApiClient,
-                      onLoginSuccess: widget.onLoginSuccess,
-                    ),
-                  ],
+                  ),
                 ],
               ),
             ),
-          ),
+            IconButton(
+              tooltip: 'Tùy chọn tài khoản',
+              icon: Icon(PhosphorIconsBold.dotsThree, color: t.text2),
+              onPressed: () => _accountOptions(account),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    final chooser = choosing && accounts.isNotEmpty;
+    SavedAccount? relogin;
+    if (!chooser && email.isNotEmpty) {
+      for (final a in accounts) {
+        if (a.email == email) relogin = a;
+      }
+    }
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const AuthHeader(),
+        const SizedBox(height: 24),
+        if (error != null) ...[
+          LcNotice(
+            tone: LcTone.danger,
+            icon: PhosphorIconsFill.warningCircle,
+            message: error!,
+            actions: [
+              if (!loading)
+                TextButton(onPressed: _load, child: const Text('Thử lại')),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (!loading && !chooser && relogin == null && accounts.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _backToChooser,
+              icon: const Icon(PhosphorIconsRegular.arrowLeft, size: 18),
+              label: const Text('Tài khoản đã lưu'),
+            ),
+          ),
+      ],
+    );
+    final Widget body;
+    if (loading) {
+      body = LcPinnedFooterScroll(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            const SizedBox(height: 24),
+            Center(child: CircularProgressIndicator(color: t.accent)),
+          ],
+        ),
+        footer: const SizedBox.shrink(),
+      );
+    } else if (chooser) {
+      body = LcPinnedFooterScroll(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            Text(
+              'Chọn tài khoản',
+              style: LcType.barTitle.copyWith(
+                color: t.text,
+                fontWeight: FontWeight.w700,
+                fontSize: 18,
+              ),
+            ),
+            const SizedBox(height: 12),
+            LcListCard(children: [for (final a in accounts) _savedRow(a)]),
+          ],
+        ),
+        footer: LcButton(
+          label: 'Dùng tài khoản khác',
+          icon: PhosphorIconsRegular.userPlus,
+          kind: LcButtonKind.tonal,
+          onPressed: () => setState(() {
+            email = '';
+            choosing = false;
+            error = null;
+          }),
+        ),
+      );
+    } else {
+      body = LoginForm(
+        key: ValueKey(email),
+        header: header,
+        initialEmail: email,
+        savedAccount: relogin,
+        onChangeAccount: accounts.isEmpty ? null : _backToChooser,
+        googleAuthService: auth,
+        authApiClient: widget.authApiClient,
+        onLoginSuccess: widget.onLoginSuccess,
+      );
+    }
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(child: body),
     );
   }
 }
