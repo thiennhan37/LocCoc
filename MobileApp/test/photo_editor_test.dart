@@ -77,9 +77,9 @@ void main() {
     );
     final background = decoration.fillColor!;
     final foreground = field.style!.color!;
-    final contrast =
-        (foreground.computeLuminance() + 0.05) /
-        (background.computeLuminance() + 0.05);
+    final lum = [foreground.computeLuminance(), background.computeLuminance()]
+      ..sort();
+    final contrast = (lum.last + 0.05) / (lum.first + 0.05);
     expect(contrast, greaterThanOrEqualTo(4.5));
     await tester.enterText(
       find.byKey(const ValueKey('photo-caption')),

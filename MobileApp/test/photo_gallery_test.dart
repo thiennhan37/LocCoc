@@ -81,16 +81,14 @@ void main() {
         ),
       ),
     );
-    final grid = tester.widget<GridView>(find.byType(GridView));
+    final grid = tester.widget<SliverGrid>(find.byType(SliverGrid).first);
     expect(
       (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
           .crossAxisCount,
       3,
     );
     expect(find.text('photo-friend'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButton<GalleryFilter>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Của tôi').last);
+    await tester.tap(find.text('Của tôi'));
     await tester.pumpAndSettle();
     expect(find.text('photo-friend'), findsNothing);
     expect(find.text('photo-own'), findsOneWidget);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'phosphor_icons.dart';
 import 'lc_tokens.dart';
 
 /// Light and dark themes built from [LcTokens] (loccoc-redesign.pen).
@@ -78,6 +79,12 @@ class AppTheme {
         s.copyWith(color: c, fontFamily: LcTokens.fontFamily);
     return base.copyWith(
       colorScheme: scheme,
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) =>
+            const Icon(PhosphorIconsBold.caretLeft, size: 20),
+        closeButtonIconBuilder: (_) =>
+            const Icon(PhosphorIconsBold.x, size: 20),
+      ),
       extensions: [t],
       scaffoldBackgroundColor: t.bg,
       canvasColor: t.bg,

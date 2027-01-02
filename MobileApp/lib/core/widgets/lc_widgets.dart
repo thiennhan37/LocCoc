@@ -166,11 +166,18 @@ class LcTopBar extends StatelessWidget implements PreferredSizeWidget {
               SizedBox(
                 width: 44,
                 child: showBack && (onBack != null || canPop)
-                    ? LcCircleButton(
-                        icon: Icons.arrow_back_ios_new_rounded,
-                        tooltip: 'Quay lại',
-                        onPressed:
-                            onBack ?? () => Navigator.of(context).maybePop(),
+                    // A real BackButton keeps platform semantics and
+                    // WidgetTester.pageBack(); the theme draws it round.
+                    ? BackButton(
+                        onPressed: onBack,
+                        color: t.text,
+                        style: IconButton.styleFrom(
+                          backgroundColor: t.surface2,
+                          fixedSize: const Size.square(44),
+                          minimumSize: const Size.square(44),
+                          padding: EdgeInsets.zero,
+                          shape: const CircleBorder(),
+                        ),
                       )
                     : null,
               ),
@@ -827,4 +834,76 @@ class LcPinnedFooterScroll extends StatelessWidget {
       );
     },
   );
+}
+
+/// Segmented tabs ("Tất cả / Bạn bè / Của tôi"): surface-2 track with a
+/// raised surface pill for the selected segment.
+class LcSegmented<T> extends StatelessWidget {
+  const LcSegmented({
+    super.key,
+    required this.segments,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<(T, String)> segments;
+  final T selected;
+  final ValueChanged<T>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: t.surface2,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: [
+          for (final (value, label) in segments)
+            Expanded(
+              child: Semantics(
+                selected: value == selected,
+                button: true,
+                child: GestureDetector(
+                  key: ValueKey('segment-$value'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onChanged == null ? null : () => onChanged!(value),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    height: 38,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: value == selected ? t.surface : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: value == selected
+                          ? [
+                              BoxShadow(
+                                color: t.shadow,
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LcType.label.copyWith(
+                        color: value == selected ? t.accent : t.text2,
+                        fontWeight: value == selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
