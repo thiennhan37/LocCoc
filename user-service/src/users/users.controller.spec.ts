@@ -21,6 +21,7 @@ describe('UsersController', () => {
   const sampleUser: User = {
     username: 'test_user',
     accountStatus: 'active',
+    role: 'user',
     accountVersion: '1',
     id: mockUser.userId,
     email: 'user@example.com',
@@ -32,6 +33,9 @@ describe('UsersController', () => {
     createdAt: new Date(),
     updatedAt: new Date(),
     deletedAt: null,
+    currentTierCode: null,
+    currentTierName: null,
+    currentTierExpiresAt: null,
   };
 
   beforeEach(() => {

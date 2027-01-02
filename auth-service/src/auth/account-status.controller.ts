@@ -22,7 +22,8 @@ export class AccountStatusController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: StatusDto,
     @Headers('authorization') token: string,
+    @Headers('x-real-ip') clientIp?: string,
   ) {
-    return this.accounts.setStatus(id, dto.status, token);
+    return this.accounts.setStatus(id, dto.status, token, clientIp);
   }
 }

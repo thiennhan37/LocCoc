@@ -6,7 +6,8 @@ import { OTP_POLICY } from '../config/otp-policy.js';
 
 export const OTP_STORE = Symbol('OTP_STORE');
 export const OTP_SENDER = Symbol('OTP_SENDER');
-export interface OtpDeliveryContext { registrationId: string; expiresAt: string; }
+export type OtpPurpose = 'registration' | 'password_reset';
+export interface OtpDeliveryContext { registrationId: string; expiresAt: string; purpose?: OtpPurpose; }
 export interface OtpSender {
   send(destination: string, code: string, channel: 'email' | 'phone', context?: OtpDeliveryContext): Promise<void>;
 }
@@ -172,10 +173,20 @@ export class OtpService {
     const challenge = JSON.parse(raw) as RegistrationChallenge;
     return challenge.email === this.normalizeDestination(email) ? challenge : null;
   }
-  async issue(destination: string, ip = 'unknown', channel: 'email' | 'phone' = 'email', registrationId?: string): Promise<OtpIssueResult> {
+  async issue(
+    destination: string,
+    ip = 'unknown',
+    channel: 'email' | 'phone' = 'email',
+    registrationId?: string,
+    purpose: OtpPurpose = 'registration',
+  ): Promise<OtpIssueResult> {
     const normalized = this.normalizeDestination(destination);
-    const challenge = registrationId ? await this.registration(normalized, registrationId) : null;
-    if (registrationId && !challenge) throw new HttpException('Registration expired. Please register again.', HttpStatus.BAD_REQUEST);
+    const challenge = registrationId && purpose === 'registration'
+      ? await this.registration(normalized, registrationId)
+      : null;
+    if (registrationId && purpose === 'registration' && !challenge) {
+      throw new HttpException('Registration expired. Please register again.', HttpStatus.BAD_REQUEST);
+    }
     const retryAfter = await this.store.reserve(`auth:otp:resend:${normalized}`, `auth:otp:resend:ip:${ip}`, Date.now());
     if (retryAfter > 0) throw new HttpException({ code: 'OTP_RATE_LIMITED', message: 'OTP resend too frequent or limit exceeded', retryAfter }, HttpStatus.TOO_MANY_REQUESTS);
     const key = this.otpKey(normalized, registrationId);
@@ -186,11 +197,18 @@ export class OtpService {
     const expiresAt = new Date(Date.now() + this.ttlSeconds * 1000).toISOString();
     await this.store.putOtp(key, { codeHash: this.hash(normalized, code, registrationId), attempts: '0',
       destination: normalized, ...(challenge ?? {}) }, this.ttlSeconds);
-    try { await this.sender.send(normalized, code, channel, registrationId ? { registrationId, expiresAt } : undefined); }
+    try {
+      await this.sender.send(normalized, code, channel, registrationId
+        ? { registrationId, expiresAt, ...(purpose === 'password_reset' ? { purpose } : {}) }
+        : undefined);
+    }
     catch (error) { await this.store.del(key); throw error; }
     return { expiresIn: this.ttlSeconds, retryAfter: OTP_POLICY.resendIntervalSeconds };
   }
   async verify(destination: string, otp: string): Promise<boolean> { return !!await this.consume(destination, otp); }
+  async verifyPasswordReset(email: string, requestId: string, otp: string): Promise<boolean> {
+    return !!await this.consume(email, otp, requestId);
+  }
   private async consume(destination: string, otp: string, registrationId?: string) {
     if (!/^\d{6}$/.test(otp)) return null;
     return this.store.consume(this.otpKey(destination, registrationId), this.hash(destination, otp, registrationId));

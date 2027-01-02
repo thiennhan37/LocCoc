@@ -47,13 +47,32 @@ export class SocialRepository {
 
   async project(a: AccountSnapshot): Promise<void> {
     await this.db!.query(
-      `INSERT INTO users(id,email,phone,account_status,account_version,deleted_at)
-      VALUES($1,$2,$3,$4::varchar,$5,CASE WHEN $4::varchar='deleted' THEN now() ELSE NULL END)
+      `INSERT INTO users(id,email,phone,role,account_status,account_version,deleted_at)
+      VALUES($1,$2,$3,COALESCE($4::varchar,'user'),$5::varchar,$6,CASE WHEN $5::varchar='deleted' THEN now() ELSE NULL END)
       ON CONFLICT(id) DO UPDATE SET email=EXCLUDED.email, phone=EXCLUDED.phone,
+        role=CASE WHEN $4::varchar IS NULL THEN users.role ELSE EXCLUDED.role END,
         account_status=EXCLUDED.account_status, account_version=EXCLUDED.account_version,
-        deleted_at=CASE WHEN EXCLUDED.account_status='deleted' THEN COALESCE(users.deleted_at,now()) ELSE users.deleted_at END,
+        deleted_at=CASE WHEN EXCLUDED.account_status='deleted' THEN COALESCE(users.deleted_at,now()) ELSE NULL END,
         updated_at=now() WHERE users.account_version<EXCLUDED.account_version`,
-      [a.id, a.email, a.phone, a.status, a.version],
+      [a.id, a.email, a.phone, a.role, a.status, a.version],
+    );
+  }
+
+  async projectSubscription(event: {
+    eventId: string;
+    userId: string;
+    tierCode: string;
+    tierName: string | null;
+    expiresAt: Date;
+    occurredAt: Date;
+  }): Promise<void> {
+    await this.db!.query(
+      `INSERT INTO user_subscription_projection(user_id,tier_code,tier_name,expires_at,event_id,updated_at)
+       VALUES($1,$2,$3,$4,$5,$6)
+       ON CONFLICT(user_id) DO UPDATE SET tier_code=EXCLUDED.tier_code,tier_name=EXCLUDED.tier_name,
+         expires_at=EXCLUDED.expires_at,event_id=EXCLUDED.event_id,updated_at=EXCLUDED.updated_at
+       WHERE user_subscription_projection.updated_at<=EXCLUDED.updated_at`,
+      [event.userId, event.tierCode, event.tierName, event.expiresAt, event.eventId, event.occurredAt],
     );
   }
 

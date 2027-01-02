@@ -18,6 +18,8 @@ const publicPosts = new Set([
   '/auth/resend-otp',
   '/auth/login',
   '/auth/refresh',
+  '/auth/forgot-password',
+  '/auth/reset-password',
   '/auth/social/google',
   '/auth/social/apple',
   '/payments/webhook/payos',

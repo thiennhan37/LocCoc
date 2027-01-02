@@ -208,6 +208,15 @@ không userId/email/JWT/GPS. Có thông tin xử lý bên thứ ba và kiểm tr
 đối tượng sử dụng trước rollout. Chi phí, retry, quota, timeout và cấu hình dự kiến
 được quy định trong [kế hoạch thực thi](gemini-implementation-and-remediation-plan.md).
 
+### Quyền sử dụng theo tier
+
+`POST /moments/search` chỉ cho phép subscription hiện hành, còn hạn có tier
+`PRO`, `VIP` hoặc `ENTERPRISE`. `FREE`, tier chưa biết, subscription hết hạn hoặc
+thiếu projection đều bị từ chối bằng HTTP 403 và mã `1113`; không được rơi về
+metadata-only để vượt quyền. Post Service kiểm tra entitlement từ profile đã xác
+thực của chính user trước khi gọi AI. Kết quả vẫn giới hạn theo owner và chỉ chứa
+ảnh của user đó. Flutter hiển thị thông báo cần Pro khi bị từ chối.
+
 ## 5. Bộ benchmark và ma trận kiểm thử
 
 Tách ba tập: (a) 20 ảnh smoke thật có manifest; (b) ít nhất 1.000 ảnh đa dạng, 200

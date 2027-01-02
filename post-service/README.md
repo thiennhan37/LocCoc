@@ -15,7 +15,7 @@ Post create, delete, media, feed, reaction, comment, gallery and search APIs req
 
 See [the environment template](.env.example) for configuration. Apply the [base schema](schema-postgresql.sql) and the [Post migrations](../docs/specs/unified-post-moments.md#running-the-unified-services) for the target database before starting with `POST_DB_DDL_AUTO=validate`.
 
-Run `npm run start:post` from the repository root for local development. Its launcher fills missing semantic flag/service token/actor secret from the existing Python `.env`, without copying Gemini keys or changing files. Explicit Post settings still win. Direct Maven/IDE launches require those values in Post's own environment. An empty Qdrant index with unattempted pending jobs means visual search has not been enabled in Post.
+Run `pnpm start:post` from the repository root with JDK 21 for local development. On Windows, point `JAVA_HOME` at a JDK 21 installation; if PostgreSQL rejects the client timezone as `Asia/Saigon`, set `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC` in that terminal. The launcher fills missing semantic flag/service token/actor secret from the existing Python `.env`, without copying Gemini keys or changing files. Explicit Post settings still win. Direct Maven/IDE launches require those values in Post's own environment. An empty Qdrant index with unattempted pending jobs means visual search has not been enabled in Post.
 
 Existing local PNG migration remains available via `node scripts/migrate-post-media.mjs` (dry run by default). Source legacy Moments data uses the separate `moment-import` profile documented in the guide. No migration runs automatically.
 

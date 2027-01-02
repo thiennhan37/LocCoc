@@ -9,23 +9,23 @@ export interface UserAccount {
   phoneNumber?: string;
   role: UserRole;
   status: UserStatus;
-  currentTierCode: "FREE" | "GOLD" | "PLUS" | "VIP";
-  currentTierName: string;
-  friendsCount: number;
-  momentsCount: number;
-  widgetsCount: number;
-  totalSpent: number;
+  currentTierCode: string | null;
+  currentTierName: string | null;
+  friendsCount: number | null;
+  momentsCount: number | null;
+  widgetsCount: number | null;
+  totalSpent: number | null;
   createdAt: string;
   lastActiveAt?: string;
   avatarUrl?: string;
 }
 
 export interface TierLimits {
-  maxFriends: number; // -1 for unlimited
-  maxMomentsPerDay: number; // -1 for unlimited
-  maxVideoSeconds: number;
-  cloudStorageGb: number;
-  historyDays: number; // -1 for lifetime
+  maxFriends: number | null; // -1 for unlimited
+  maxMomentsPerDay: number | null; // -1 for unlimited
+  maxVideoSeconds: number | null;
+  cloudStorageGb: number | null;
+  historyDays: number | null; // -1 for lifetime
 }
 
 export interface SubscriptionTier {
@@ -33,19 +33,18 @@ export interface SubscriptionTier {
   name: string;
   code: string; // e.g. "FREE", "GOLD", "PLUS"
   description: string;
-  priceMonthly: number;
-  priceYearly: number;
+  price: number;
   durationDays: number;
   limits: TierLimits;
   features: string[];
   isActive: boolean;
   isPopular?: boolean;
-  subscribersCount: number;
-  monthlyRevenue: number;
+  subscribersCount?: number;
+  monthlyRevenue?: number;
   updatedAt: string;
 }
 
-export type PaymentStatus = "PENDING" | "PAID" | "CANCELLED" | "EXPIRED" | "REFUNDED";
+export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "CANCELLED" | "EXPIRED" | "REFUNDED";
 
 export interface PayOSTransaction {
   id: string;
@@ -63,22 +62,22 @@ export interface PayOSTransaction {
   payOsTransactionId?: string;
   createdAt: string;
   paidAt?: string;
-  webhookVerified: boolean;
+  webhookVerified?: boolean;
 }
 
 export interface AuditLogItem {
   id: string;
   actorId: string;
-  actorEmail: string;
-  actorRole: UserRole;
-  service: "admin-service" | "payment-service" | "auth-service" | "user-service" | "api-gateway";
+  actorEmail?: string;
+  actorRole?: UserRole;
+  service?: "admin-service" | "payment-service" | "auth-service" | "user-service" | "api-gateway";
   action: string;
-  targetEntity: string;
-  targetId: string;
-  ipAddress: string;
-  userAgent: string;
-  status: "SUCCESS" | "FAILED" | "UNAUTHORIZED";
-  details?: Record<string, any>;
+  targetEntity?: string;
+  targetId?: string;
+  ipAddress?: string;
+  userAgent?: string;
+  status?: "SUCCESS" | "FAILED" | "UNAUTHORIZED";
+  details?: unknown;
   createdAt: string;
 }
 
@@ -95,24 +94,30 @@ export interface ServiceHealth {
 }
 
 export interface KpiSummary {
-  mrr: number;
-  mrrGrowth: number;
-  totalUsers: number;
-  usersGrowth: number;
-  activeSubscriptions: number;
-  subGrowth: number;
-  todayMomentsShared: number;
-  todayActiveWidgets: number;
-  paymentSuccessRate: number;
-  todayTransactions: number;
-  todayRevenue: number;
-  servicesUpCount: number;
-  servicesTotal: number;
+  mrr: number | null;
+  mrrGrowth: number | null;
+  totalUsers: number | null;
+  usersGrowth: number | null;
+  activeSubscriptions: number | null;
+  subGrowth?: number | null;
+  paymentSuccessRate: number | null;
+  todayTransactions: number | null;
+  todayRevenue: number | null;
+  todaySuccessfulTransactions: number | null;
+  todayFailedTransactions: number | null;
+  todayPendingTransactions: number | null;
+  servicesUpCount: number | null;
+  servicesTotal: number | null;
 }
 
 export interface RevenueMetric {
   date: string;
   revenue: number;
   transactions: number;
-  newSubscriptions: number;
+  newSubscriptions?: number;
+}
+
+export interface DashboardOverviewData {
+  kpis: KpiSummary;
+  revenueChart: RevenueMetric[];
 }

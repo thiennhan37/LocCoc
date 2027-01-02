@@ -17,6 +17,26 @@ export class UsersRepository {
     return this.repo.findOne({ where: { id } });
   }
 
+  async findCurrentSubscription(
+    userId: string,
+  ): Promise<{
+    tierCode: string;
+    tierName: string | null;
+    expiresAt: Date;
+  } | null> {
+    const rows: {
+      tierCode: string;
+      tierName: string | null;
+      expiresAt: Date;
+    }[] = await this.repo.manager.query(
+      `SELECT tier_code AS "tierCode",tier_name AS "tierName",expires_at AS "expiresAt"
+       FROM user_subscription_projection
+       WHERE user_id=$1 AND expires_at>now()`,
+      [userId],
+    );
+    return rows[0] ?? null;
+  }
+
   async findByEmail(email: string): Promise<User | null> {
     return this.repo.findOne({ where: { email } });
   }
@@ -25,18 +45,57 @@ export class UsersRepository {
     page = 1,
     limit = 20,
     search?: string,
+    role?: string,
+    status?: string,
+    tierCode?: string,
+    includeDeleted = false,
   ): Promise<[User[], number]> {
     const qb = this.repo.createQueryBuilder('user');
+    if (includeDeleted) qb.withDeleted();
+    qb.leftJoin(
+      'user_subscription_projection',
+      'subscription_projection',
+      'subscription_projection.user_id = user.id',
+    );
+    if (role) qb.andWhere('user.role = :role', { role });
+    if (status) qb.andWhere('user.accountStatus = :status', { status });
+    if (tierCode) {
+      qb.andWhere(
+        'subscription_projection.tier_code = :tierCode AND subscription_projection.expires_at > now()',
+        { tierCode },
+      );
+    }
     if (search && search.trim()) {
       const term = `%${search.trim()}%`;
-      qb.where('(user.displayName ILIKE :term OR user.email ILIKE :term)', {
-        term,
-      });
+      qb.andWhere(
+        '(user.displayName ILIKE :term OR user.email ILIKE :term OR user.username ILIKE :term)',
+        { term },
+      );
     }
     qb.skip((page - 1) * limit)
       .take(limit)
       .orderBy('user.createdAt', 'DESC');
-    return qb.getManyAndCount();
+    const [users, total] = await qb.getManyAndCount();
+    if (users.length === 0) return [users, total];
+
+    const projections: {
+      user_id: string;
+      tier_code: string;
+      tier_name: string | null;
+      expires_at: Date;
+    }[] = await this.repo.manager.query(
+      `SELECT user_id,tier_code,tier_name,expires_at
+       FROM user_subscription_projection WHERE user_id = ANY($1::uuid[])`,
+      [users.map((user) => user.id)],
+    );
+    const byUserId = new Map(projections.map((projection) => [projection.user_id, projection]));
+    for (const user of users) {
+      const projection = byUserId.get(user.id);
+      user.currentTierCode = projection?.tier_code ?? null;
+      user.currentTierName = projection?.tier_name ?? null;
+      user.currentTierExpiresAt = projection?.expires_at ?? null;
+    }
+    return [users, total];
   }
 
   async updateProfile(

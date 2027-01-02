@@ -15,11 +15,12 @@ export const MOCK_KPIS: KpiSummary = {
   usersGrowth: 12.8,
   activeSubscriptions: 3420,
   subGrowth: 18.2,
-  todayMomentsShared: 148920,
-  todayActiveWidgets: 68450,
   paymentSuccessRate: 99.6,
   todayTransactions: 86,
   todayRevenue: 28500000,
+  todaySuccessfulTransactions: 84,
+  todayFailedTransactions: 1,
+  todayPendingTransactions: 1,
   servicesUpCount: 5,
   servicesTotal: 5,
 };
@@ -30,8 +31,7 @@ export const MOCK_TIERS: SubscriptionTier[] = [
     name: "LocCoc Cơ Bản (Starter)",
     code: "FREE",
     description: "Dành cho người dùng mới bắt đầu kết nối bạn thân và ghim widget",
-    priceMonthly: 0,
-    priceYearly: 0,
+    price: 0,
     durationDays: 30,
     limits: {
       maxFriends: 10,
@@ -57,8 +57,7 @@ export const MOCK_TIERS: SubscriptionTier[] = [
     name: "LocCoc Gold (Bạn Thân VIP)",
     code: "GOLD",
     description: "Mở rộng vòng bạn bè không giới hạn, gửi video dài và lưu trữ vĩnh viễn",
-    priceMonthly: 49000,
-    priceYearly: 490000,
+    price: 49000,
     durationDays: 30,
     limits: {
       maxFriends: 100,
@@ -87,8 +86,7 @@ export const MOCK_TIERS: SubscriptionTier[] = [
     name: "LocCoc Plus / VIP Creator",
     code: "PLUS",
     description: "Đặc quyền tối thượng cho nhà sáng tạo nội dung và nhóm bạn lớn",
-    priceMonthly: 89000,
-    priceYearly: 890000,
+    price: 89000,
     durationDays: 30,
     limits: {
       maxFriends: -1, // Không giới hạn
@@ -116,9 +114,9 @@ export const MOCK_TIERS: SubscriptionTier[] = [
 export const MOCK_USERS: UserAccount[] = [
   {
     id: "usr-01",
-    email: "ducthinh.admin@loccoc.vn",
-    username: "@ducthinh",
-    fullName: "Đức Thịnh",
+    email: "demo-user",
+    username: "@admin-demo",
+    fullName: "Admin demo",
     phoneNumber: "0908123456",
     role: "ADMIN",
     status: "ACTIVE",

@@ -104,13 +104,14 @@ function createHarness() {
   };
   const mockRedis = { set: async () => 'OK', get: async () => null } as any;
   const mockConfig = { get: (key: string, def?: unknown) => def } as any;
-  const auth = new AuthService(accountRepo as any, sessionRepo as any, refreshRepo as any, new PasswordService(), {} as any, mockRedis, mockConfig, tokenService, dataSource as any);
+  const passwords = new PasswordService();
+  const auth = new AuthService(accountRepo as any, sessionRepo as any, refreshRepo as any, passwords, {} as any, mockRedis, mockConfig, tokenService, dataSource as any);
   const addSession = (id: string, refreshToken: string) => {
     const expiresAt = new Date(Date.now() + 60_000);
     sessions.push({ id, userId: account.id, refreshTokenHash: tokenService.hashRefreshToken(refreshToken), expiresAt, revokedAt: null, lastUsedAt: new Date(), deviceInfo: null, ip: null });
     refreshRecords.push({ id: `rt-${id}`, sessionId: id, userId: account.id, tokenHash: tokenService.hashRefreshToken(refreshToken), expiresAt, usedAt: null, revokedAt: null, reuseDetectedAt: null });
   };
-  return { auth, tokenService, account, sessions, refreshRecords, addSession, refreshRepo, manager, dataSource };
+  return { auth, tokenService, account, passwords, sessions, refreshRecords, addSession, refreshRepo, manager, dataSource };
 }
 function signToken(payload: Record<string, unknown>, header: Record<string, unknown>, key: string): string {
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -123,6 +124,38 @@ function signToken(payload: Record<string, unknown>, header: Record<string, unkn
 
 describe('TokenService and session rotation', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it('only creates admin-dashboard sessions for active admin accounts', async () => {
+    const { auth, account, passwords, sessions } = createHarness();
+    account.passwordHash = 'hashed-password';
+    vi.spyOn(passwords, 'verify').mockResolvedValue(true);
+
+    await expect(auth.login(
+      { email: account.email, password: 'valid-password' },
+      { adminDashboard: true },
+    )).rejects.toThrow('admin access');
+    expect(sessions).toHaveLength(0);
+
+    account.role = AccountRole.ADMIN;
+    const result = await auth.login(
+      { email: account.email, password: 'valid-password' },
+      { adminDashboard: true },
+    );
+    expect(result.user).toMatchObject({ role: AccountRole.ADMIN, email: account.email });
+    expect(result.refreshToken).toEqual(expect.any(String));
+  });
+
+  it('refuses to rotate a dashboard cookie for an account that is no longer admin', async () => {
+    const { auth, tokenService, addSession, refreshRecords } = createHarness();
+    const refreshToken = tokenService.createRefreshToken();
+    addSession('admin-session', refreshToken);
+
+    await expect(auth.refresh(
+      { refreshToken },
+      { adminDashboard: true },
+    )).rejects.toThrow('admin access');
+    expect(refreshRecords[0].usedAt).toBeNull();
+  });
 
   it('issues social sessions through TokenService and supports normal refresh, replay detection and logout', async () => {
     const { auth, tokenService, account, sessions, refreshRecords, manager, dataSource } = createHarness();

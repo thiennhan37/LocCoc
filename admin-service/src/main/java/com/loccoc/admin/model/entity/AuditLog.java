@@ -7,7 +7,11 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "audit_logs")
+@Table(name = "audit_logs", indexes = {
+        @Index(name = "idx_audit_admin_action", columnList = "admin_id, action"),
+        @Index(name = "idx_audit_target_user", columnList = "target_user_id"),
+        @Index(name = "idx_audit_created_at", columnList = "created_at")
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -19,21 +23,22 @@ public class AuditLog {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private Long adminId;
+    @Column(name = "admin_id", nullable = false, length = 36)
+    private String adminId;
 
     @Column(nullable = false, length = 50)
     private String action;
 
-    private Long targetUserId;
+    @Column(name = "target_user_id", length = 36)
+    private String targetUserId;
 
-    @Column(columnDefinition = "JSON")
+    @Column(name = "details_json", columnDefinition = "JSON")
     private String detailsJson;
 
-    @Column(length = 45)
+    @Column(name = "ip_address", length = 45)
     private String ipAddress;
 
     @CreationTimestamp
-    @Column(updatable = false)
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 }

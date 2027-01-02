@@ -42,6 +42,7 @@ describe('UsersService', () => {
   const sampleUser: User = {
     username: 'test_user',
     accountStatus: 'active',
+    role: 'user',
     accountVersion: '1',
     id: regularUser.userId,
     email: 'user@example.com',
@@ -53,16 +54,21 @@ describe('UsersService', () => {
     createdAt: new Date(),
     updatedAt: new Date(),
     deletedAt: null,
+    currentTierCode: null,
+    currentTierName: null,
+    currentTierExpiresAt: null,
   };
 
   beforeEach(() => {
     repo = {
       findById: vi.fn(),
+      findCurrentSubscription: vi.fn(),
       findByEmail: vi.fn(),
       findAll: vi.fn(),
       updateProfile: vi.fn(),
       softDelete: vi.fn(),
     };
+    repo.findCurrentSubscription?.mockResolvedValue(null);
     service = new UsersService(repo as unknown as UsersRepository);
   });
 
@@ -72,6 +78,35 @@ describe('UsersService', () => {
       const result = await service.getMyProfile(regularUser.userId);
       expect(result).toEqual(sampleUser);
       expect(repo.findById).toHaveBeenCalledWith(regularUser.userId);
+    });
+
+    it('returns the active subscription projection for the authenticated user', async () => {
+      const expiresAt = new Date(Date.now() + 60_000);
+      repo.findById?.mockResolvedValue({ ...sampleUser });
+      repo.findCurrentSubscription?.mockResolvedValue({
+        tierCode: 'PRO',
+        tierName: 'Pro',
+        expiresAt,
+      });
+
+      const result = await service.getMyProfile(regularUser.userId);
+
+      expect(result.currentTierCode).toBe('PRO');
+      expect(result.currentTierName).toBe('Pro');
+      expect(result.currentTierExpiresAt).toEqual(expiresAt);
+      expect(repo.findCurrentSubscription).toHaveBeenCalledWith(
+        regularUser.userId,
+      );
+    });
+
+    it('leaves users without an active projection on the free tier', async () => {
+      repo.findById?.mockResolvedValue({ ...sampleUser });
+      repo.findCurrentSubscription?.mockResolvedValue(null);
+
+      const result = await service.getMyProfile(regularUser.userId);
+
+      expect(result.currentTierCode).toBeNull();
+      expect(result.currentTierExpiresAt).toBeNull();
     });
 
     it('throws 404 NotFoundException when not found', async () => {
@@ -247,7 +282,7 @@ describe('UsersService', () => {
         page: 1,
         limit: 10,
       });
-      expect(repo.findAll).toHaveBeenCalledWith(1, 10, 'test');
+      expect(repo.findAll).toHaveBeenCalledWith(1, 10, 'test', undefined, undefined, undefined, false);
     });
 
     it('uses default page and limit when not specified', async () => {
@@ -256,7 +291,30 @@ describe('UsersService', () => {
       const result = await service.listUsers({}, adminUser);
       expect(result.page).toBe(1);
       expect(result.limit).toBe(20);
-      expect(repo.findAll).toHaveBeenCalledWith(1, 20, undefined);
+      expect(repo.findAll).toHaveBeenCalledWith(1, 20, undefined, undefined, undefined, undefined, true);
+    });
+
+    it('passes role, status, and tier filters through to the repository', async () => {
+      repo.findAll?.mockResolvedValue([[sampleUser], 1]);
+
+      await service.listUsers(
+        {
+          role: 'user',
+          status: 'suspended',
+          tierCode: ' pro ',
+        },
+        adminUser,
+      );
+
+      expect(repo.findAll).toHaveBeenCalledWith(
+        1,
+        20,
+        undefined,
+        'user',
+        'suspended',
+        'PRO',
+        true,
+      );
     });
   });
 });

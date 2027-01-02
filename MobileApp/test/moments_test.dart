@@ -105,6 +105,28 @@ void main() {
     );
   });
 
+  testWidgets('shows an upgrade message when smart search requires Pro', (
+    tester,
+  ) async {
+    final user = f.apiFor(
+      (r) async => r.method == 'POST'
+          ? f.json({'code': 1113, 'message': 'Pro tier required'}, 403)
+          : f.json({'items': [], 'nextCursor': null}),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: MomentsScreen(api: MomentApi(user))),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'biển');
+    await tester.tap(find.byTooltip('Tìm kiếm'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Tìm kiếm ảnh thông minh cần gói Pro trở lên.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('does not issue requests for an inactive tab', (tester) async {
     var calls = 0;
     final user = f.apiFor((r) async {

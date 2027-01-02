@@ -10,5 +10,6 @@ import java.util.Optional;
 @Repository
 public interface TierRepository extends JpaRepository<Tier, Long> {
     Optional<Tier> findByCode(String code);
+    List<Tier> findByIsActiveTrueOrderByPriceAsc();
     List<Tier> findByIsActiveTrueAndCodeIn(List<String> codes);
 }

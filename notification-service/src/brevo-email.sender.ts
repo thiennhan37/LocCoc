@@ -52,10 +52,16 @@ export class BrevoEmailSender {
     if (Date.parse(payload.expiresAt) <= Date.now()) return;
     const sender = await this.resolveSender();
     if (Date.parse(payload.expiresAt) <= Date.now()) return;
+    const isPasswordReset = payload.purpose === 'password_reset';
     const response = await this.request('smtp/email', {
-      sender, to: [{ email: payload.email }], subject: 'Mã xác thực đăng ký LocCoc',
-      textContent: `Mã OTP đăng ký LocCoc của bạn: ${payload.code}\n\nMã yêu cầu: ${payload.registrationId.slice(0, 8)}\nMã hết hạn sau tối đa 5 phút. Chỉ dùng mã cho yêu cầu đăng ký do bạn thực hiện. Không chia sẻ mã này với bất kỳ ai.\n\nNếu bạn không đăng ký LocCoc, hãy bỏ qua email này.`,
-      headers: { idempotencyKey: eventId }, tags: ['loccoc-registration-otp'],
+      sender,
+      to: [{ email: payload.email }],
+      subject: isPasswordReset ? 'Đặt lại mật khẩu LocCoc' : 'Mã xác thực đăng ký LocCoc',
+      textContent: isPasswordReset
+        ? `Mã OTP đặt lại mật khẩu LocCoc của bạn: ${payload.code}\n\nMã hết hạn sau tối đa 5 phút. Chỉ dùng mã cho yêu cầu đặt lại mật khẩu do bạn thực hiện. Không chia sẻ mã này với bất kỳ ai.\n\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này.`
+        : `Mã OTP đăng ký LocCoc của bạn: ${payload.code}\n\nMã yêu cầu: ${payload.registrationId.slice(0, 8)}\nMã hết hạn sau tối đa 5 phút. Chỉ dùng mã cho yêu cầu đăng ký do bạn thực hiện. Không chia sẻ mã này với bất kỳ ai.\n\nNếu bạn không đăng ký LocCoc, hãy bỏ qua email này.`,
+      headers: { idempotencyKey: eventId },
+      tags: [isPasswordReset ? 'loccoc-password-reset-otp' : 'loccoc-registration-otp'],
     });
     await response.body?.cancel();
   }

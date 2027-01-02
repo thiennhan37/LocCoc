@@ -18,4 +18,5 @@ public class TierDistributionResponse {
     private BigDecimal price;
     private long userCount;
     private double percentage;
+    private BigDecimal monthlyRevenue;
 }

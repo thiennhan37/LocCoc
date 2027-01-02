@@ -29,6 +29,6 @@ public class PayOSConfig {
     }
 
     private boolean configured(String value) {
-        return !value.isBlank() && !value.startsWith("dummy-");
+        return value != null && !value.isBlank() && !value.startsWith("dummy-");
     }
 }

@@ -8,10 +8,15 @@ import {
 describe('OtpService', () => {
   function setup() {
     const store = new InMemoryOtpStore();
-    const sent: Array<{ destination: string; code: string; channel: 'email' | 'phone' }> = [];
+    const sent: Array<{
+      destination: string;
+      code: string;
+      channel: 'email' | 'phone';
+      context?: { registrationId: string; expiresAt: string; purpose?: 'registration' | 'password_reset' };
+    }> = [];
     const sender: OtpSender = {
-      send: vi.fn(async (destination, code, channel) => {
-        sent.push({ destination, code, channel });
+      send: vi.fn(async (destination, code, channel, context) => {
+        sent.push({ destination, code, channel, ...(context ? { context } : {}) });
       }),
     };
     return { store, sent, sender, service: new OtpService(store, sender) };
@@ -93,7 +98,24 @@ describe('OtpService', () => {
     expect(await service.verifyRegistration('owner@example.com', 'first-id', sent[0]!.code)).toEqual({
       email: 'owner@example.com', accountId: 'account-id', passwordHash: 'candidate-hash',
     });
+
     expect(await service.verifyRegistration('owner@example.com', 'first-id', sent[0]!.code)).toBeNull();
+  });
+
+  it('scopes password-reset codes to their request and labels the email purpose', async () => {
+    const { service, sent } = setup();
+    await service.issue('admin@example.com', '127.0.0.1', 'email', 'reset-request-id', 'password_reset');
+
+    expect(sent[0]?.context).toMatchObject({
+      registrationId: 'reset-request-id',
+      purpose: 'password_reset',
+    });
+    await expect(service.verifyPasswordReset('admin@example.com', 'other-request-id', sent[0]!.code))
+      .resolves.toBe(false);
+    await expect(service.verifyPasswordReset('admin@example.com', 'reset-request-id', sent[0]!.code))
+      .resolves.toBe(true);
+    await expect(service.verifyPasswordReset('admin@example.com', 'reset-request-id', sent[0]!.code))
+      .resolves.toBe(false);
   });
 
   it('resend invalidates the old code and preserves the chosen password', async () => {

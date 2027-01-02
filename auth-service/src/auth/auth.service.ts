@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Inject,
@@ -17,6 +18,7 @@ import type { Redis } from 'ioredis';
 import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import { REDIS_CLIENT } from '../database/redis.tokens.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
+import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RefreshDto } from './dto/refresh.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -33,6 +35,7 @@ export interface AuthRequestContext {
   ip?: string;
   userAgent?: string;
   platform?: string;
+  adminDashboard?: boolean;
 }
 
 export interface AuthenticatedContext {
@@ -158,15 +161,27 @@ export class AuthService {
       if (this.lockout) await this.lockout.recordFailure(email, ip);
       throw new UnauthorizedException('Invalid credentials');
     }
+    if (context.adminDashboard && user.role !== AccountRole.ADMIN) {
+      throw new ForbiddenException('This account does not have admin access');
+    }
     if (this.lockout) await this.lockout.clear(email, ip);
     const issued = await this.issueSession(user, context);
     return { authenticated: true, user: this.publicAccount(user), ...(issued ?? {}) };
   }
 
-  async refresh(dto: RefreshDto, context: AuthRequestContext = {}): Promise<TokenPair> {
+  async refresh(
+    dto: RefreshDto,
+    context: AuthRequestContext = {},
+  ): Promise<TokenPair & { user?: Record<string, unknown> }> {
     this.requireTokenInfrastructure();
+    if (!dto.refreshToken || dto.refreshToken.length < 43) {
+      throw new BadRequestException('Refresh token is required');
+    }
     const hash = this.tokens!.hashRefreshToken(dto.refreshToken);
-    const pair = await this.dataSource!.transaction(async (manager): Promise<TokenPair | null> => {
+    const refreshed = await this.dataSource!.transaction(async (manager): Promise<{
+      pair: TokenPair;
+      account: Account;
+    } | null> => {
       const refreshTokens = manager.getRepository(RefreshToken);
       const sessions = manager.getRepository(Session);
       const reference = await refreshTokens.findOne({ where: { tokenHash: hash } });
@@ -194,6 +209,9 @@ export class AuthService {
       }
       const account = await manager.getRepository(Account).findOne({ where: { id: tokenRecord.userId } });
       if (!account || account.status !== AccountStatus.ACTIVE) throw new UnauthorizedException('Invalid refresh token');
+      if (context.adminDashboard && account.role !== AccountRole.ADMIN) {
+        throw new ForbiddenException('This account does not have admin access');
+      }
       const nextRefreshToken = this.tokens!.createRefreshToken();
       const nextHash = this.tokens!.hashRefreshToken(nextRefreshToken);
       tokenRecord.usedAt = now;
@@ -209,10 +227,15 @@ export class AuthService {
       }
       session.ip = context.ip ?? session.ip;
       await sessions.save(session);
-      return this.tokens!.issuePair(account, session.id, nextRefreshToken);
+      return {
+        pair: this.tokens!.issuePair(account, session.id, nextRefreshToken),
+        account,
+      };
     });
-    if (!pair) throw new UnauthorizedException('Invalid refresh token');
-    return pair;
+    if (!refreshed) throw new UnauthorizedException('Invalid refresh token');
+    return context.adminDashboard
+      ? { ...refreshed.pair, user: this.publicAccount(refreshed.account) }
+      : refreshed.pair;
   }
 
   async logout(current: AuthenticatedContext): Promise<{ revoked: boolean }> {
@@ -259,6 +282,7 @@ export class AuthService {
       if (!account || !(await this.passwords.verify(account.passwordHash, dto.currentPassword))) {
         throw new UnauthorizedException('Invalid current password');
       }
+
       const newErrors = this.passwords.validatePolicy(dto.newPassword, account.email);
       if (newErrors.length) throw new ConflictException({ message: 'Password does not meet policy', errors: newErrors });
       const newHash = await this.passwords.hash(dto.newPassword);
@@ -275,6 +299,64 @@ export class AuthService {
       await Promise.all(activeSessions.map((s) => this.publishSessionRevocation(s.id)));
       const issued = await this.createSession(manager, account, context);
       return { message: 'Password changed', ...issued };
+    });
+  }
+
+  async requestPasswordReset(
+    dto: ForgotPasswordDto,
+    context: AuthRequestContext = {},
+  ): Promise<{ message: string; requestId: string; expiresIn: number }> {
+    const email = this.normalizeEmail(dto.email);
+    const requestId = randomUUID();
+    await this.otps.issue(email, context.ip ?? 'unknown', 'email', requestId, 'password_reset');
+    return {
+      message: 'A code was sent to the requested email address. It can reset a password only for an active admin account.',
+      requestId,
+      expiresIn: OTP_POLICY.ttlSeconds,
+    };
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
+    this.requireTokenInfrastructure();
+    const email = this.normalizeEmail(dto.email);
+    const policyErrors = this.passwords.validatePolicy(dto.newPassword, email);
+    if (policyErrors.length) {
+      throw new ConflictException({ message: 'Password does not meet policy', errors: policyErrors });
+    }
+    if (!(await this.otps.verifyPasswordReset(email, dto.requestId, dto.otp))) {
+      throw new BadRequestException('Invalid or expired password reset request');
+    }
+
+    return this.dataSource!.transaction(async (manager) => {
+      const accountsRepo = manager.getRepository(Account);
+      const account = await accountsRepo.findOne({
+        where: { email },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (
+        !account ||
+        account.role !== AccountRole.ADMIN ||
+        account.status !== AccountStatus.ACTIVE ||
+        account.deletedAt ||
+        !account.passwordHash
+      ) {
+        throw new BadRequestException('Invalid or expired password reset request');
+      }
+
+      account.passwordHash = await this.passwords.hash(dto.newPassword);
+      await accountsRepo.save(account);
+
+      const sessionsRepo = manager.getRepository(Session);
+      const refreshTokensRepo = manager.getRepository(RefreshToken);
+      const now = new Date();
+      const activeSessions = await sessionsRepo.find({
+        where: { userId: account.id, revokedAt: IsNull() },
+        select: ['id'],
+      });
+      await sessionsRepo.update({ userId: account.id, revokedAt: IsNull() }, { revokedAt: now });
+      await refreshTokensRepo.update({ userId: account.id, revokedAt: IsNull() }, { revokedAt: now });
+      await Promise.all(activeSessions.map((session) => this.publishSessionRevocation(session.id)));
+      return { message: 'Password reset. Please sign in again.' };
     });
   }
 

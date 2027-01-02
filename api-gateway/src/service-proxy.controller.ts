@@ -113,7 +113,7 @@ export class ServiceProxyController {
 
   private async forwardJson(service: ServiceName, request: RequestWithId, response: Response): Promise<void> {
     const target = this.buildTarget(service, request);
-    const headers = this.buildRequestHeaders(request);
+    const headers = this.buildRequestHeaders(service, request);
 
     const hasBody = !["GET", "HEAD"].includes(request.method);
     const mediaUpload =
@@ -176,7 +176,7 @@ export class ServiceProxyController {
 
   private async forwardRaw(service: ServiceName, request: RequestWithId, response: Response): Promise<void> {
     const target = this.buildTarget(service, request);
-    const headers = this.buildRequestHeaders(request);
+    const headers = this.buildRequestHeaders(service, request);
     if (service === 'ai' && this.getPath(request) === 'images/enhance') {
       const token = this.config.get<string>('AI_SERVICE_TOKEN');
       if (!token || token.length < 32) throw new ServiceUnavailableException('AI service authentication unavailable');
@@ -241,7 +241,7 @@ export class ServiceProxyController {
     return target;
   }
 
-  private buildRequestHeaders(request: RequestWithId): Headers {
+  private buildRequestHeaders(service: ServiceName, request: RequestWithId): Headers {
     const headers = new Headers();
     const blocked = new Set([
       ...HOP_BY_HOP_HEADERS,
@@ -251,6 +251,7 @@ export class ServiceProxyController {
       'x-user-id',
       'x-user-role',
       'x-user-roles',
+      'x-internal-gateway-secret',
       'x-forwarded-for',
       'x-real-ip',
       ...this.connectionHeaderNames(request.headers.connection),
@@ -260,6 +261,13 @@ export class ServiceProxyController {
       headers.set(name, value);
     }
     headers.set('x-request-id', request.requestId);
+    const internalSecretKey = service === 'admin'
+      ? 'ADMIN_INTERNAL_GATEWAY_SECRET'
+      : service === 'payments' || service === 'subscriptions'
+        ? 'PAYMENT_INTERNAL_GATEWAY_SECRET'
+        : undefined;
+    const internalSecret = internalSecretKey ? this.config.get<string>(internalSecretKey) : undefined;
+    if (internalSecret) headers.set('x-internal-gateway-secret', internalSecret);
     const user = (request as RequestWithId & { user?: AuthenticatedUser }).user;
     if (user) {
       headers.set('x-user-id', user.userId);

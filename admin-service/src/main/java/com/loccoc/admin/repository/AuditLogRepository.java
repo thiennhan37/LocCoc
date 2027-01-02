@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
-    Page<AuditLog> findByAdminId(Long adminId, Pageable pageable);
-    Page<AuditLog> findByTargetUserId(Long targetUserId, Pageable pageable);
+    Page<AuditLog> findByAdminId(String adminId, Pageable pageable);
+    Page<AuditLog> findByTargetUserId(String targetUserId, Pageable pageable);
+    Page<AuditLog> findByAction(String action, Pageable pageable);
 }
