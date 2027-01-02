@@ -45,6 +45,7 @@ void main() {
       expect(UserAvatar.initials('  Nguyễn   Minh Anh '), 'NA');
       expect(UserAvatar.initials('Alice'), 'A');
       expect(UserAvatar.initials('  '), '');
+      expect(UserAvatar.initials('Minh Anh (bạn)'), 'MA');
     },
   );
 

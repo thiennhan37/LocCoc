@@ -2,6 +2,10 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/lc_tokens.dart';
+import '../../../core/theme/phosphor_icons.dart';
+import '../../../core/widgets/lc_widgets.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../data/post_comment_api.dart';
 
@@ -287,26 +291,40 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
       return;
     }
     final hide = action == _Action.hide;
-    final label = hide ? 'Ẩn bình luận' : 'Xóa bình luận';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('$label?'),
-        content: item.replyCount == 0
-            ? null
-            : const Text('Các trả lời trong chuỗi này cũng sẽ bị ẩn.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(hide ? 'Ẩn' : 'Xóa'),
-          ),
-        ],
-      ),
-    );
+    const replies = 'Các trả lời trong chuỗi này cũng sẽ bị ẩn.';
+    final t = context.lc;
+    final confirmed = hide
+        ? await showLcConfirmSheet(
+            context,
+            leading: LcBadgedAvatar(
+              icon: PhosphorIconsFill.eyeSlash,
+              avatar: UserAvatar(displayName: item.authorName, size: 72),
+            ),
+            title: 'Ẩn bình luận của ${item.authorName}?',
+            message: item.replyCount == 0
+                ? 'Bình luận sẽ không còn hiển thị với mọi người.'
+                : replies,
+            confirmLabel: 'Ẩn bình luận',
+            confirmKey: const ValueKey('confirm-hide-comment'),
+          )
+        : await showLcConfirmSheet(
+            context,
+            leading: Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: t.dangerSoft,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Icon(PhosphorIconsRegular.trash, color: t.danger),
+            ),
+            title: 'Xóa bình luận?',
+            subtitle: '“${item.body}” sẽ bị xóa và không thể khôi phục.',
+            message: item.replyCount == 0 ? '' : replies,
+            confirmLabel: 'Xóa bình luận',
+            confirmKey: const ValueKey('confirm-delete-comment'),
+            danger: true,
+          );
     if (!mounted || confirmed != true) return;
     setState(() => _writing = true);
     try {
@@ -349,12 +367,10 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.lc;
     final parent = _parent;
     final moderation = _composerModeration;
     final count = _commentCount;
-    final title = count == null || _unavailable
-        ? 'Bình luận'
-        : 'Bình luận ($count)';
     final locked = _writing || _loading;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return SafeArea(
@@ -364,77 +380,103 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
           heightFactor: 0.86,
           child: Column(
             children: [
-              ListTile(
-                leading: parent == null
-                    ? null
-                    : IconButton(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Row(
+                  children: [
+                    if (parent != null) ...[
+                      LcCircleButton(
                         tooltip: 'Về danh sách bình luận',
+                        icon: PhosphorIconsRegular.arrowLeft,
+                        size: 40,
                         onPressed: locked ? null : () => _switchThread(null),
-                        icon: const Icon(Icons.arrow_back),
                       ),
-                title: Text(parent == null ? title : 'Trả lời'),
-                trailing: IconButton(
-                  tooltip: 'Đóng',
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          text: parent == null ? 'Bình luận' : 'Trả lời',
+                          children: [
+                            if (parent == null &&
+                                count != null &&
+                                !_unavailable)
+                              TextSpan(
+                                text: ' $count',
+                                style: TextStyle(color: t.accent),
+                              ),
+                          ],
+                        ),
+                        style: LcType.barTitle.copyWith(
+                          color: t.text,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    LcCircleButton(
+                      tooltip: 'Đóng',
+                      icon: PhosphorIconsBold.x,
+                      size: 40,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
                 ),
               ),
               if (parent == null &&
                   (!_unavailable || _view != CommentView.standard))
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: DropdownButton<CommentView>(
-                    isExpanded: true,
-                    value: _view,
-                    onChanged: locked ? null : (view) => _changeView(view!),
-                    items: [
-                      const DropdownMenuItem(
-                        value: CommentView.standard,
-                        child: Text('Hiển thị mặc định'),
-                      ),
-                      const DropdownMenuItem(
-                        value: CommentView.expanded,
-                        child: Text('Xem bình luận có thể gây khó chịu'),
-                      ),
-                      if (_canViewAll || _view == CommentView.all)
-                        const DropdownMenuItem(
-                          value: CommentView.all,
-                          child: Text('Xem tất cả'),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Row(
+                    children: [
+                      _viewMenu(locked),
+                      const Spacer(),
+                      if (_canViewAll)
+                        const LcStatusPill(
+                          label: 'Chủ bài',
+                          tone: LcTone.accent,
+                          icon: PhosphorIconsRegular.shieldCheck,
                         ),
                     ],
                   ),
                 ),
-              if (parent != null && !_unavailable)
-                ListTile(
-                  title: Text(
-                    parent.authorName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    parent.body,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              if (_loading) const LinearProgressIndicator(),
+              if (_loading)
+                LinearProgressIndicator(minHeight: 2, color: t.accent),
               Expanded(
                 child: ListView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   children: [
+                    if (parent != null && !_unavailable)
+                      _commentTile(parent, locked, highlighted: true),
                     for (final item in _items)
-                      if (item.id != moderation?.id) _commentTile(item, locked),
+                      if (item.id != moderation?.id)
+                        parent == null
+                            ? _commentTile(item, locked)
+                            : Container(
+                                margin: const EdgeInsets.only(left: 22),
+                                padding: const EdgeInsets.only(left: 12),
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    left: BorderSide(color: t.line, width: 2),
+                                  ),
+                                ),
+                                child: _commentTile(item, locked),
+                              ),
                     if (_loadError case final error?)
-                      ListTile(
-                        title: Text(error),
-                        trailing: TextButton(
-                          onPressed: locked
-                              ? null
-                              : () => _load(append: _retryAppend),
-                          child: const Text('Thử lại'),
-                        ),
+                      LcNotice(
+                        tone: LcTone.danger,
+                        icon: PhosphorIconsFill.warningCircle,
+                        message: error,
+                        actions: [
+                          TextButton(
+                            onPressed: locked
+                                ? null
+                                : () => _load(append: _retryAppend),
+                            child: const Text('Thử lại'),
+                          ),
+                        ],
                       )
                     else if (_cursor != null)
                       TextButton(
@@ -442,19 +484,28 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                         child: const Text('Xem thêm'),
                       )
                     else if (!_loading && _items.isEmpty)
-                      ListTile(
-                        title: Text(
-                          parent == null
-                              ? 'Chưa có bình luận.'
-                              : 'Chưa có trả lời.',
-                        ),
-                      ),
+                      parent == null
+                          ? LcEmptyState(
+                              framed: true,
+                              icon: PhosphorIconsRegular.chatCenteredText,
+                              title: 'Chưa có bình luận',
+                              message:
+                                  'Hãy là người đầu tiên nói gì đó về bức ảnh này.',
+                            )
+                          : Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                'Chưa có trả lời',
+                                textAlign: TextAlign.center,
+                                style: LcType.body.copyWith(color: t.text2),
+                              ),
+                            ),
                   ],
                 ),
               ),
               if (!_unavailable && moderation != null && keyboard == 0)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: _moderationControls(moderation, locked),
                 ),
               if (!_unavailable) _composer(locked),
@@ -465,177 +516,453 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
     );
   }
 
-  Widget _commentTile(PostComment item, bool locked) {
-    final concealed =
-        item.displayLevel == 'HATE' && !_revealed.contains(item.id);
-    final date = item.createdAt.toLocal();
-    final time = MaterialLocalizations.of(context).formatShortDate(date);
-    return ListTile(
-      title: Text(
-        item.authorName,
-        style: const TextStyle(fontWeight: FontWeight.w600),
+  Widget _viewMenu(bool locked) {
+    final t = context.lc;
+    final entries = <(CommentView, IconData, String, String)>[
+      (
+        CommentView.standard,
+        PhosphorIconsRegular.eye,
+        'Hiển thị mặc định',
+        'Ẩn bình luận có thể gây khó chịu',
       ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (concealed)
-            TextButton(
-              onPressed: locked
-                  ? null
-                  : () => setState(() => _revealed.add(item.id)),
-              child: const Text('Hiện bình luận thù ghét'),
-            )
-          else
-            Text(item.body),
-          if (item.moderationStatus == 'PENDING_REVIEW')
-            const Text('Đang chờ duyệt'),
-          if (item.moderationStatus == 'UNKNOWN' &&
-              item.moderationAction == null)
-            const Text('Bình luận chưa được hiển thị'),
-          if (item.moderationStatus == 'REJECTED') const Text('Đã bị từ chối'),
-          if (item.canEdit && item.id != _editing?.id)
-            _moderationControls(item, locked),
-          Text(item.editedAt == null ? time : '$time · Đã sửa'),
-          if (!concealed &&
-              _parent == null &&
-              item.moderationStatus == 'APPROVED')
-            TextButton(
-              onPressed: locked ? null : () => _switchThread(item),
-              child: Text(
-                item.replyCount == 0
-                    ? 'Trả lời'
-                    : 'Trả lời (${item.replyCount})',
-              ),
-            ),
-        ],
+      (
+        CommentView.expanded,
+        PhosphorIconsRegular.warning,
+        'Xem bình luận có thể gây khó chịu',
+        'Có thể chứa nội dung nhạy cảm',
       ),
-      trailing: !concealed && (item.canEdit || item.canHide)
-          ? PopupMenuButton<_Action>(
-              tooltip: 'Thao tác bình luận',
-              enabled: !locked,
-              onSelected: (action) => _act(item, action),
-              itemBuilder: (_) => [
-                if (item.canEdit) ...const [
-                  PopupMenuItem(value: _Action.edit, child: Text('Sửa')),
-                  PopupMenuItem(value: _Action.delete, child: Text('Xóa')),
+      if (_canViewAll || _view == CommentView.all)
+        (
+          CommentView.all,
+          PhosphorIconsRegular.listBullets,
+          'Xem tất cả',
+          'Gồm cả bình luận bạn đã ẩn',
+        ),
+    ];
+    final current = entries.firstWhere((e) => e.$1 == _view);
+    return PopupMenuButton<CommentView>(
+      key: const ValueKey('comment-view'),
+      enabled: !locked,
+      tooltip: 'Chọn cách hiển thị',
+      position: PopupMenuPosition.under,
+      onSelected: _changeView,
+      itemBuilder: (context) => [
+        for (final (view, icon, title, subtitle) in entries)
+          PopupMenuItem(
+            value: view,
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: view == _view ? t.accent : t.text),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: LcType.bodyStrong.copyWith(
+                          color: view == _view ? t.accent : t.text,
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        style: LcType.caption.copyWith(color: t.text2),
+                      ),
+                    ],
+                  ),
+                ),
+                if (view == _view) ...[
+                  const SizedBox(width: 8),
+                  Icon(PhosphorIconsBold.check, size: 16, color: t.accent),
                 ],
-                if (item.canHide)
-                  const PopupMenuItem(value: _Action.hide, child: Text('Ẩn')),
               ],
-            )
-          : null,
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: t.surface2,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(current.$2, size: 16, color: t.text),
+            const SizedBox(width: 6),
+            Text(current.$3, style: LcType.label.copyWith(color: t.text)),
+            const SizedBox(width: 4),
+            Icon(PhosphorIconsBold.caretDown, size: 12, color: t.text2),
+          ],
+        ),
+      ),
     );
   }
 
+  String _ago(DateTime created) {
+    final age = DateTime.now().difference(created);
+    if (age.inDays > 6) {
+      return MaterialLocalizations.of(
+        context,
+      ).formatShortDate(created.toLocal());
+    }
+    if (age.inDays > 0) return '${age.inDays} ngày trước';
+    if (age.inHours > 0) return '${age.inHours} giờ trước';
+    if (age.inMinutes > 0) return '${age.inMinutes} phút trước';
+    return 'Vừa xong';
+  }
+
+  Widget _commentTile(
+    PostComment item,
+    bool locked, {
+    bool highlighted = false,
+  }) {
+    final t = context.lc;
+    final concealed =
+        item.displayLevel == 'HATE' && !_revealed.contains(item.id);
+    final time = _ago(item.createdAt);
+    final editing = item.id == _editing?.id;
+    final status = switch (item.moderationStatus) {
+      'PENDING_REVIEW' => ('Đang chờ duyệt', t.warning),
+      'UNKNOWN' when item.moderationAction == null => (
+        'Bình luận chưa được hiển thị',
+        t.text2,
+      ),
+      'REJECTED' => ('Đã bị từ chối', t.danger),
+      _ => null,
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.fromLTRB(10, 10, 0, 6),
+      decoration: BoxDecoration(
+        color: highlighted || editing ? t.accentSoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          UserAvatar(displayName: item.authorName, size: 36),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    text: item.authorName,
+                    style: LcType.label.copyWith(color: t.text),
+                    children: [
+                      TextSpan(
+                        text:
+                            '  ${item.editedAt == null ? time : '$time · Đã sửa'}',
+                        style: LcType.caption.copyWith(color: t.text3),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 2),
+                if (concealed)
+                  TextButton(
+                    onPressed: locked
+                        ? null
+                        : () => setState(() => _revealed.add(item.id)),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: LcType.label,
+                    ),
+                    child: const Text('Hiện bình luận thù ghét'),
+                  )
+                else
+                  Text(item.body, style: LcType.body.copyWith(color: t.text)),
+                if (status != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      status.$1,
+                      style: LcType.caption.copyWith(color: status.$2),
+                    ),
+                  ),
+                if (item.canEdit && !editing) ...[
+                  const SizedBox(height: 6),
+                  _moderationControls(item, locked),
+                ],
+                if (!highlighted &&
+                    !concealed &&
+                    _parent == null &&
+                    item.moderationStatus == 'APPROVED')
+                  TextButton(
+                    onPressed: locked ? null : () => _switchThread(item),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: LcType.label,
+                    ),
+                    child: Text(
+                      item.replyCount == 0
+                          ? 'Trả lời'
+                          : 'Xem ${item.replyCount} trả lời',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (!highlighted && !concealed && (item.canEdit || item.canHide))
+            PopupMenuButton<_Action>(
+              tooltip: 'Thao tác bình luận',
+              enabled: !locked,
+              icon: Icon(PhosphorIconsBold.dotsThree, color: t.text2),
+              onSelected: (action) => _act(item, action),
+              itemBuilder: (_) => [
+                if (item.canEdit) ...[
+                  _menuItem(
+                    _Action.edit,
+                    PhosphorIconsRegular.pencilSimple,
+                    'Sửa',
+                    t.text,
+                  ),
+                  _menuItem(
+                    _Action.delete,
+                    PhosphorIconsRegular.trash,
+                    'Xóa',
+                    t.danger,
+                  ),
+                ],
+                if (item.canHide)
+                  _menuItem(
+                    _Action.hide,
+                    PhosphorIconsRegular.eyeSlash,
+                    'Ẩn bình luận',
+                    t.text,
+                    subtitle: 'Ẩn cả các trả lời trong chuỗi',
+                  ),
+              ],
+            )
+          else
+            const SizedBox(width: 12),
+        ],
+      ),
+    );
+  }
+
+  PopupMenuItem<_Action> _menuItem(
+    _Action value,
+    IconData icon,
+    String label,
+    Color color, {
+    String? subtitle,
+  }) => PopupMenuItem(
+    value: value,
+    child: Row(
+      children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: LcType.bodyStrong.copyWith(color: color)),
+              if (subtitle != null)
+                Text(
+                  subtitle,
+                  style: LcType.caption.copyWith(color: context.lc.text2),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
   Widget _moderationControls(PostComment item, bool locked) {
     final state = item.moderationAction;
-    final message = switch (state) {
-      'CONFIRM' => 'Bình luận có thể chứa từ ngữ nhạy cảm.',
-      'UNCERTAIN_CONFIRM' => 'Hệ thống chưa chắc về nội dung bình luận này.',
-      'BLOCKED' =>
+    final (title, message) = switch (state) {
+      'CONFIRM' => (
+        'Bình luận có từ ngữ nhạy cảm',
+        'Bình luận có thể chứa từ ngữ nhạy cảm.',
+      ),
+      'UNCERTAIN_CONFIRM' => (
+        'Cần bạn xác nhận',
+        'Hệ thống chưa chắc về nội dung bình luận này.',
+      ),
+      'BLOCKED' => (
+        'Bình luận chưa được gửi',
         'Bình luận chưa được gửi vì có thể chứa nội dung công kích người khác.',
-      'UNCERTAIN_BLOCKED' =>
+      ),
+      'UNCERTAIN_BLOCKED' => (
+        'Chưa thể gửi bình luận',
         'Hệ thống chưa xác định được bình luận này có phù hợp hay không.',
-      'SHORTEN' => 'Hãy rút gọn bình luận để hệ thống có thể kiểm tra đầy đủ.',
-      'RETRY' =>
+      ),
+      'SHORTEN' => (
+        'Bình luận quá dài',
+        'Hãy rút gọn bình luận để hệ thống có thể kiểm tra đầy đủ.',
+      ),
+      'RETRY' => (
+        'Chưa kiểm tra được bình luận',
         'Hiện chưa thể kiểm tra bình luận. Nội dung của bạn vẫn được giữ lại.',
-      'PENDING' => 'Đang kiểm tra bình luận.',
-      'PUBLISH' => 'Yêu cầu đã được chấp thuận. Bạn có thể đăng bình luận.',
-      _ => null,
+      ),
+      'PENDING' => ('Đang kiểm tra', 'Đang kiểm tra bình luận.'),
+      'PUBLISH' => (
+        'Đã được chấp thuận',
+        'Yêu cầu đã được chấp thuận. Bạn có thể đăng bình luận.',
+      ),
+      _ => (null, null),
     };
     if (message == null && !item.canRequestReview && !item.reviewRequested) {
       return const SizedBox.shrink();
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (message != null) Text(message),
-        Wrap(
-          children: [
-            if (state != null && state != 'PENDING' && state != 'PUBLISH')
-              TextButton(
-                onPressed: locked ? null : () => _act(item, _Action.edit),
-                child: const Text('Chỉnh sửa'),
-              ),
-            if (state == 'CONFIRM' ||
-                state == 'UNCERTAIN_CONFIRM' ||
-                state == 'PUBLISH')
-              TextButton(
-                onPressed: locked
-                    ? null
-                    : () => _moderate(item, CommentAuthorAction.confirm),
-                child: Text(state == 'PUBLISH' ? 'Đăng bình luận' : 'Vẫn gửi'),
-              ),
-            if (state == 'RETRY')
-              TextButton(
-                onPressed: locked
-                    ? null
-                    : () => _moderate(item, CommentAuthorAction.retry),
-                child: const Text('Thử lại'),
-              ),
-            if (state == 'PENDING')
-              TextButton(
-                onPressed: locked ? null : () => _load(),
-                child: const Text('Cập nhật'),
-              ),
-            if (item.canRequestReview && !item.reviewRequested)
-              TextButton(
-                onPressed: locked
-                    ? null
-                    : () => _moderate(item, CommentAuthorAction.requestReview),
-                child: const Text('Yêu cầu xem xét lại'),
-              ),
-          ],
+    Widget action(String label, VoidCallback onPressed) => TextButton(
+      onPressed: locked ? null : onPressed,
+      style: TextButton.styleFrom(
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(0, 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: LcType.label,
+      ),
+      child: Text(label),
+    );
+    final actions = [
+      if (state == 'RETRY')
+        action('Thử lại', () => _moderate(item, CommentAuthorAction.retry)),
+      if (state != null && state != 'PENDING' && state != 'PUBLISH')
+        action('Chỉnh sửa', () => _act(item, _Action.edit)),
+      if (state == 'CONFIRM' ||
+          state == 'UNCERTAIN_CONFIRM' ||
+          state == 'PUBLISH')
+        action(
+          state == 'PUBLISH' ? 'Đăng bình luận' : 'Vẫn gửi',
+          () => _moderate(item, CommentAuthorAction.confirm),
         ),
-        if (item.reviewRequested && item.canRequestReview)
-          const Text('Đã gửi yêu cầu xem xét'),
-      ],
+      if (state == 'PENDING') action('Cập nhật', _load),
+      if (item.canRequestReview && !item.reviewRequested)
+        action(
+          'Yêu cầu xem xét lại',
+          () => _moderate(item, CommentAuthorAction.requestReview),
+        ),
+    ];
+    final requested = item.reviewRequested && item.canRequestReview;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, right: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (message != null || actions.isNotEmpty)
+            LcNotice(
+              tone: state == 'PUBLISH' ? LcTone.success : LcTone.warning,
+              icon: state == 'PUBLISH'
+                  ? PhosphorIconsFill.checkCircle
+                  : PhosphorIconsFill.warning,
+              title: title,
+              message: message ?? 'Bạn có thể yêu cầu xem xét lại bình luận.',
+              actions: actions,
+            ),
+          if (requested)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Đã gửi yêu cầu xem xét',
+                style: LcType.caption.copyWith(color: context.lc.success),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
   Widget _composer(bool locked) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
-      child: Row(
-        children: [
-          if (_editing != null)
-            IconButton(
-              tooltip: 'Hủy sửa',
-              onPressed: locked
-                  ? null
-                  : () => setState(() {
-                      _editing = null;
-                      _text.clear();
-                    }),
-              icon: const Icon(Icons.close),
+    final t = context.lc;
+    final editing = _editing != null;
+    final canSend = !locked && _composerModeration == null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (editing)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 8, 0),
+            child: Row(
+              children: [
+                Icon(PhosphorIconsFill.pencilSimple, size: 16, color: t.accent),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Đang sửa bình luận của bạn',
+                    style: LcType.label.copyWith(color: t.accent),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Hủy sửa',
+                  onPressed: locked
+                      ? null
+                      : () => setState(() {
+                          _editing = null;
+                          _text.clear();
+                        }),
+                  icon: Icon(PhosphorIconsBold.x, size: 16, color: t.text2),
+                ),
+              ],
             ),
-          Expanded(
-            child: TextField(
-              key: const ValueKey('comment-composer'),
-              controller: _text,
-              focusNode: _focus,
-              enabled: !_writing,
-              maxLength: 1000,
-              maxLines: 3,
-              minLines: 1,
-              onChanged: (_) => setState(() => _requestId = null),
-              decoration: InputDecoration(
-                hintText: _editing != null
-                    ? 'Sửa bình luận…'
-                    : _parent != null
-                    ? 'Viết trả lời…'
-                    : 'Viết bình luận…',
-                counterText: '',
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+          child: TextField(
+            key: const ValueKey('comment-composer'),
+            controller: _text,
+            focusNode: _focus,
+            enabled: !_writing,
+            maxLength: 1000,
+            maxLines: 3,
+            minLines: 1,
+            onChanged: (_) => setState(() => _requestId = null),
+            style: LcType.body.copyWith(color: t.text),
+            decoration: InputDecoration(
+              hintText: editing
+                  ? 'Sửa bình luận…'
+                  : _parent != null
+                  ? 'Trả lời ${_parent!.authorName}…'
+                  : 'Viết bình luận…',
+              counterText: '',
+              contentPadding: const EdgeInsets.fromLTRB(18, 12, 6, 12),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(26),
+                borderSide: BorderSide(color: editing ? t.accent : t.line),
+              ),
+              disabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(26),
+                borderSide: BorderSide(color: t.line),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(26),
+                borderSide: BorderSide(color: t.accent, width: 1.5),
+              ),
+              suffixIcon: Padding(
+                padding: const EdgeInsets.all(5),
+                child: IconButton(
+                  tooltip: editing ? 'Lưu chỉnh sửa' : 'Gửi bình luận',
+                  onPressed: canSend ? _submit : null,
+                  style: IconButton.styleFrom(
+                    backgroundColor: editing || _text.text.trim().isNotEmpty
+                        ? t.accent
+                        : t.surface2,
+                    foregroundColor: editing || _text.text.trim().isNotEmpty
+                        ? t.onAccent
+                        : t.text3,
+                    disabledBackgroundColor: t.surface2,
+                    disabledForegroundColor: t.text3,
+                  ),
+                  icon: Icon(
+                    editing
+                        ? PhosphorIconsBold.check
+                        : PhosphorIconsFill.paperPlaneTilt,
+                    size: 18,
+                  ),
+                ),
               ),
             ),
           ),
-          IconButton(
-            tooltip: _editing == null ? 'Gửi bình luận' : 'Lưu chỉnh sửa',
-            onPressed: locked || _composerModeration != null ? null : _submit,
-            icon: Icon(_editing == null ? Icons.send_outlined : Icons.check),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

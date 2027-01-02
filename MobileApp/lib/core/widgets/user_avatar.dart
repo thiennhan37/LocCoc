@@ -21,7 +21,10 @@ class UserAvatar extends StatelessWidget {
     final parts = (name ?? '')
         .trim()
         .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
+        // Skip tokens such as "(bạn)" or "-" that do not start with a letter.
+        .where(
+          (p) => p.isNotEmpty && RegExp(r'^\p{L}', unicode: true).hasMatch(p),
+        )
         .toList();
     if (parts.isEmpty) return '';
     return (parts.length == 1

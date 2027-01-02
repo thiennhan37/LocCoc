@@ -631,12 +631,14 @@ Future<bool> showLcConfirmSheet(
                 style: LcType.caption.copyWith(color: t.text2),
               ),
             ],
-            const SizedBox(height: 12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: LcType.body.copyWith(color: t.text2, fontSize: 14),
-            ),
+            if (message.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: LcType.body.copyWith(color: t.text2, fontSize: 14),
+              ),
+            ],
             const SizedBox(height: 24),
             LcButton(
               key: confirmKey,
