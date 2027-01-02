@@ -1,6 +1,7 @@
 package com.loccoc.payment.controller;
 
 import com.loccoc.payment.model.dto.PaymentTransactionResponse;
+import com.loccoc.payment.service.BillingIdentity;
 import com.loccoc.payment.service.PayOSPaymentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
@@ -22,7 +23,7 @@ class PaymentControllerTest {
     @Test
     void scopesPaymentLookupToUserAndReturnsNotFoundForOtherUsers() {
         PayOSPaymentService service = mock(PayOSPaymentService.class);
-        PaymentController controller = new PaymentController(service);
+        PaymentController controller = new PaymentController(service, mock(BillingIdentity.class));
         when(service.getPayment(42L, USER_ID, false, false)).thenReturn(Optional.empty());
 
         var response = controller.getPayment(42L, USER_ID, "user", null, false);
@@ -34,7 +35,7 @@ class PaymentControllerTest {
     @Test
     void grantsAdminHistoryScopeAndAppliesPaginationBounds() {
         PayOSPaymentService service = mock(PayOSPaymentService.class);
-        PaymentController controller = new PaymentController(service);
+        PaymentController controller = new PaymentController(service, mock(BillingIdentity.class));
         var pageRequest = PageRequest.of(1, 25, Sort.by(Sort.Direction.DESC, "createdAt"));
         when(service.getPaymentHistory(USER_ID, true, pageRequest))
                 .thenReturn(new PageImpl<>(List.of(), pageRequest, 0));
@@ -50,7 +51,7 @@ class PaymentControllerTest {
     @Test
     void acceptsAdminRoleFromPluralRolesHeaderForPaymentLookup() {
         PayOSPaymentService service = mock(PayOSPaymentService.class);
-        PaymentController controller = new PaymentController(service);
+        PaymentController controller = new PaymentController(service, mock(BillingIdentity.class));
         when(service.getPayment(42L, USER_ID, true, true)).thenReturn(Optional.empty());
 
         var response = controller.getPayment(42L, USER_ID, null, "user,ROLE_ADMIN", true);
@@ -62,7 +63,7 @@ class PaymentControllerTest {
     @Test
     void scopesPaymentCancellationToAuthenticatedUser() {
         PayOSPaymentService service = mock(PayOSPaymentService.class);
-        PaymentController controller = new PaymentController(service);
+        PaymentController controller = new PaymentController(service, mock(BillingIdentity.class));
         when(service.cancelPayment(42L, USER_ID)).thenReturn(Optional.empty());
 
         var response = controller.cancelPayment(42L, USER_ID);

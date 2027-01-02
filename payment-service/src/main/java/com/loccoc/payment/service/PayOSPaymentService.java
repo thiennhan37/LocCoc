@@ -203,6 +203,8 @@ public class PayOSPaymentService {
                 .amount(amount)
                 .description(description)
                 .expiresAt(expiresAt)
+                .tierCode(SubscriptionService.displayCode(tier))
+                .status("PENDING")
                 .build();
     }
 
@@ -420,6 +422,49 @@ public class PayOSPaymentService {
         return transaction.map(PaymentTransactionResponse::fromEntity);
     }
 
+    public Optional<CheckoutResponse> current(String userId) {
+        String canonicalUserId = PaymentSecurity.requireCanonicalUserId(userId);
+        Optional<PaymentTransaction> latest =
+                paymentRepo.findFirstByUserIdOrderByIdDesc(canonicalUserId);
+        if (latest.isEmpty()) {
+            return Optional.empty();
+        }
+
+        PaymentTransaction transaction = latest.get();
+        if ("PENDING".equalsIgnoreCase(transaction.getStatus())) {
+            PaymentLink providerLink = getPayOSLink(transaction.getOrderCode());
+            PaymentTransactionResponse synchronizedPayment =
+                    synchronizeProviderTerminalStatus(transaction, providerLink);
+            if (synchronizedPayment == null && hasExpired(transaction)) {
+                transactionWriter.markExpired(
+                        transaction.getId(),
+                        Instant.now(),
+                        LocalDateTime.now().minusMinutes(checkoutExpirationMinutes)
+                );
+            }
+            transaction = paymentRepo.findById(transaction.getId())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Payment disappeared while refreshing current checkout"));
+        }
+
+        Long currentOrderCode = transaction.getOrderCode();
+        Long currentTierId = transaction.getTierId();
+        Tier tier = tierRepository.findById(currentTierId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Tier is missing for current payment " + currentOrderCode));
+        String description = "LOCCOC " + tier.getCode();
+        if (description.length() > 25) {
+            description = description.substring(0, 25);
+        }
+        CheckoutResponse response = CheckoutResponse.fromTransaction(
+                transaction,
+                description,
+                SubscriptionService.displayCode(tier)
+        );
+        response.setExpiresAt(resolveExpiresAt(transaction));
+        return Optional.of(response);
+    }
+
     public Optional<PaymentTransactionResponse> cancelPayment(Long orderCode, String userId) {
         String canonicalUserId = PaymentSecurity.requireCanonicalUserId(userId);
         if (orderCode == null || orderCode <= 0) {
@@ -634,6 +679,11 @@ public class PayOSPaymentService {
                                 .amount(transaction.getAmount().longValueExact())
                                 .description(description)
                                 .expiresAt(resolveExpiresAt(transaction))
+                                .tierCode(SubscriptionService.displayCode(
+                                        tierRepository.findById(requestedTierId)
+                                                .orElseThrow(() -> new IllegalStateException(
+                                                        "Tier is missing for checkout"))))
+                                .status(transaction.getStatus())
                                 .build();
                     }
                 } catch (Exception e) {
@@ -643,7 +693,13 @@ public class PayOSPaymentService {
             }
             throw new ConflictException("Checkout request with this Idempotency-Key is already being processed or failed");
         }
-        CheckoutResponse response = CheckoutResponse.fromTransaction(transaction, description);
+        Tier tier = tierRepository.findById(requestedTierId)
+                .orElseThrow(() -> new IllegalStateException("Tier is missing for checkout"));
+        CheckoutResponse response = CheckoutResponse.fromTransaction(
+                transaction,
+                description,
+                SubscriptionService.displayCode(tier)
+        );
         response.setExpiresAt(resolveExpiresAt(transaction));
         return response;
     }

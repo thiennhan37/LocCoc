@@ -107,6 +107,45 @@ class PayOSPaymentServiceTest {
     }
 
     @Test
+    void currentReturnsTheLatestCheckoutWithItsDisplayTierAndProviderStatus() {
+        PaymentTransaction pending = PaymentTransaction.builder()
+                .id(8L)
+                .orderCode(42L)
+                .userId(USER_ID)
+                .tierId(4L)
+                .amount(new BigDecimal("1000.00"))
+                .status("PENDING")
+                .provider("PAYOS")
+                .checkoutUrl("https://pay.payos.vn/web/example")
+                .expiresAt(Instant.now().plusSeconds(300))
+                .build();
+        Tier proTier = Tier.builder()
+                .id(4L)
+                .code("PRO")
+                .name("Pro")
+                .price(new BigDecimal("1000"))
+                .durationDays(30)
+                .isActive(true)
+                .build();
+        PaymentLink providerLink = new PaymentLink();
+        providerLink.setOrderCode(42L);
+        providerLink.setStatus(PaymentLinkStatus.PENDING);
+        PaymentRequestsService requests = mock(PaymentRequestsService.class);
+        when(paymentRepository.findFirstByUserIdOrderByIdDesc(USER_ID)).thenReturn(Optional.of(pending));
+        when(paymentRepository.findById(8L)).thenReturn(Optional.of(pending));
+        when(tierRepository.findById(4L)).thenReturn(Optional.of(proTier));
+        when(payOS.paymentRequests()).thenReturn(requests);
+        when(requests.get(42L)).thenReturn(providerLink);
+
+        var current = service.current(USER_ID).orElseThrow();
+
+        assertThat(current.getOrderCode()).isEqualTo(42L);
+        assertThat(current.getTierCode()).isEqualTo("GOLD");
+        assertThat(current.getStatus()).isEqualTo("PENDING");
+        assertThat(current.getCheckoutUrl()).isEqualTo("https://pay.payos.vn/web/example");
+    }
+
+    @Test
     void manuallyVerifiesPaidPayOSLinkAndActivatesOwnedPendingPayment() {
         PaymentTransaction pending = PaymentTransaction.builder()
                 .id(8L)

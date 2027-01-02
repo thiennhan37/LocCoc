@@ -75,6 +75,7 @@ class ChatSocketClient implements ChatRealtime {
       }
     });
     for (final event in [
+      'feed:new',
       'message:new',
       'conversation:updated',
       'typing:updated',

@@ -60,6 +60,79 @@ class PrefetchFeedApi extends FakeFeedApi implements ProtectedFeedImages {
 
 void main() {
   test(
+    'a new head replaces the snapshot without duplicates or a loading gap',
+    () async {
+      final api = CachedFeedApi();
+      final feed = FeedController(api);
+      addTearDown(feed.dispose);
+      final initial = feed.refresh();
+      api.pending.last.complete(FeedPage([post('a'), post('b')], 'old'));
+      await initial;
+      await feed.markSeen('a');
+      feed.updateCommentCount(feed.items.first, 3);
+
+      final check = feed.refreshLatest(canApply: () => true);
+      await feed.refreshLatest(canApply: () => true);
+      expect(api.cursors, [null, null]);
+      expect(feed.loading, isFalse);
+      expect(feed.items.first.id, 'a');
+      api.pending.last.complete(
+        FeedPage([post('new'), post('new'), post('a')], 'fresh'),
+      );
+      await check;
+      expect(feed.items.map((p) => p.id), ['new', 'a']);
+      expect(feed.isSeen(feed.items.last), isTrue);
+      expect(feed.commentCount(feed.items.last), 3);
+      expect(api.clears, 1);
+
+      final more = feed.loadMore();
+      expect(api.cursors.last, 'fresh');
+      api.pending.last.complete(FeedPage([post('a'), post('b')], 'next'));
+      await more;
+      final unchanged = feed.refreshLatest(canApply: () => true);
+      api.pending.last.complete(FeedPage([post('new'), post('a')], 'other'));
+      await unchanged;
+      expect(feed.items.map((p) => p.id), ['new', 'a', 'b']);
+      final tail = feed.loadMore();
+      expect(api.cursors.last, 'next');
+      api.pending.last.complete(FeedPage([post('c')], null));
+      await tail;
+      expect(feed.items.last.id, 'c');
+    },
+  );
+
+  test('failed or late checks leave the current traversal alone', () async {
+    final api = FakeFeedApi();
+    final feed = FeedController(api);
+    addTearDown(feed.dispose);
+    final initial = feed.refresh();
+    api.pending.last.complete(FeedPage([post('old')], 'cursor'));
+    await initial;
+    final offline = feed.refreshLatest(canApply: () => true);
+    api.pending.last.completeError(Exception('offline'));
+    await offline;
+    expect(feed.error, isNull);
+    expect(feed.items.single.id, 'old');
+    expect(feed.hasMore, isTrue);
+
+    var atTop = true;
+    final moving = feed.refreshLatest(canApply: () => atTop);
+    atTop = false;
+    api.pending.last.complete(FeedPage([post('late')], null));
+    await moving;
+    expect(feed.items.single.id, 'old');
+
+    final stale = feed.refreshLatest(canApply: () => true);
+    final pending = api.pending.last;
+    final changedAuthor = feed.refresh();
+    api.pending.last.complete(FeedPage([post('selected')], null));
+    await changedAuthor;
+    pending.complete(FeedPage([post('wrong-author')], null));
+    await stale;
+    expect(feed.items.single.id, 'selected');
+  });
+
+  test(
     'warms three photos before display and coalesces rapid swipes into the latest window',
     () async {
       final api = PrefetchFeedApi();

@@ -129,18 +129,21 @@ void main() {
 
     await tester.tap(find.byTooltip('0 bình luận').hitTestable());
     await tester.pumpAndSettle();
-    expect(find.text('Chưa có bình luận.'), findsOneWidget);
+    expect(find.text('Chưa có bình luận'), findsOneWidget);
 
     final input = find.byKey(const ValueKey('comment-composer'));
     await tester.enterText(input, 'Màu ảnh đẹp!');
     await tester.tap(find.byTooltip('Gửi bình luận'));
     await tester.pumpAndSettle();
     expect(find.text('Màu ảnh đẹp!'), findsOneWidget);
-    expect(find.text('Bình luận (1)'), findsOneWidget);
+    expect(find.text('Bình luận 1'), findsOneWidget);
     await tester.tap(find.byTooltip('Đóng'));
     await tester.pumpAndSettle();
     final commentButton = find.byTooltip('1 bình luận').hitTestable();
-    expect(find.widgetWithText(IconButton, '1'), findsOneWidget);
+    expect(
+      find.descendant(of: commentButton, matching: find.text('1')),
+      findsOneWidget,
+    );
     await tester.tap(commentButton);
     await tester.pumpAndSettle();
 
@@ -154,8 +157,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Về danh sách bình luận'));
     await tester.pumpAndSettle();
-    expect(find.text('Trả lời (1)'), findsOneWidget);
-    expect(find.text('Bình luận (2)'), findsOneWidget);
+    expect(find.text('Xem 1 trả lời'), findsOneWidget);
+    expect(find.text('Bình luận 2'), findsOneWidget);
     Future<void> choose(String action) async {
       await tester.tap(find.byTooltip('Thao tác bình luận'));
       await tester.pumpAndSettle();
@@ -176,8 +179,8 @@ void main() {
     expect(find.text('Ảnh hoàng hôn đẹp quá!'), findsOneWidget);
     expect(find.textContaining('Đã sửa'), findsOneWidget);
     expect(find.text('Bình luận chưa được hiển thị'), findsOneWidget);
-    expect(find.text('Trả lời (1)'), findsNothing);
-    expect(find.text('Bình luận (0)'), findsOneWidget);
+    expect(find.text('Xem 1 trả lời'), findsNothing);
+    expect(find.text('Bình luận 0'), findsOneWidget);
     final peer = {
       ...roots.single,
       'id': 'peer',
@@ -198,26 +201,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(roots, hasLength(1));
     await choose('Xóa');
-    await tester.tap(find.widgetWithText(TextButton, 'Xóa'));
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-comment')));
     await tester.pumpAndSettle();
-    expect(find.text('Chưa có bình luận.'), findsOneWidget);
+    expect(find.text('Chưa có bình luận'), findsOneWidget);
 
     roots.add(peer);
     await tester.tap(find.byTooltip('Đóng'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('0 bình luận').hitTestable());
     await tester.pumpAndSettle();
-    expect(find.text('Bình luận (1)'), findsOneWidget);
+    expect(find.text('Bình luận 1'), findsOneWidget);
     await tester.tap(find.byTooltip('Thao tác bình luận'));
     await tester.pumpAndSettle();
     expect(find.text('Sửa'), findsNothing);
     expect(find.text('Xóa'), findsNothing);
-    await tester.tap(find.text('Ẩn'));
+    await tester.tap(find.text('Ẩn bình luận'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Ẩn'));
+    await tester.tap(find.byKey(const ValueKey('confirm-hide-comment')));
     await tester.pumpAndSettle();
-    expect(find.text('Chưa có bình luận.'), findsOneWidget);
-    expect(find.text('Bình luận (0)'), findsOneWidget);
+    expect(find.text('Chưa có bình luận'), findsOneWidget);
+    expect(find.text('Bình luận 0'), findsOneWidget);
     expect(roots, isEmpty);
     await tester.tap(find.byTooltip('Đóng'));
     await tester.pumpAndSettle();
@@ -300,14 +303,14 @@ void main() {
     await tester.tap(find.byTooltip('Gửi bình luận'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(input).controller!.text, 'Câu đầu');
-    expect(find.text('Bình luận (0)'), findsOneWidget);
+    expect(find.text('Bình luận 0'), findsOneWidget);
     expect(find.text('Vẫn gửi'), findsNothing);
 
     await tester.tap(find.text('Yêu cầu xem xét lại'));
     await tester.pumpAndSettle();
     expect(find.text('Đã gửi yêu cầu xem xét'), findsOneWidget);
     expect(find.text('Yêu cầu xem xét lại'), findsNothing);
-    expect(find.text('Bình luận (0)'), findsOneWidget);
+    expect(find.text('Bình luận 0'), findsOneWidget);
 
     await tester.tap(find.text('Chỉnh sửa'));
     await tester.enterText(input, 'Câu đã chỉnh sửa');
@@ -322,7 +325,7 @@ void main() {
     expect(find.text('Đã gửi yêu cầu xem xét'), findsNothing);
     await tester.tap(find.text('Vẫn gửi'));
     await tester.pumpAndSettle();
-    expect(find.text('Bình luận (1)'), findsOneWidget);
+    expect(find.text('Bình luận 1'), findsOneWidget);
     expect(find.text('Câu đã chỉnh sửa'), findsNothing);
     expect(actions, [
       {'contentVersion': 1, 'action': 'REQUEST_REVIEW'},
@@ -374,10 +377,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final modes = find.byType(DropdownButton<CommentView>);
+      final modes = find.byKey(const ValueKey('comment-view'));
       expect(find.text('Ảnh đẹp quá'), findsOneWidget);
       expect(find.text('Bình luận hạn chế'), findsNothing);
-      expect(find.text('Bình luận (2)'), findsOneWidget);
+      expect(find.text('Bình luận 2'), findsOneWidget);
       await tester.tap(modes);
       await tester.pumpAndSettle();
       expect(find.text('Xem tất cả'), owner ? findsOneWidget : findsNothing);
@@ -397,7 +400,7 @@ void main() {
         await tester.tap(find.text('Hiện bình luận thù ghét'));
         await tester.pumpAndSettle();
         expect(find.text('Nội dung chỉ chủ bài xem'), findsOneWidget);
-        expect(find.text('Bình luận (2)'), findsOneWidget);
+        expect(find.text('Bình luận 2'), findsOneWidget);
         await tester.tap(modes);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Hiển thị mặc định').last);

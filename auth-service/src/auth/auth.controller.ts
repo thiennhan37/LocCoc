@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   ForbiddenException,
+  Get,
   Header,
   Headers,
   HttpCode,
@@ -45,6 +46,14 @@ export class AuthController {
   private readonly warnedInvalidOrigins = new Set<string>();
 
   constructor(private readonly auth: AuthService) {}
+
+  @Get('me')
+  @Header('Cache-Control', 'no-store')
+  @Roles('user', 'moderator', 'admin')
+  @RateLimit(60, 60_000)
+  me(@CurrentUser() user: AuthenticatedUser): { userId: string; role: string } {
+    return { userId: user.userId, role: user.role };
+  }
 
   @Post('register')
   @Public()

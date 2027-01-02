@@ -6,6 +6,7 @@ import com.loccoc.post_service.repository.PostRepository;
 import java.util.*;
 import java.security.MessageDigest;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -19,9 +20,11 @@ public class PhotoPostService {
   private final FeedAudienceClient audience;
   private final MediaJobs jobs;
   private final PostAccounts accounts;
+  private final ApplicationEventPublisher events;
   private final TransactionTemplate transactions;
   public PhotoPostService(PostRepository repository,PhotoStorage storage,PhotoDecoder decoder,UserIdentityClient identity,
-      FeedAudienceClient audience,MediaJobs jobs,PostAccounts accounts,MomentImages images,PlatformTransactionManager manager) {
+      FeedAudienceClient audience,MediaJobs jobs,PostAccounts accounts,MomentImages images,PlatformTransactionManager manager, ApplicationEventPublisher events) {
+    this.events=events;
     this.repository=repository;this.storage=storage;this.decoder=decoder;this.identity=identity;this.audience=audience;this.jobs=jobs;this.accounts=accounts;
     transactions=new TransactionTemplate(manager);
     this.images=images;
@@ -55,6 +58,7 @@ public class PhotoPostService {
       }
       storage.save(post.getId(),photo.bytes(),owner,post.getCaption());
       post.activate(photo.width(),photo.height());jobs.enqueue(post,"index");repository.saveAndFlush(post);
+      events.publishEvent(PostCreated.from(post));
       // Never discard here: an ambiguous DB commit may already have published the image.
       return PostResponse.from(post);
     });

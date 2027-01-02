@@ -54,11 +54,17 @@ public class PaymentTransaction {
     @Column(length = 100)
     private String paymentReference;
 
+    @Column(name = "payment_link_id", length = 100)
+    private String paymentLinkId;
+
     @Column(name = "checkout_url", length = 1000)
     private String checkoutUrl;
 
     @Column(name = "qr_code", columnDefinition = "TEXT")
     private String qrCode;
+
+    @Column(name = "duration_days")
+    private Integer durationDays;
 
     @Column(nullable = false, length = 30)
     private String status; // PENDING, SUCCESS, FAILED, CANCELLED

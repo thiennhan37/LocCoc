@@ -45,6 +45,7 @@ void main() {
       expect(UserAvatar.initials('  Nguyễn   Minh Anh '), 'NA');
       expect(UserAvatar.initials('Alice'), 'A');
       expect(UserAvatar.initials('  '), '');
+      expect(UserAvatar.initials('Minh Anh (bạn)'), 'MA');
     },
   );
 
@@ -217,7 +218,7 @@ void main() {
       await tester.tap(find.byKey(const Key('edit_avatar_url')));
       await tester.pumpAndSettle();
       expect(find.byType(AvatarUrlScreen), findsOneWidget);
-      expect(find.textContaining('Dán liên kết HTTPS'), findsOneWidget);
+      expect(find.text('Liên kết ảnh'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -2,20 +2,20 @@ package com.loccoc.payment.repository;
 
 import com.loccoc.payment.model.entity.PaymentTransaction;
 import jakarta.persistence.LockModeType;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
-import java.util.Optional;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long> {
@@ -27,6 +27,11 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     Optional<PaymentTransaction> findByUserIdAndIdempotencyKey(String userId, String idempotencyKey);
     List<PaymentTransaction> findByUserIdAndStatusOrderByCreatedAtAsc(String userId, String status);
     Page<PaymentTransaction> findByUserId(String userId, Pageable pageable);
+    Optional<PaymentTransaction> findFirstByUserIdOrderByIdDesc(String userId);
+    Optional<PaymentTransaction> findFirstByUserIdAndStatusOrderByIdDesc(String userId, String status);
+
+    @Query("select payment.userId from PaymentTransaction payment where payment.orderCode = :orderCode")
+    Optional<String> findOwner(@Param("orderCode") Long orderCode);
 
     @Modifying
     @Query("""

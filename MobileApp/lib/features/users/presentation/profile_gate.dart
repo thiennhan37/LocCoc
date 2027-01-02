@@ -1,5 +1,11 @@
 import '../../auth/presentation/widgets/session_boundary.dart';
 import 'package:flutter/material.dart';
+import '../../../core/theme/lc_tokens.dart';
+import '../../../core/theme/phosphor_icons.dart';
+import '../../../core/widgets/custom_text_field.dart';
+import '../../../core/widgets/lc_widgets.dart';
+import '../../../core/widgets/user_avatar.dart';
+import 'package:flutter/services.dart';
 import '../../auth/data/services/google_sign_in_service.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../../auth/presentation/screens/auth_screen.dart';
@@ -133,131 +139,153 @@ class _ProfileGateState extends State<ProfileGate> {
         userApi: api,
       );
     }
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Hoàn tất hồ sơ'),
-        actions: [
-          IconButton(
-            tooltip: 'Đăng xuất',
-            icon: const Icon(Icons.logout_rounded),
-            onPressed: saving || leaving
-                ? null
-                : () async {
-                    setState(() => leaving = true);
-                    try {
-                      final retain = await chooseLogoutRetention(
-                        context,
-                        widget.authService,
-                        api.session,
-                      );
-                      if (retain == null || !mounted) return;
-                      if (retain) {
-                        await widget.authService.leaveRetainingSession(
-                          api.session,
-                        );
-                      } else {
-                        await widget.authService.signOut(session: api.session);
-                      }
-                      api.invalidate();
-                      if (context.mounted) {
-                        ProfileLinkScope.maybeOf(context)?.clear();
-                        Navigator.of(context).pushAndRemoveUntil(
-                          MaterialPageRoute(
-                            builder: (_) => AuthScreen(
-                              googleAuthService: widget.authService,
-                              autoRestore: false,
-                            ),
-                          ),
-                          (_) => false,
-                        );
-                      }
-                    } catch (e) {
-                      if (mounted) setState(() => error = userError(e));
-                    } finally {
-                      if (mounted) setState(() => leaving = false);
-                    }
-                  },
-          ),
-        ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: loading
-                ? const CircularProgressIndicator()
-                : profile == null
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(error ?? 'Không thể tải hồ sơ.'),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: load,
-                        child: const Text('Thử lại'),
+    final t = context.lc;
+    final logout = IconButton(
+      key: const Key('onboarding_logout'),
+      tooltip: 'Đăng xuất',
+      icon: Icon(PhosphorIconsRegular.signOut, color: t.text),
+      onPressed: saving || leaving
+          ? null
+          : () async {
+              setState(() => leaving = true);
+              try {
+                final retain = await chooseLogoutRetention(
+                  context,
+                  widget.authService,
+                  api.session,
+                );
+                if (retain == null || !mounted) return;
+                if (retain) {
+                  await widget.authService.leaveRetainingSession(api.session);
+                } else {
+                  await widget.authService.signOut(session: api.session);
+                }
+                api.invalidate();
+                if (context.mounted) {
+                  ProfileLinkScope.maybeOf(context)?.clear();
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(
+                      builder: (_) => AuthScreen(
+                        googleAuthService: widget.authService,
+                        autoRestore: false,
                       ),
-                    ],
-                  )
-                : Form(
-                    key: form,
-                    child: ListView(
-                      shrinkWrap: true,
-                      children: [
-                        const Text(
-                          'Chọn username của bạn',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Username chỉ được đặt một lần. Chữ hoa sẽ được chuyển thành chữ thường.',
-                        ),
-                        const SizedBox(height: 24),
-                        TextFormField(
-                          key: const Key('username'),
-                          controller: username,
-                          decoration: const InputDecoration(
-                            labelText: 'Username',
-                            helperText: '2–30 ký tự: a–z, 0–9, _',
-                          ),
-                          autocorrect: false,
-                          validator: (v) =>
-                              RegExp(
-                                r'^[a-z0-9_]{2,30}$',
-                              ).hasMatch((v ?? '').trim().toLowerCase())
-                              ? null
-                              : 'Username cần 2–30 ký tự a–z, 0–9 hoặc _.',
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: displayName,
-                          maxLength: 255,
-                          decoration: const InputDecoration(
-                            labelText: 'Tên hiển thị',
-                          ),
-                        ),
-                        if (error != null)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Text(
-                              error!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 20),
-                        FilledButton(
-                          onPressed: saving ? null : save,
-                          child: Text(saving ? 'Đang lưu…' : 'Lưu username'),
-                        ),
-                      ],
                     ),
+                    (_) => false,
+                  );
+                }
+              } catch (e) {
+                if (mounted) setState(() => error = userError(e));
+              } finally {
+                if (mounted) setState(() => leaving = false);
+              }
+            },
+    );
+    final name = displayName.text.trim().isEmpty
+        ? (api.session.user.email ?? '')
+        : displayName.text.trim();
+    if (loading || profile == null) {
+      return LcFormScaffold(
+        title: 'Hoàn tất hồ sơ',
+        showBack: false,
+        trailing: logout,
+        body: loading
+            ? Padding(
+                padding: const EdgeInsets.only(top: 120),
+                child: Center(
+                  child: CircularProgressIndicator(color: t.accent),
+                ),
+              )
+            : LcEmptyState(
+                icon: PhosphorIconsRegular.userCircle,
+                title: 'Chưa tải được hồ sơ',
+                message: error ?? 'Không thể tải hồ sơ.',
+                actions: [
+                  LcButton(label: 'Thử lại', expand: false, onPressed: load),
+                ],
+              ),
+      );
+    }
+    return Form(
+      key: form,
+      child: LcFormScaffold(
+        title: 'Hoàn tất hồ sơ',
+        showBack: false,
+        trailing: logout,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            Center(
+              child: Container(
+                width: 96,
+                height: 96,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: t.accentSoft,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  UserAvatar.initials(name),
+                  style: TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w700,
+                    color: t.accent,
                   ),
-          ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Chọn username của bạn',
+              textAlign: TextAlign.center,
+              style: LcType.contentTitle.copyWith(color: t.text),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Username chỉ được đặt một lần. Chữ hoa sẽ tự chuyển thành chữ thường.',
+              textAlign: TextAlign.center,
+              style: LcType.body.copyWith(color: t.text2, fontSize: 14),
+            ),
+            const SizedBox(height: 28),
+            CustomTextField(
+              key: const Key('username'),
+              label: 'Username',
+              hint: 'vd: tuananh_99',
+              controller: username,
+              prefixIcon: PhosphorIconsRegular.at,
+              helper: '2–30 ký tự a–z, 0–9 và dấu _',
+              validator: (v) =>
+                  RegExp(
+                    r'^[a-z0-9_]{2,30}$',
+                  ).hasMatch((v ?? '').trim().toLowerCase())
+                  ? null
+                  : 'Chỉ dùng a–z, 0–9 và dấu _, từ 2 đến 30 ký tự',
+            ),
+            const SizedBox(height: 16),
+            CustomTextField(
+              label: 'Tên hiển thị',
+              hint: 'Tên bạn bè sẽ thấy',
+              controller: displayName,
+              prefixIcon: PhosphorIconsRegular.user,
+              inputFormatters: [LengthLimitingTextInputFormatter(255)],
+              textInputAction: TextInputAction.done,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => save(),
+            ),
+            if (error != null) ...[
+              const SizedBox(height: 20),
+              LcNotice(
+                tone: LcTone.danger,
+                icon: PhosphorIconsFill.warningCircle,
+                message: error!,
+              ),
+            ],
+          ],
+        ),
+        footer: LcButton(
+          label: 'Lưu username',
+          loading: saving,
+          onPressed: saving ? null : save,
         ),
       ),
     );

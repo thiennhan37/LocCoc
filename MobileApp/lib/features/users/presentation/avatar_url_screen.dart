@@ -1,7 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'profile_media_screen.dart';
 import 'package:flutter/material.dart';
+import '../../../core/theme/lc_tokens.dart';
+import '../../../core/theme/phosphor_icons.dart';
 import '../../../core/utils/avatar_url.dart';
+import '../../../core/widgets/lc_widgets.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../data/user_api_client.dart';
 
@@ -47,91 +50,121 @@ class _AvatarUrlScreenState extends State<AvatarUrlScreen> {
     }
   }
 
+  Future<void> _openUpload() async {
+    final updated = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) => ProfileMediaScreen(
+          api: widget.api,
+          profile: widget.profile,
+          kind: 'avatar',
+        ),
+      ),
+    );
+    if (!mounted || !widget.api.isCurrent || updated == null) return;
+    Navigator.of(context).pop(updated);
+  }
+
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: Scaffold(
-      appBar: AppBar(title: const Text('Ảnh đại diện')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    return PopScope(
+      canPop: !busy,
+      child: Scaffold(
+        backgroundColor: t.bg,
+        appBar: const LcTopBar(title: 'Ảnh đại diện'),
+        body: Form(
           key: form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: UserAvatar(
-                  avatarUrl: input.text,
-                  displayName:
-                      widget.profile['displayName'] as String? ??
-                      widget.profile['username'] as String?,
-                  size: 96,
+          child: LcPinnedFooterScroll(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: UserAvatar(
+                    avatarUrl: input.text,
+                    displayName:
+                        widget.profile['displayName'] as String? ??
+                        widget.profile['username'] as String?,
+                    size: 120,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                key: const Key('open_avatar_upload'),
-                onPressed: busy
-                    ? null
-                    : () async {
-                        final updated = await Navigator.of(context)
-                            .push<Map<String, dynamic>>(
-                              MaterialPageRoute(
-                                builder: (_) => ProfileMediaScreen(
-                                  api: widget.api,
-                                  profile: widget.profile,
-                                  kind: 'avatar',
-                                ),
-                              ),
-                            );
-                        if (!mounted ||
-                            !widget.api.isCurrent ||
-                            updated == null) {
-                          return;
-                        }
-                        if (context.mounted) Navigator.of(context).pop(updated);
-                      },
-                icon: const Icon(Icons.add_photo_alternate_outlined),
-                label: const Text('Chọn ảnh từ máy / camera'),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Dán liên kết HTTPS từ nguồn ảnh được máy chủ cho phép. Để trống để dùng chữ cái đầu. Bạn cũng có thể chọn ảnh từ thư viện hoặc camera.',
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                key: const Key('avatar_url_input'),
-                controller: input,
-                enabled: !busy,
-                keyboardType: TextInputType.url,
-                maxLength: 1024,
-                autocorrect: false,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'URL ảnh đại diện',
-                  hintText: 'https://example.com/avatar.jpg',
+                const SizedBox(height: 18),
+                Center(
+                  child: LcButton(
+                    key: const Key('open_avatar_upload'),
+                    label: 'Chọn từ máy hoặc chụp ảnh',
+                    icon: PhosphorIconsRegular.image,
+                    kind: LcButtonKind.tonal,
+                    expand: false,
+                    height: 48,
+                    onPressed: busy ? null : _openUpload,
+                  ),
                 ),
-                validator: (value) =>
-                    (value ?? '').trim().isEmpty ||
-                        avatarUri(value, allowHttp: kDebugMode) != null
-                    ? null
-                    : 'Hãy nhập liên kết ảnh HTTPS hợp lệ (tối đa 1024 ký tự).',
-              ),
-              if (error != null)
+                const SizedBox(height: 22),
                 Text(
-                  error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  'Liên kết ảnh',
+                  style: LcType.label.copyWith(
+                    color: t.text,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              const SizedBox(height: 20),
-              FilledButton(
+                const SizedBox(height: 8),
+                TextFormField(
+                  key: const Key('avatar_url_input'),
+                  controller: input,
+                  enabled: !busy,
+                  keyboardType: TextInputType.url,
+                  maxLength: 1024,
+                  maxLines: 3,
+                  minLines: 1,
+                  autocorrect: false,
+                  style: LcType.body.copyWith(color: t.text),
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'https://example.com/avatar.jpg',
+                    counterText: '',
+                    prefixIcon: const Icon(PhosphorIconsRegular.link),
+                    suffixIcon: input.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Xóa liên kết',
+                            icon: const Icon(PhosphorIconsFill.xCircle),
+                            onPressed: busy
+                                ? null
+                                : () => setState(input.clear),
+                          ),
+                    errorMaxLines: 3,
+                    helperText: 'Để trống nếu muốn dùng chữ cái đầu của tên',
+                    helperMaxLines: 2,
+                  ),
+                  validator: (value) =>
+                      (value ?? '').trim().isEmpty ||
+                          avatarUri(value, allowHttp: kDebugMode) != null
+                      ? null
+                      : 'Liên kết phải bắt đầu bằng https:// và tối đa 1024 ký tự.',
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  LcNotice(
+                    tone: LcTone.danger,
+                    icon: PhosphorIconsFill.warningCircle,
+                    message: error!,
+                  ),
+                ],
+              ],
+            ),
+            footer: Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: LcButton(
                 key: const Key('save_avatar_url'),
+                label: busy ? 'Đang lưu…' : 'Lưu liên kết ảnh',
+                loading: busy,
                 onPressed: busy ? null : save,
-                child: Text(busy ? 'Đang lưu…' : 'Lưu liên kết ảnh'),
               ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

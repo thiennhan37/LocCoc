@@ -15,5 +15,5 @@ String localNotificationTime(Object? timestamp) {
   final date = DateTime.tryParse(timestamp)?.toLocal();
   if (date == null) return 'Chưa rõ thời gian';
   String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(date.hour)}:${two(date.minute)} · ${two(date.day)}/${two(date.month)}/${date.year}';
+  return '${two(date.day)}/${two(date.month)}/${date.year} · ${two(date.hour)}:${two(date.minute)}';
 }

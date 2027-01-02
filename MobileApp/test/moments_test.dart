@@ -92,10 +92,7 @@ void main() {
       MaterialApp(home: MomentsScreen(api: MomentApi(user))),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('Chưa có khoảnh khắc. Hãy thêm ảnh đầu tiên.'),
-      findsOneWidget,
-    );
+    expect(find.text('Chưa có khoảnh khắc'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'biển');
     await tester.tap(find.byTooltip('Tìm kiếm'));
     await tester.pumpAndSettle();

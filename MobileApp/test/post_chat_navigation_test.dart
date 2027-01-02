@@ -128,7 +128,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Thêm cảm xúc'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('😂 0'));
+      await tester.tap(find.byKey(const ValueKey('reaction-sheet-😂')));
       await tester.pumpAndSettle();
       expect(reactions, 1);
       await tester.tap(find.byKey(const ValueKey('message-author')));

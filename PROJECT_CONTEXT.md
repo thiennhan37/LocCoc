@@ -1,3 +1,15 @@
+## Bài mới theo thời gian thực · 02/01/2027
+
+Sau khi giao dịch thành công, Post gửi `post.created` qua Kafka. Chat kiểm tra phiên, quan hệ bạn bè và quyền xem bài trước khi gửi `feed:new`. Trang chủ dùng chung kết nối Socket.IO với Chat và giữ kiểm tra 30 giây để bù sự kiện bị lỡ. [Cấu hình và luồng cập nhật](docs/specs/ranked-feed.md#realtime-updates-2027-01-02)
+
+## Cập nhật bảng tin Trang chủ · 02/01/2027
+
+Flutter kiểm tra trang đầu khi ứng dụng trở lại màn hình, khi mở lại tab Trang chủ và mỗi 30 giây khi tab hiển thị. Nếu người dùng đang vuốt hoặc xem bài cũ, ứng dụng đợi đến khi họ trở lại đầu bảng tin. Khi danh sách thay đổi, ứng dụng dùng con trỏ đi kèm trang mới. [Đặc tả bảng tin](docs/specs/ranked-feed.md)
+
+## Nâng cấp tài khoản từ Mobile
+
+Hồ sơ Flutter mở danh mục Gold/VIP từ Payment, sử dụng phiên IAM và mở link PayOS trong trình duyệt. Khi quay lại app, Payment đối chiếu trạng thái đơn trước khi Flutter tải gói hiện tại. Payment xác minh phiên qua `GET /auth/me`. Để thanh toán thật cần cấu hình kênh PayOS và URL quay lại. [Hợp đồng Mobile](docs/specs/payment/payos-checkout-webhook.md#luồng-nâng-cấp-từ-hồ-sơ-trên-mobile)
+
 ## Hợp nhất Post và kiểm duyệt bình luận · 31/12/2026
 
 PR #19 bổ sung bộ lọc chỉnh ảnh AI, chọn ảnh từ thư viện khi thiết bị thiếu camera và tải ảnh bài viết trong chat bằng phiên đăng nhập. Post dùng cổng `8089`, AI dùng `8087`. Cấu hình `POST_SERVICE_URL` của cả Gateway và Chat mặc định trỏ tới `http://127.0.0.1:8089`.
@@ -1803,3 +1815,10 @@ mobile; running apps were not restarted and physical-device UX was not inspected
 
 - UserService can claim up to 20 consecutive batches within a one-second window per refresh tick. Each worker waits for all three jobs to settle before taking more work.
 - In four isolated bursts of 50 concurrent cache misses, 200/200 opens received a page within the mobile retry schedule, up from 77/200. Redis observation p95 fell from 34.53–37.25 s to 2.08–6.36 s. See the `docs/reports/2026-12-16-discovery-queue.md`.
+
+### 2027-01-02 — Mobile redesign (loccoc-redesign.pen)
+
+- Whole Flutter app restyled to the pen.dev design `loccoc-redesign.pen` (screens 01–143, light and dark) on branch `feat/mobile-redesign`, one commit per area: foundation, auth, feed, comments, gallery/editor/AI, memories, profile, subscription, settings, friends, public profile, notifications/chat, moments, demo/dev tools.
+- Foundation: `LcTokens` light/dark palette and `LcType` scale (`lib/core/theme/lc_tokens.dart`), shared widgets in `lib/core/widgets/lc_widgets.dart` (buttons, top bar, notices, list cards, empty states, confirm sheets, pinned footer), Phosphor icons from a local font (`lib/core/theme/phosphor_icons.dart`) because `phosphor_flutter` does not build on Flutter 3.47. Theme choice (light/dark/system) persists from Settings. See ADR-032.
+- Behaviour changes that go with the design: block/unfriend/unblock and delete/logout confirmations are bottom sheets (`social_confirm.dart`, `showLcConfirmSheet`); notifications accept or decline friend requests inline and open a direct chat for accepted ones; the friends tab pins its filter pills; demo sessions show a "Đang dùng thử" banner with Đăng ký.
+- No API, gateway or backend changes. Verification: `flutter analyze` clean and 430/430 Flutter tests pass after every area; screens checked against the design through rendered previews.

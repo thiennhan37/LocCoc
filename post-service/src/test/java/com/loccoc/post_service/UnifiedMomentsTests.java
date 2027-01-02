@@ -1,5 +1,11 @@
 package com.loccoc.post_service;
 import com.loccoc.post_service.dto.*;
+import org.apache.kafka.clients.producer.Producer;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 import com.loccoc.post_service.entity.*;
 import com.loccoc.post_service.exception.*;
 import com.loccoc.post_service.repository.*;
@@ -18,7 +24,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-@SpringBootTest(properties={"post.image-description-enabled=false","spring.datasource.url=jdbc:h2:mem:unified;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "spring.datasource.username=sa", "spring.datasource.password=", "spring.jpa.hibernate.ddl-auto=create-drop"})
+@SpringBootTest(properties={"post.events-enabled=true","post.image-description-enabled=false","spring.datasource.url=jdbc:h2:mem:unified;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "spring.datasource.username=sa", "spring.datasource.password=", "spring.jpa.hibernate.ddl-auto=create-drop"})
 @AutoConfigureMockMvc
 class UnifiedMomentsTests {
   @org.springframework.test.context.DynamicPropertySource
@@ -30,6 +36,8 @@ class UnifiedMomentsTests {
     }
   }
   @Autowired MockMvc mvc;
+  @Autowired PlatformTransactionManager manager;
+  @MockitoBean Producer<String,String> producer;
   @Autowired MomentService moments;
   @Autowired PhotoPostService photos;
   @Autowired PostRepository posts;
@@ -64,6 +72,45 @@ class UnifiedMomentsTests {
     UUID id=(UUID)moments.create("Bearer owner",new MomentRequest(caption,List.of("tag"),Instant.now(),null,"Hanoi")).get("id");
     moments.upload("Bearer owner",id,PhotoPostApiTests.png(16),"image/png");return id;
   }
+  @Test void publishesMinimalEventOnlyAfterPhotoCommitAndNeverOnRetryOrRollback() throws Exception {
+    var data=Base64.getEncoder().encodeToString(PhotoPostApiTests.png(8));
+    var request=new PhotoPostRequest(UUID.randomUUID(),owner,data,"secret");
+    var tx=new TransactionTemplate(manager);
+    tx.executeWithoutResult(status->{
+      photos.publish(request,"Bearer owner");
+      verifyNoInteractions(producer);
+      status.setRollbackOnly();
+    });
+    verifyNoInteractions(producer);
+    photos.publish(request,"Bearer owner");
+    photos.publish(request,"Bearer owner");
+    assertCreated(request.requestId());
+  }
+
+  @Test void momentEmitsOnlyOnceOnActivationAndRemainsPrivate() throws Exception {
+    var id=(UUID)moments.create("Bearer owner",new MomentRequest("private",List.of(),Instant.now(),null,null)).get("id");
+    verifyNoInteractions(producer);
+    var bytes=PhotoPostApiTests.png(8);
+    moments.upload("Bearer owner",id,bytes,"image/png");
+    moments.upload("Bearer owner",id,bytes,"image/png");
+    assertCreated(id);
+    mvc.perform(get("/posts/{id}/chat-reference",id).header("Authorization","Bearer friend")).andExpect(status().isNotFound());
+  }
+
+  private void assertCreated(UUID id) {
+    ArgumentCaptor<ProducerRecord<String,String>> record=ArgumentCaptor.captor();
+    verify(producer).send(record.capture(),any());
+    var message=record.getValue();
+    assertThat(message.topic()).isEqualTo("post.events");
+    assertThat(new String(message.headers().lastHeader("eventType").value(),java.nio.charset.StandardCharsets.UTF_8)).isEqualTo("post.created");
+    var event=JsonMapper.builder().build().readTree(message.value());
+    assertThat(event.propertyNames()).containsExactlyInAnyOrder("eventId","postId","ownerId","createdAt");
+    assertThat(event.path("postId").asText()).isEqualTo(id.toString());
+    assertThat(event.path("ownerId").asText()).isEqualTo(owner.toString());
+    UUID.fromString(event.path("eventId").asText());
+    Instant.parse(event.path("createdAt").asText());
+  }
+
   @Test void privateGalleryCannotLeakThroughMediaFeedReactionsOrSearch() throws Exception {
     UUID id=privatePhoto("Coffee Hanoi");
     mvc.perform(get("/posts/media/{id}",id)).andExpect(status().isUnauthorized());

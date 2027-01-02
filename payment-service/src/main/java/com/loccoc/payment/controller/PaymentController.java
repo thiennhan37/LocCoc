@@ -5,32 +5,57 @@ import com.loccoc.payment.model.dto.CheckoutResponse;
 import com.loccoc.payment.model.dto.CreateCheckoutRequest;
 import com.loccoc.payment.model.dto.PaymentTransactionResponse;
 import com.loccoc.payment.security.PaymentSecurity;
+import com.loccoc.payment.service.BillingIdentity;
 import com.loccoc.payment.service.PayOSPaymentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Optional;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/payments")
 @RequiredArgsConstructor
 public class PaymentController {
-
     private final PayOSPaymentService paymentService;
+    private final BillingIdentity identity;
 
     @PostMapping("/create-checkout")
     public ResponseEntity<ApiResponse<CheckoutResponse>> createCheckout(
-            @RequestHeader(value = "x-user-id") String userId,
-            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestHeader(value = "Authorization", required = false) String bearer,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateCheckoutRequest request) {
-        CheckoutResponse response = paymentService.createCheckout(userId, request.getTierId(), idempotencyKey);
-        return ResponseEntity.ok(ApiResponse.ok(response, "Checkout link created successfully"));
+        String userId = identity.requireAccount(bearer).id();
+        String effectiveIdempotencyKey = idempotencyKey == null || idempotencyKey.isBlank()
+                ? UUID.randomUUID().toString()
+                : idempotencyKey;
+        CheckoutResponse response = paymentService.createCheckout(
+                userId,
+                request.getTierId(),
+                effectiveIdempotencyKey
+        );
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.ok(response, "Checkout link created successfully"));
+    }
+
+    @GetMapping("/current")
+    public ResponseEntity<ApiResponse<CheckoutResponse>> current(
+            @RequestHeader(value = "Authorization", required = false) String bearer) {
+        CheckoutResponse order = paymentService.current(identity.requireAccount(bearer).id()).orElse(null);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(order));
+    }
+
+    @GetMapping(value = {"/success", "/cancel"}, produces = MediaType.TEXT_PLAIN_VALUE)
+    public String returnToApp() {
+        return "Quay lại ứng dụng LocCoc để kiểm tra trạng thái giao dịch.";
     }
 
     @GetMapping("/{orderCode}")
@@ -40,13 +65,12 @@ public class PaymentController {
             @RequestHeader(value = "x-user-role", required = false) String userRole,
             @RequestHeader(value = "x-user-roles", required = false) String userRoles,
             @RequestParam(defaultValue = "false") boolean verifyProvider) {
-        Optional<PaymentTransactionResponse> payment =
-                paymentService.getPayment(
-                        orderCode,
-                        userId,
-                        PaymentSecurity.hasAdminRole(userRole, userRoles),
-                        verifyProvider
-                );
+        Optional<PaymentTransactionResponse> payment = paymentService.getPayment(
+                orderCode,
+                userId,
+                PaymentSecurity.hasAdminRole(userRole, userRoles),
+                verifyProvider
+        );
         return payment
                 .map(response -> ResponseEntity.ok(ApiResponse.ok(response)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)

@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/lc_tokens.dart';
+import '../../../core/theme/phosphor_icons.dart';
+import '../../../core/widgets/custom_text_field.dart';
+import '../../../core/widgets/lc_widgets.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../../auth/domain/models/account_security.dart';
 import '../../auth/domain/password_policy.dart';
@@ -80,103 +84,178 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     }
   }
 
+  Widget _rule(LcTokens t, bool? ok, String text) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Icon(
+          ok == true
+              ? PhosphorIconsFill.checkCircle
+              : PhosphorIconsRegular.circle,
+          size: 18,
+          color: ok == true ? t.success : t.text3,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: LcType.label.copyWith(color: ok == true ? t.text : t.text2),
+          ),
+        ),
+      ],
+    ),
+  );
+
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: Scaffold(
-      appBar: AppBar(title: const Text('Đổi mật khẩu')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    final locked = busy || uncertain || completed;
+    final value = next.text;
+    final email = widget.account.session.user.email;
+    final policy = value.isEmpty
+        ? null
+        : newPasswordError(value, email, minimumLength: 0);
+    final lengthOk = value.isEmpty
+        ? null
+        : value.length >= 10 && value.length <= 128;
+    final commonOk = value.isEmpty
+        ? null
+        : policy != 'Mật khẩu này quá phổ biến. Hãy chọn mật khẩu khác.';
+    final emailOk = value.isEmpty
+        ? null
+        : policy != 'Mật khẩu không được trùng email hoặc phần tên trước @.';
+    return PopScope(
+      canPop: !busy,
+      child: Scaffold(
+        backgroundColor: t.bg,
+        appBar: const LcTopBar(title: 'Đổi mật khẩu'),
+        body: Form(
           key: form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Đổi mật khẩu sẽ đăng xuất các phiên cũ trên mọi thiết bị. Thiết bị này tiếp tục bằng phiên mới nếu thao tác thành công.',
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Nếu chỉ dùng Google và chưa từng có mật khẩu, hãy tiếp tục đăng nhập Google. Chức năng đặt mật khẩu đầu tiên chưa được hỗ trợ.',
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Mật khẩu mới cần 10–128 ký tự, không trùng email hoặc tên trước @, không dùng mật khẩu phổ biến. Máy chủ có thể từ chối thêm các mật khẩu trong danh sách bảo vệ.',
-              ),
-              const SizedBox(height: 24),
-              TextFormField(
-                key: const Key('current_password'),
-                controller: current,
-                obscureText: true,
-                enabled: !busy && !uncertain && !completed,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: const InputDecoration(
-                  labelText: 'Mật khẩu hiện tại',
+          child: LcPinnedFooterScroll(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CustomTextField(
+                  key: const Key('current_password'),
+                  label: 'Mật khẩu hiện tại',
+                  hint: 'Nhập mật khẩu hiện tại',
+                  controller: current,
+                  isPassword: true,
+                  prefixIcon: PhosphorIconsRegular.lockSimple,
+                  enabled: !locked,
+                  validator: (v) => v == null || v.isEmpty
+                      ? 'Hãy nhập mật khẩu hiện tại'
+                      : v.length > 128
+                      ? 'Mật khẩu hiện tại tối đa 128 ký tự'
+                      : null,
                 ),
-                validator: (v) => v == null || v.isEmpty || v.length > 128
-                    ? 'Nhập mật khẩu hiện tại (1–128 ký tự).'
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                key: const Key('new_password'),
-                controller: next,
-                obscureText: true,
-                enabled: !busy && !uncertain && !completed,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: const InputDecoration(labelText: 'Mật khẩu mới'),
-                validator: (v) => newPasswordError(
-                  v ?? '',
-                  widget.account.session.user.email,
+                const SizedBox(height: 16),
+                CustomTextField(
+                  key: const Key('new_password'),
+                  label: 'Mật khẩu mới',
+                  hint: 'Từ 10 đến 128 ký tự',
+                  controller: next,
+                  isPassword: true,
+                  prefixIcon: PhosphorIconsRegular.lockSimple,
+                  enabled: !locked,
+                  onChanged: (_) => setState(() {}),
+                  validator: (v) {
+                    final text = v ?? '';
+                    if (text.length < 10 || text.length > 128) {
+                      return 'Cần từ 10 đến 128 ký tự, hiện có ${text.length}';
+                    }
+                    return newPasswordError(text, email);
+                  },
                 ),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                key: const Key('confirm_new_password'),
-                controller: confirm,
-                obscureText: true,
-                enabled: !busy && !uncertain && !completed,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: const InputDecoration(
-                  labelText: 'Nhập lại mật khẩu mới',
+                const SizedBox(height: 16),
+                CustomTextField(
+                  key: const Key('confirm_new_password'),
+                  label: 'Nhập lại mật khẩu mới',
+                  hint: 'Nhập lại mật khẩu mới',
+                  controller: confirm,
+                  isPassword: true,
+                  prefixIcon: PhosphorIconsRegular.lockSimple,
+                  enabled: !locked,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => save(),
+                  validator: (v) => v != next.text || (v ?? '').isEmpty
+                      ? 'Mật khẩu nhập lại chưa khớp.'
+                      : null,
                 ),
-                validator: (v) => v != next.text || (v ?? '').isEmpty
-                    ? 'Mật khẩu nhập lại chưa khớp.'
-                    : null,
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(error!),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.surface2,
+                    borderRadius: BorderRadius.circular(LcTokens.rControl),
+                  ),
+                  child: Column(
+                    children: [
+                      _rule(t, lengthOk, 'Dài 10–128 ký tự'),
+                      _rule(t, emailOk, 'Không trùng email hoặc tên trước @'),
+                      _rule(t, commonOk, 'Không dùng mật khẩu phổ biến'),
+                    ],
+                  ),
                 ),
-              FilledButton(
-                key: const Key('submit_change_password'),
-                onPressed: busy || uncertain || completed ? null : save,
-                child: Text(busy ? 'Đang đổi mật khẩu…' : 'Đổi mật khẩu'),
-              ),
-              if (uncertain)
-                OutlinedButton(
-                  key: const Key('password_reauthenticate'),
-                  onPressed: busy
-                      ? null
-                      : () async {
-                          setState(() => busy = true);
-                          try {
-                            await widget.account.reauthenticate();
-                          } catch (_) {
-                          } finally {
-                            if (mounted) setState(() => busy = false);
-                          }
-                        },
-                  child: const Text('Đăng nhập lại'),
+                const SizedBox(height: 12),
+                Text(
+                  'Đổi mật khẩu sẽ đăng xuất các thiết bị khác. Nếu chỉ dùng '
+                  'Google, bạn chưa thể đặt mật khẩu đầu tiên tại đây.',
+                  style: LcType.caption.copyWith(color: t.text2),
                 ),
-            ],
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  LcNotice(
+                    tone: completed ? LcTone.success : LcTone.danger,
+                    icon: completed
+                        ? PhosphorIconsFill.checkCircle
+                        : PhosphorIconsFill.warningCircle,
+                    message: error!,
+                  ),
+                ],
+              ],
+            ),
+            footer: Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LcButton(
+                    key: const Key('submit_change_password'),
+                    label: busy ? 'Đang đổi mật khẩu…' : 'Đổi mật khẩu',
+                    loading: busy && !uncertain,
+                    onPressed: locked ? null : save,
+                  ),
+                  if (uncertain) ...[
+                    const SizedBox(height: 10),
+                    LcButton(
+                      key: const Key('password_reauthenticate'),
+                      label: 'Đăng nhập lại',
+                      kind: LcButtonKind.neutral,
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              setState(() => busy = true);
+                              try {
+                                await widget.account.reauthenticate();
+                              } catch (_) {
+                              } finally {
+                                if (mounted) setState(() => busy = false);
+                              }
+                            },
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -313,7 +313,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Xem thêm'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xem hồ sơ').first);
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xem hồ sơ'));
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -372,12 +374,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(QrImageView), findsOneWidget);
-    expect(find.text('Sao chép liên kết'), findsOneWidget);
+    expect(find.text('Sao chép'), findsOneWidget);
     expect(
       find.textContaining('https://loccoc.bus-ticket.xyz/alice'),
       findsOneWidget,
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Tìm bạn'));
+    await tester.ensureVisible(find.text('Tìm bạn bằng tên'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tìm bạn bằng tên'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('friend-search')), findsOneWidget);
   });
@@ -439,9 +443,7 @@ void main() {
     await tester.tap(find.byKey(const Key('privacy_mutual')));
     await tester.pumpAndSettle();
     expect(
-      tester
-          .widget<SwitchListTile>(find.byKey(const Key('privacy_mutual')))
-          .value,
+      tester.widget<Switch>(find.byKey(const Key('privacy_mutual'))).value,
       isTrue,
     );
     expect(
@@ -545,7 +547,7 @@ void main() {
     expect(find.widgetWithText(ChoiceChip, 'Tìm bạn'), findsNothing);
     expect(find.widgetWithText(ChoiceChip, 'Đã chặn'), findsNothing);
     expect(find.byKey(const Key('friends_privacy_button')), findsNothing);
-    for (final label in const ['Lời mời đến', 'Đã gửi', 'Bạn bè', 'Gợi ý']) {
+    for (final label in const ['Lời mời', 'Đã gửi', 'Bạn bè', 'Gợi ý']) {
       expect(find.widgetWithText(ChoiceChip, label), findsOneWidget);
     }
     await tester.ensureVisible(find.text('Gợi ý'));
@@ -632,16 +634,12 @@ void main() {
       ]);
       expect(
         tester
-            .widget<SwitchListTile>(
-              find.byKey(const Key('privacy_recommendable')),
-            )
+            .widget<Switch>(find.byKey(const Key('privacy_recommendable')))
             .value,
         isFalse,
       );
       expect(
-        tester
-            .widget<SwitchListTile>(find.byKey(const Key('privacy_mutual')))
-            .value,
+        tester.widget<Switch>(find.byKey(const Key('privacy_mutual'))).value,
         isFalse,
       );
 
@@ -654,7 +652,7 @@ void main() {
       expect(find.byType(ChoiceChip), findsNothing);
       for (final label in const [
         'Tìm bạn',
-        'Lời mời đến',
+        'Lời mời',
         'Đã gửi',
         'Bạn bè',
         'Gợi ý',
@@ -706,7 +704,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chặn'));
       await tester.pumpAndSettle();
-      expect(find.text('Chặn người dùng?'), findsOneWidget);
+      expect(find.text('Chặn Name an?'), findsOneWidget);
       await tester.tap(find.text('Quay lại'));
       await tester.pumpAndSettle();
       expect(blocks, isEmpty);
@@ -715,7 +713,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chặn'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xác nhận'));
+      await tester.tap(find.byKey(const Key('confirm_social_action')));
       await tester.pumpAndSettle();
       expect(blocks, ['an']);
       expect(find.text('@an'), findsNothing);
@@ -726,14 +724,14 @@ void main() {
       expect(find.text('@blocked_user'), findsOneWidget);
       await tester.tap(find.text('Bỏ chặn'));
       await tester.pumpAndSettle();
-      expect(find.text('Bỏ chặn người dùng?'), findsOneWidget);
+      expect(find.text('Bỏ chặn Name blocked_user?'), findsOneWidget);
       await tester.tap(find.text('Quay lại'));
       await tester.pumpAndSettle();
       expect(unblocks, isEmpty);
 
       await tester.tap(find.text('Bỏ chặn'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xác nhận'));
+      await tester.tap(find.byKey(const Key('confirm_social_action')));
       await tester.pumpAndSettle();
       expect(unblocks, ['blocked_user']);
       expect(find.text('@blocked_user'), findsNothing);
@@ -824,7 +822,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Xem hồ sơ').first);
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xem hồ sơ'));
       await tester.pumpAndSettle();
       expect(find.byType(UsernameProfileScreen), findsOneWidget);
 
@@ -832,7 +832,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('profile_unfriend_action')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xác nhận'));
+      await tester.tap(find.byKey(const Key('confirm_social_action')));
       await tester.pumpAndSettle();
       expect(anFriends, isFalse);
       expect(find.text('Kết bạn'), findsOneWidget);
@@ -841,7 +841,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('profile_block_action')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xác nhận'));
+      await tester.tap(find.byKey(const Key('confirm_social_action')));
       await tester.pumpAndSettle();
       expect(anBlocked, isTrue);
       expect(find.byType(UsernameProfileScreen), findsNothing);

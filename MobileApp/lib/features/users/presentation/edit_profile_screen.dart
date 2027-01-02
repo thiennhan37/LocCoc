@@ -3,6 +3,9 @@ import '../../../core/utils/avatar_url.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../core/widgets/full_screen_image_viewer.dart';
 import 'package:flutter/material.dart';
+import '../../../core/widgets/lc_widgets.dart';
+import '../../../core/theme/phosphor_icons.dart';
+import '../../../core/theme/lc_tokens.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../data/user_api_client.dart';
 import 'profile_media_screen.dart';
@@ -28,6 +31,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String? _error;
   DateTime? _nextChange;
   Map<String, dynamic> _profile = {};
+  bool _showAvatarUrl = false;
 
   @override
   void initState() {
@@ -120,144 +124,267 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         '${two(local.hour)}:${two(local.minute)}';
   }
 
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
-    child: Scaffold(
-      appBar: AppBar(title: const Text('Chỉnh sửa hồ sơ')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Form(
-                key: _form,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Bạn được đổi tên hiển thị mỗi 30 ngày. Đặt tên lần đầu và lưu tên hiện tại không tính lượt.',
-                    ),
-                    if (_nextChange != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        'Thời điểm được đổi tên tiếp theo: ${_dateLabel(_nextChange!)}',
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-                    Center(
-                      child: UserAvatar(
-                        avatarUrl: _avatar.text,
-                        displayName: _name.text,
-                        size: 80,
-                        onTap: () {
-                          FullScreenImageViewer.open(
-                            context,
-                            imageUrl: _avatar.text,
-                            title: 'Ảnh đại diện',
-                            subtitle: _name.text,
-                            emptyMessage: 'Chưa có ảnh đại diện để xem.',
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    UserCover(
-                      coverUrl: _profile['coverUrl'] as String?,
-                      onTap: () {
-                        FullScreenImageViewer.open(
-                          context,
-                          imageUrl: _profile['coverUrl'] as String?,
-                          title: 'Ảnh bìa',
-                          subtitle: _name.text,
-                          emptyMessage: 'Chưa có ảnh bìa để xem.',
-                        );
-                      },
-                    ),
-                    OutlinedButton(
-                      key: const Key('edit_avatar_media'),
-                      onPressed: _saving || !_loaded
-                          ? null
-                          : () => _editMedia('avatar'),
-                      child: const Text('Đổi hoặc gỡ ảnh đại diện'),
-                    ),
-                    OutlinedButton(
-                      key: const Key('edit_cover_media'),
-                      onPressed: _saving || !_loaded
-                          ? null
-                          : () => _editMedia('cover'),
-                      child: const Text('Đổi hoặc gỡ ảnh bìa'),
-                    ),
-                    const Text(
-                      'Thao tác ảnh được lưu riêng khi bạn xác nhận. Tên hiển thị chỉ thay đổi khi bấm Lưu hồ sơ.',
-                    ),
-                    const SizedBox(height: 20),
-                    TextFormField(
-                      key: const Key('edit_display_name'),
-                      controller: _name,
-                      enabled: !_saving,
-                      maxLength: 255,
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Tên hiển thị',
-                      ),
-                      validator: (value) =>
-                          (value == null || value.trim().isEmpty) &&
-                              !(_originalName.isEmpty &&
-                                  _avatar.text.trim() != _originalAvatar)
-                          ? 'Vui lòng nhập tên hiển thị.'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      key: const Key('edit_profile_avatar_url'),
-                      controller: _avatar,
-                      enabled: !_saving,
-                      maxLength: 1024,
-                      keyboardType: TextInputType.url,
-                      autocorrect: false,
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Liên kết ảnh đại diện',
-                        helperText:
-                            'Dùng URL HTTPS từ nguồn ảnh được máy chủ cho phép. Để trống để dùng chữ cái đầu.',
-                      ),
-                      validator: (value) =>
-                          (value ?? '').trim() == _originalAvatar ||
-                              (value ?? '').trim().isEmpty ||
-                              avatarUri(value, allowHttp: kDebugMode) != null
-                          ? null
-                          : 'Hãy nhập URL ảnh HTTPS hợp lệ.',
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Số điện thoại tài khoản: ${_phone?.trim().isNotEmpty == true ? _phone : 'Chưa có'}',
-                    ),
-                    const Text(
-                      'Số điện thoại thuộc thông tin tài khoản. Chức năng sửa số chưa được hỗ trợ tại đây.',
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _saving ? null : _load,
-                        child: const Text('Tải lại hồ sơ'),
-                      ),
-                    ],
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      key: const Key('save_display_name'),
-                      onPressed: _saving || !_loaded ? null : _save,
-                      child: Text(_saving ? 'Đang lưu…' : 'Lưu hồ sơ'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+  Widget _fieldLabel(LcTokens t, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text,
+      style: LcType.label.copyWith(color: t.text, fontWeight: FontWeight.w700),
     ),
   );
+
+  Widget _hint(LcTokens t, IconData icon, String text) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 14, color: t.text2),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(text, style: LcType.caption.copyWith(color: t.text2)),
+        ),
+      ],
+    ),
+  );
+
+  Widget _header(LcTokens t) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 52),
+        child: UserCover(
+          coverUrl: _profile['coverUrl'] as String?,
+          onTap: () => FullScreenImageViewer.open(
+            context,
+            imageUrl: _profile['coverUrl'] as String?,
+            title: 'Ảnh bìa',
+            subtitle: _name.text,
+            emptyMessage: 'Chưa có ảnh bìa để xem.',
+          ),
+        ),
+      ),
+      Positioned(
+        right: 12,
+        top: 12,
+        child: LcCircleButton(
+          key: const Key('edit_cover_media'),
+          tooltip: 'Đổi hoặc gỡ ảnh bìa',
+          icon: PhosphorIconsRegular.camera,
+          size: 38,
+          background: Colors.black.withValues(alpha: .4),
+          foreground: Colors.white,
+          onPressed: _saving || !_loaded ? null : () => _editMedia('cover'),
+        ),
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        child: Center(
+          child: SizedBox(
+            width: 104,
+            height: 104,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: t.bg, width: 4),
+                  ),
+                  child: UserAvatar(
+                    avatarUrl: _avatar.text,
+                    displayName: _name.text,
+                    size: 96,
+                    onTap: () => FullScreenImageViewer.open(
+                      context,
+                      imageUrl: _avatar.text,
+                      title: 'Ảnh đại diện',
+                      subtitle: _name.text,
+                      emptyMessage: 'Chưa có ảnh đại diện để xem.',
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: 2,
+                  child: LcCircleButton(
+                    key: const Key('edit_avatar_media'),
+                    tooltip: 'Đổi hoặc gỡ ảnh đại diện',
+                    icon: PhosphorIconsFill.camera,
+                    size: 34,
+                    background: t.accent,
+                    foreground: t.onAccent,
+                    onPressed: _saving || !_loaded
+                        ? null
+                        : () => _editMedia('avatar'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    final username = _profile['username'] as String?;
+    final phone = _phone?.trim().isNotEmpty == true ? _phone! : 'Chưa có';
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        backgroundColor: t.bg,
+        appBar: const LcTopBar(title: 'Chỉnh sửa hồ sơ'),
+        body: _loading
+            ? Center(child: CircularProgressIndicator(color: t.accent))
+            : Form(
+                key: _form,
+                child: LcPinnedFooterScroll(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  body: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _header(t),
+                      const SizedBox(height: 20),
+                      _fieldLabel(t, 'Tên hiển thị'),
+                      TextFormField(
+                        key: const Key('edit_display_name'),
+                        controller: _name,
+                        enabled: !_saving,
+                        maxLength: 255,
+                        style: LcType.body.copyWith(color: t.text),
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          hintText: 'Tên bạn bè sẽ thấy',
+                          counterText: '',
+                        ),
+                        validator: (value) =>
+                            (value == null || value.trim().isEmpty) &&
+                                !(_originalName.isEmpty &&
+                                    _avatar.text.trim() != _originalAvatar)
+                            ? 'Vui lòng nhập tên hiển thị.'
+                            : null,
+                      ),
+                      _hint(
+                        t,
+                        PhosphorIconsRegular.info,
+                        _nextChange == null
+                            ? 'Đổi được một lần mỗi 30 ngày. Đặt tên lần đầu không tính lượt.'
+                            : 'Thời điểm được đổi tên tiếp theo: ${_dateLabel(_nextChange!)}',
+                      ),
+                      if (username != null && username.isNotEmpty) ...[
+                        const SizedBox(height: 18),
+                        _fieldLabel(t, 'Username'),
+                        TextFormField(
+                          key: ValueKey('username-$username'),
+                          initialValue: '@$username',
+                          enabled: false,
+                          style: LcType.body.copyWith(color: t.text2),
+                          decoration: InputDecoration(
+                            suffixIcon: Icon(
+                              PhosphorIconsRegular.lock,
+                              size: 18,
+                              color: t.text3,
+                            ),
+                          ),
+                        ),
+                        _hint(
+                          t,
+                          PhosphorIconsRegular.info,
+                          'Username không thể thay đổi',
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      LcListCard(
+                        children: [
+                          LcListRow(
+                            icon: PhosphorIconsRegular.link,
+                            title: 'Dùng liên kết ảnh đại diện',
+                            subtitle: 'Dán địa chỉ HTTPS',
+                            trailing: Icon(
+                              _showAvatarUrl
+                                  ? PhosphorIconsBold.caretUp
+                                  : PhosphorIconsBold.caretDown,
+                              size: 18,
+                              color: t.text3,
+                            ),
+                            onTap: () => setState(
+                              () => _showAvatarUrl = !_showAvatarUrl,
+                            ),
+                          ),
+                          LcListRow(
+                            icon: PhosphorIconsRegular.phone,
+                            title: 'Số điện thoại',
+                            subtitle: phone,
+                            trailing: const LcStatusPill(
+                              label: 'Sắp có',
+                              tone: LcTone.neutral,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_showAvatarUrl) ...[
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          key: const Key('edit_profile_avatar_url'),
+                          controller: _avatar,
+                          enabled: !_saving,
+                          maxLength: 1024,
+                          keyboardType: TextInputType.url,
+                          autocorrect: false,
+                          style: LcType.body.copyWith(color: t.text),
+                          onChanged: (_) => setState(() {}),
+                          decoration: const InputDecoration(
+                            hintText: 'https://…',
+                            prefixIcon: Icon(PhosphorIconsRegular.link),
+                            counterText: '',
+                            helperText: 'Để trống để dùng chữ cái đầu của tên.',
+                          ),
+                          validator: (value) =>
+                              (value ?? '').trim() == _originalAvatar ||
+                                  (value ?? '').trim().isEmpty ||
+                                  avatarUri(value, allowHttp: kDebugMode) !=
+                                      null
+                              ? null
+                              : 'Hãy nhập URL ảnh HTTPS hợp lệ.',
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Text(
+                        'Ảnh được lưu ngay khi bạn xác nhận ảnh mới.',
+                        textAlign: TextAlign.center,
+                        style: LcType.caption.copyWith(color: t.text2),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        LcNotice(
+                          tone: LcTone.danger,
+                          icon: PhosphorIconsFill.warningCircle,
+                          message: _error!,
+                          actions: [
+                            TextButton(
+                              onPressed: _saving ? null : _load,
+                              child: const Text('Tải lại hồ sơ'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                  footer: Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: LcButton(
+                      key: const Key('save_display_name'),
+                      label: _saving ? 'Đang lưu…' : 'Lưu hồ sơ',
+                      loading: _saving,
+                      onPressed: _saving || !_loaded ? null : _save,
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
 }

@@ -11,7 +11,7 @@ void main() {
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Mật khẩu'), findsOneWidget);
     expect(find.text('Đăng ký'), findsOneWidget);
-    expect(find.text('HOẶC'), findsOneWidget);
+    expect(find.text('hoặc'), findsOneWidget);
     expect(find.text('Đăng nhập với Google'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(2));
   });
@@ -25,7 +25,8 @@ void main() {
     await tester.pump();
 
     // Both email and password fields report required
-    expect(find.text('Trường này không được để trống'), findsNWidgets(2));
+    expect(find.text('Hãy nhập email của bạn'), findsOneWidget);
+    expect(find.text('Hãy nhập mật khẩu'), findsOneWidget);
 
     // A phone number is not a LoginDto email.
     await tester.enterText(find.byType(TextFormField).first, '0901234567');
@@ -47,7 +48,7 @@ void main() {
     await tester.pumpWidget(const LocCocApp());
     await tester.pumpAndSettle();
 
-    final demoButton = find.text('Khám phá ngay (Tài khoản thử nghiệm)');
+    final demoButton = find.text('Khám phá bằng tài khoản thử');
     expect(demoButton, findsOneWidget);
     await tester.ensureVisible(demoButton);
     await tester.tap(demoButton);
@@ -84,7 +85,10 @@ void main() {
 
     expect(find.text('Vào Demo'), findsNothing);
     expect(find.byType(HomeScreen), findsNothing);
-    final demo = find.text('Khám phá ngay (Tài khoản thử nghiệm)');
+    // The error snack bar sits over the pinned demo button until it times out.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    final demo = find.text('Khám phá bằng tài khoản thử');
     await tester.ensureVisible(demo);
     await tester.tap(demo);
     await tester.pumpAndSettle();

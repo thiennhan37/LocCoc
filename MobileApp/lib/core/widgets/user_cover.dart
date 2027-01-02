@@ -1,7 +1,8 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../theme/phosphor_icons.dart';
 import '../utils/avatar_url.dart';
-import '../constants/app_colors.dart';
 
 class UserCover extends StatelessWidget {
   final String? coverUrl;
@@ -12,18 +13,18 @@ class UserCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uri = avatarUri(coverUrl, allowHttp: kDebugMode);
-    const fallback = DecoratedBox(
+    final fallback = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColors.primarySoft, AppColors.coralLight],
+          colors: [context.lc.accentSoft, context.lc.accentSoft],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
       ),
       child: Center(
         child: Icon(
-          Icons.landscape_outlined,
-          color: AppColors.primaryDark,
+          PhosphorIconsRegular.mountains,
+          color: context.lc.accent,
           size: 36,
         ),
       ),
@@ -36,7 +37,7 @@ class UserCover extends StatelessWidget {
         child: AspectRatio(
           aspectRatio: 3,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(LcTokens.rCard),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final width =
@@ -68,10 +69,7 @@ class UserCover extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: content,
-      ),
+      child: MouseRegion(cursor: SystemMouseCursors.click, child: content),
     );
   }
 }

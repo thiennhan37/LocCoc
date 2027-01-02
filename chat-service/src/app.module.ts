@@ -10,13 +10,14 @@ import { ChatPolicy } from './chat/chat.policy.js';
 import { ChatRepository } from './chat/chat.repository.js';
 import { ChatService } from './chat/chat.service.js';
 import { CHAT_EVENTS } from './chat/chat.types.js';
+import { PostEvents } from './realtime/post-events.js';
 import { ChatSocketService } from './realtime/chat-socket.service.js';
 import { HealthController } from './health.controller.js';
 
 @Module({
   imports: [ConfigModule.forRoot({ isGlobal: true, envFilePath: chatEnvPath, validate: validateChatEnvironment }), ChatDatabaseModule],
   controllers: [HealthController, ChatController],
-  providers: [AccountAuthorityClient, ChatPolicy, ChatRepository, ChatService, ChatSocketService,
+  providers: [AccountAuthorityClient, ChatPolicy, ChatRepository, ChatService, ChatSocketService, PostEvents,
     { provide: CHAT_EVENTS, useExisting: ChatSocketService }, { provide: APP_GUARD, useClass: ChatGuard }],
 })
 export class AppModule {}

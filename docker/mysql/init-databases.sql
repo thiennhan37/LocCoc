@@ -1,4 +1,6 @@
 -- MySQL Init Script for LocCoc Admin & Payment Services
+SET NAMES utf8mb4;
+
 CREATE DATABASE IF NOT EXISTS `admin_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE DATABASE IF NOT EXISTS `payment_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -41,6 +43,14 @@ CREATE TABLE IF NOT EXISTS `subscription_user_locks` (
     `user_id` VARCHAR(36) NOT NULL PRIMARY KEY
 );
 
+CREATE TABLE IF NOT EXISTS `payment_checkout_user_locks` (
+    `user_id` VARCHAR(36) NOT NULL PRIMARY KEY
+);
+
+CREATE TABLE IF NOT EXISTS `billing_accounts` (
+    `account_id` VARCHAR(36) PRIMARY KEY
+);
+
 CREATE TABLE IF NOT EXISTS `payment_transactions` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `order_code` BIGINT NOT NULL UNIQUE,
@@ -50,8 +60,10 @@ CREATE TABLE IF NOT EXISTS `payment_transactions` (
     `amount` DECIMAL(12, 2) NOT NULL,
     `provider` VARCHAR(30) NOT NULL DEFAULT 'PAYOS',
     `payment_reference` VARCHAR(100) NULL,
+    `payment_link_id` VARCHAR(100) NULL,
     `checkout_url` VARCHAR(1000) NULL,
     `qr_code` TEXT NULL,
+    `duration_days` INT NULL,
     `status` VARCHAR(30) NOT NULL,
     `expires_at` TIMESTAMP NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -60,6 +72,26 @@ CREATE TABLE IF NOT EXISTS `payment_transactions` (
     INDEX `idx_user_id` (`user_id`),
     INDEX `idx_payment_user_created_at` (`user_id`, `created_at`),
     INDEX `idx_payment_status_expires_at` (`status`, `expires_at`)
+);
+
+CREATE TABLE IF NOT EXISTS `payment_checkout_attempts` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `user_id` VARCHAR(36) NOT NULL,
+    `idempotency_key` VARCHAR(100) NOT NULL,
+    `transaction_id` BIGINT NOT NULL,
+    UNIQUE KEY `uk_payment_checkout_attempt_user_key` (`user_id`, `idempotency_key`),
+    INDEX `idx_payment_checkout_attempt_transaction` (`transaction_id`)
+);
+
+CREATE TABLE IF NOT EXISTS `payment_outbox_events` (
+    `event_id` VARCHAR(36) NOT NULL PRIMARY KEY,
+    `topic` VARCHAR(249) NOT NULL,
+    `event_key` VARCHAR(249) NOT NULL,
+    `payload` LONGTEXT NOT NULL,
+    `created_at` TIMESTAMP NOT NULL,
+    `delivered_at` TIMESTAMP NULL,
+    `attempts` INT NOT NULL,
+    INDEX `idx_payment_outbox_delivery` (`delivered_at`, `created_at`)
 );
 
 CREATE TABLE IF NOT EXISTS `payment_order_code_sequence` (

@@ -1,8 +1,11 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
-import '../../../../core/widgets/custom_button.dart';
+import '../../../../core/theme/phosphor_icons.dart';
+import '../../../../core/widgets/lc_widgets.dart';
+import '../../../../core/widgets/user_avatar.dart';
+import '../../data/services/account_vault.dart';
 import '../../../../core/widgets/custom_text_field.dart';
 import '../../../home/presentation/screens/home_screen.dart';
 import '../../../users/presentation/profile_gate.dart';
@@ -21,12 +24,24 @@ class LoginForm extends StatefulWidget {
   final ValueChanged<AuthSession>? onLoginSuccess;
   final String initialEmail;
 
+  /// Re-login for a remembered account (design 08): shows the account card
+  /// instead of the email field.
+  final SavedAccount? savedAccount;
+  final VoidCallback? onChangeAccount;
+
+  /// When set, the form builds its own scroll view with this header on top
+  /// and the demo button pinned to the bottom of the screen.
+  final Widget? header;
+
   const LoginForm({
     super.key,
     this.googleAuthService,
     this.authApiClient,
     this.onLoginSuccess,
     this.initialEmail = '',
+    this.savedAccount,
+    this.onChangeAccount,
+    this.header,
   });
 
   @override
@@ -45,7 +60,8 @@ class _LoginFormState extends State<LoginForm> {
   @override
   void initState() {
     super.initState();
-    _identifierController.text = widget.initialEmail;
+    _identifierController.text =
+        widget.savedAccount?.email ?? widget.initialEmail;
   }
 
   late final GoogleAuthService _googleAuthService =
@@ -67,7 +83,7 @@ class _LoginFormState extends State<LoginForm> {
     _passwordController.clear();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: AppColors.success,
+        backgroundColor: context.lc.success,
         content: Text(
           message ??
               '${AppStrings.googleLoginSuccess} (${session.user.email ?? session.user.id})',
@@ -140,14 +156,17 @@ class _LoginFormState extends State<LoginForm> {
           break;
         case AuthFailure(:final message):
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(backgroundColor: AppColors.error, content: Text(message)),
+            SnackBar(
+              backgroundColor: context.lc.danger,
+              content: Text(message),
+            ),
           );
       }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: AppColors.error,
+          backgroundColor: context.lc.danger,
           content: const Text('Chưa thể đăng nhập. Vui lòng thử lại.'),
         ),
       );
@@ -174,14 +193,17 @@ class _LoginFormState extends State<LoginForm> {
           );
         case AuthFailure(:final message):
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(backgroundColor: AppColors.error, content: Text(message)),
+            SnackBar(
+              backgroundColor: context.lc.danger,
+              content: Text(message),
+            ),
           );
       }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: AppColors.error,
+          backgroundColor: context.lc.danger,
           content: const Text(AppStrings.googleLoginFailed),
         ),
       );
@@ -206,8 +228,8 @@ class _LoginFormState extends State<LoginForm> {
     _identifierController.text = email;
     _passwordController.clear();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        backgroundColor: AppColors.success,
+      SnackBar(
+        backgroundColor: context.lc.success,
         content: Text(
           'Xác thực email thành công! Đăng nhập bằng mật khẩu bạn vừa tạo.',
         ),
@@ -216,85 +238,135 @@ class _LoginFormState extends State<LoginForm> {
     _passwordFocusNode.requestFocus();
   }
 
+  Widget _accountCard(SavedAccount account) {
+    final t = context.lc;
+    final name = account.name ?? account.username ?? account.email;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(LcTokens.rCard),
+        border: Border.all(color: t.line),
+      ),
+      child: Row(
+        children: [
+          UserAvatar(avatarUrl: account.avatarUrl, displayName: name, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: LcType.bodyStrong.copyWith(color: t.text),
+                ),
+                if (name != account.email)
+                  Text(
+                    account.email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: LcType.caption.copyWith(color: t.text2),
+                  ),
+              ],
+            ),
+          ),
+          if (widget.onChangeAccount != null)
+            LcButton(
+              label: 'Đổi',
+              kind: LcButtonKind.tonal,
+              expand: false,
+              height: 36,
+              onPressed: _busy ? null : widget.onChangeAccount,
+            ),
+        ],
+      ),
+    );
+  }
+
+  bool get _busy => _isLoading || _isGoogleLoading;
+
   @override
   Widget build(BuildContext context) {
-    return Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final saved = widget.savedAccount;
+    final explore = LcButton(
+      label: 'Khám phá bằng tài khoản thử',
+      icon: PhosphorIconsRegular.compass,
+      kind: LcButtonKind.neutral,
+      onPressed: _busy ? null : _enterDemoSession,
+    );
+    final fields = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (saved != null)
+          _accountCard(saved)
+        else
           CustomTextField(
             label: 'Email',
             hint: 'Nhập email của bạn',
             controller: _identifierController,
             keyboardType: TextInputType.emailAddress,
-            prefixIcon: Icons.alternate_email_rounded,
+            autofillHints: const [AutofillHints.email],
+            prefixIcon: PhosphorIconsRegular.at,
             nextFocusNode: _passwordFocusNode,
             validator: (value) {
               final email = value?.trim() ?? '';
-              if (email.isEmpty) return AppStrings.requiredField;
+              if (email.isEmpty) return 'Hãy nhập email của bạn';
               if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
                 return 'Vui lòng nhập email hợp lệ.';
               }
               return null;
             },
           ),
-          const SizedBox(height: 16),
-          CustomTextField(
-            label: AppStrings.password,
-            hint: AppStrings.passwordHint,
-            controller: _passwordController,
-            isPassword: true,
-            prefixIcon: Icons.lock_outline_rounded,
-            focusNode: _passwordFocusNode,
-            textInputAction: TextInputAction.done,
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return AppStrings.requiredField;
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 24),
-          CustomButton(
-            text: AppStrings.loginButton,
-            isLoading: _isLoading,
-            onPressed: (_isLoading || _isGoogleLoading) ? null : _submit,
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: (_isLoading || _isGoogleLoading)
-                ? null
-                : _openRegistration,
-            child: const Text('Đăng ký'),
-          ),
-          const SizedBox(height: 24),
-          const AuthDivider(),
-          const SizedBox(height: 24),
-          GoogleSignInButton(
-            onPressed: (_isLoading || _isGoogleLoading)
-                ? null
-                : _handleGoogleSignIn,
-            isLoading: _isGoogleLoading,
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: TextButton(
-              onPressed: (_isLoading || _isGoogleLoading)
-                  ? null
-                  : _enterDemoSession,
-              child: const Text(
-                'Khám phá ngay (Tài khoản thử nghiệm)',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-          ),
-        ],
+        const SizedBox(height: 16),
+        CustomTextField(
+          label: AppStrings.password,
+          hint: saved != null
+              ? 'Nhập mật khẩu để tiếp tục'
+              : AppStrings.passwordHint,
+          controller: _passwordController,
+          isPassword: true,
+          autofillHints: const [AutofillHints.password],
+          prefixIcon: PhosphorIconsRegular.lockSimple,
+          focusNode: _passwordFocusNode,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+          validator: (value) =>
+              value == null || value.isEmpty ? 'Hãy nhập mật khẩu' : null,
+        ),
+        const SizedBox(height: 24),
+        LcButton(
+          label: AppStrings.loginButton,
+          loading: _isLoading,
+          onPressed: _busy ? null : _submit,
+        ),
+        const SizedBox(height: 12),
+        LcPromptLink(
+          prompt: 'Chưa có tài khoản?',
+          action: 'Đăng ký',
+          onPressed: _busy ? null : _openRegistration,
+        ),
+        const SizedBox(height: 16),
+        const AuthDivider(),
+        const SizedBox(height: 16),
+        GoogleSignInButton(
+          onPressed: _busy ? null : _handleGoogleSignIn,
+          isLoading: _isGoogleLoading,
+        ),
+        if (widget.header == null) ...[const SizedBox(height: 32), explore],
+      ],
+    );
+    final header = widget.header;
+    if (header == null) return Form(key: _formKey, child: fields);
+    return Form(
+      key: _formKey,
+      child: LcPinnedFooterScroll(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [header, fields],
+        ),
+        footer: explore,
       ),
     );
   }

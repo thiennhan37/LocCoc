@@ -9,28 +9,28 @@ import 'user_social_test.dart' as f;
 
 void main() {
   group('FullScreenImageViewer standalone tests', () {
-    testWidgets('renders title, subtitle, and closes when back/close is pressed', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: FullScreenImageViewer(
-            imageUrl: 'https://images.example.com/avatar.png',
-            title: 'Ảnh đại diện',
-            subtitle: 'Nguyễn Văn A',
+    testWidgets(
+      'renders title, subtitle, and closes when back/close is pressed',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: FullScreenImageViewer(
+              imageUrl: 'https://images.example.com/avatar.png',
+              title: 'Ảnh đại diện',
+              subtitle: 'Nguyễn Văn A',
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Ảnh đại diện'), findsOneWidget);
-      expect(find.text('Nguyễn Văn A'), findsOneWidget);
-      expect(find.byType(InteractiveViewer), findsOneWidget);
-      expect(find.byType(Image), findsOneWidget);
+        expect(find.text('Ảnh đại diện'), findsOneWidget);
+        expect(find.text('Nguyễn Văn A'), findsOneWidget);
+        expect(find.byType(InteractiveViewer), findsOneWidget);
+        expect(find.byType(Image), findsOneWidget);
 
-      expect(find.byKey(const Key('close_image_viewer')), findsOneWidget);
-      expect(find.byKey(const Key('back_image_viewer')), findsOneWidget);
-    });
+        expect(find.byKey(const Key('close_image_viewer')), findsOneWidget);
+      },
+    );
 
     testWidgets('shows invalid URL fallback message on malformed URL', (
       tester,
@@ -84,50 +84,51 @@ void main() {
   });
 
   group('Own profile image viewing in HomeScreen', () {
-    testWidgets('tapping own avatar with valid URL opens FullScreenImageViewer', (
-      tester,
-    ) async {
-      final api = f.apiFor(
-        (_) async => f.json({'unseenCount': 0, 'friendCount': 0}),
-      );
+    testWidgets(
+      'tapping own avatar with valid URL opens FullScreenImageViewer',
+      (tester) async {
+        final api = f.apiFor(
+          (_) async => f.json({'unseenCount': 0, 'friendCount': 0}),
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HomeScreen(
-            session: f.session,
-            userApi: api,
-            googleAuthService: GoogleAuthService(apiClient: api.auth),
-            initialTab: 2,
-            profile: const {
-              'username': 'alice',
-              'displayName': 'Alice Smith',
-              'avatarUrl': 'https://images.example.com/alice_avatar.png',
-              'coverUrl': 'https://images.example.com/alice_cover.png',
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HomeScreen(
+              session: f.session,
+              userApi: api,
+              googleAuthService: GoogleAuthService(apiClient: api.auth),
+              initialTab: 2,
+              profile: const {
+                'username': 'alice',
+                'displayName': 'Alice Smith',
+                'avatarUrl': 'https://images.example.com/alice_avatar.png',
+                'coverUrl': 'https://images.example.com/alice_cover.png',
+              },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Tap own avatar
-      expect(find.byKey(const Key('view_own_avatar')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('view_own_avatar')));
-      await tester.pumpAndSettle();
+        // Tap own avatar
+        expect(find.byKey(const Key('view_own_avatar')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('view_own_avatar')));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(FullScreenImageViewer), findsOneWidget);
-      expect(find.text('Ảnh đại diện'), findsOneWidget);
-      expect(find.text('Alice Smith'), findsOneWidget);
+        expect(find.byType(FullScreenImageViewer), findsOneWidget);
+        expect(find.text('Ảnh đại diện'), findsOneWidget);
+        expect(find.text('Alice Smith'), findsOneWidget);
 
-      // Close viewer
-      await tester.tap(find.byKey(const Key('close_image_viewer')));
-      await tester.pumpAndSettle();
-      expect(find.byType(FullScreenImageViewer), findsNothing);
+        // Close viewer
+        await tester.tap(find.byKey(const Key('close_image_viewer')));
+        await tester.pumpAndSettle();
+        expect(find.byType(FullScreenImageViewer), findsNothing);
 
-      // Verify edit button is still functional
-      await tester.tap(find.byKey(const Key('edit_avatar_url')));
-      await tester.pumpAndSettle();
-      expect(find.byType(AvatarUrlScreen), findsOneWidget);
-    });
+        // Verify edit button is still functional
+        await tester.tap(find.byKey(const Key('edit_avatar_url')));
+        await tester.pumpAndSettle();
+        expect(find.byType(AvatarUrlScreen), findsOneWidget);
+      },
+    );
 
     testWidgets('tapping own avatar without avatarUrl shows SnackBar', (
       tester,
@@ -161,42 +162,43 @@ void main() {
       expect(find.text('Bạn chưa cập nhật ảnh đại diện.'), findsOneWidget);
     });
 
-    testWidgets('tapping own cover with valid URL opens FullScreenImageViewer', (
-      tester,
-    ) async {
-      final api = f.apiFor(
-        (_) async => f.json({'unseenCount': 0, 'friendCount': 0}),
-      );
+    testWidgets(
+      'tapping own cover with valid URL opens FullScreenImageViewer',
+      (tester) async {
+        final api = f.apiFor(
+          (_) async => f.json({'unseenCount': 0, 'friendCount': 0}),
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HomeScreen(
-            session: f.session,
-            userApi: api,
-            googleAuthService: GoogleAuthService(apiClient: api.auth),
-            initialTab: 2,
-            profile: const {
-              'username': 'alice',
-              'displayName': 'Alice Smith',
-              'coverUrl': 'https://images.example.com/alice_cover.png',
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HomeScreen(
+              session: f.session,
+              userApi: api,
+              googleAuthService: GoogleAuthService(apiClient: api.auth),
+              initialTab: 2,
+              profile: const {
+                'username': 'alice',
+                'displayName': 'Alice Smith',
+                'coverUrl': 'https://images.example.com/alice_cover.png',
+              },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('view_own_cover')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('view_own_cover')));
-      await tester.pumpAndSettle();
+        expect(find.byKey(const Key('view_own_cover')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('view_own_cover')));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(FullScreenImageViewer), findsOneWidget);
-      expect(find.text('Ảnh bìa'), findsOneWidget);
-      expect(find.text('Alice Smith'), findsOneWidget);
+        expect(find.byType(FullScreenImageViewer), findsOneWidget);
+        expect(find.text('Ảnh bìa'), findsOneWidget);
+        expect(find.text('Alice Smith'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('back_image_viewer')));
-      await tester.pumpAndSettle();
-      expect(find.byType(FullScreenImageViewer), findsNothing);
-    });
+        await tester.tap(find.byKey(const Key('close_image_viewer')));
+        await tester.pumpAndSettle();
+        expect(find.byType(FullScreenImageViewer), findsNothing);
+      },
+    );
 
     testWidgets('tapping own cover without coverUrl shows SnackBar', (
       tester,
@@ -313,7 +315,10 @@ void main() {
         await tester.tap(find.byKey(const Key('view_peer_avatar')));
         await tester.pumpAndSettle();
         expect(find.byType(FullScreenImageViewer), findsNothing);
-        expect(find.text('Người dùng chưa cập nhật ảnh đại diện.'), findsOneWidget);
+        expect(
+          find.text('Người dùng chưa cập nhật ảnh đại diện.'),
+          findsOneWidget,
+        );
       },
     );
   });

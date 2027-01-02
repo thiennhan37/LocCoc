@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/theme/lc_tokens.dart';
 
 class AuthDivider extends StatelessWidget {
   final String text;
@@ -10,22 +10,15 @@ class AuthDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.lc;
     return Row(
       children: [
-        const Expanded(child: Divider(color: AppColors.border, thickness: 1)),
+        Expanded(child: Divider(color: t.line, thickness: 1)),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.2,
-              color: AppColors.textMuted,
-            ),
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Text(text, style: LcType.caption.copyWith(color: t.text3)),
         ),
-        const Expanded(child: Divider(color: AppColors.border, thickness: 1)),
+        Expanded(child: Divider(color: t.line, thickness: 1)),
       ],
     );
   }

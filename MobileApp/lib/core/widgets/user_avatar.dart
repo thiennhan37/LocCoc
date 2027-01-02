@@ -1,6 +1,6 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
 import '../utils/avatar_url.dart';
 
 class UserAvatar extends StatelessWidget {
@@ -21,7 +21,10 @@ class UserAvatar extends StatelessWidget {
     final parts = (name ?? '')
         .trim()
         .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
+        // Skip tokens such as "(bạn)" or "-" that do not start with a letter.
+        .where(
+          (p) => p.isNotEmpty && RegExp(r'^\p{L}', unicode: true).hasMatch(p),
+        )
         .toList();
     if (parts.isEmpty) return '';
     return (parts.length == 1
@@ -35,13 +38,13 @@ class UserAvatar extends StatelessWidget {
     final uri = avatarUri(avatarUrl, allowHttp: kDebugMode);
     final letters = initials(displayName);
     final fallback = ColoredBox(
-      color: AppColors.primarySoft,
+      color: context.lc.accentSoft,
       child: Center(
         child: letters.isEmpty
             ? Icon(
                 Icons.person_outline_rounded,
                 size: size * .55,
-                color: AppColors.textSecondary,
+                color: context.lc.text2,
               )
             : Padding(
                 padding: EdgeInsets.all(size * .15),
@@ -51,7 +54,7 @@ class UserAvatar extends StatelessWidget {
                     style: TextStyle(
                       fontSize: size * .38,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primaryDark,
+                      color: context.lc.accent,
                     ),
                   ),
                 ),
@@ -96,10 +99,7 @@ class UserAvatar extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: content,
-      ),
+      child: MouseRegion(cursor: SystemMouseCursors.click, child: content),
     );
   }
 }

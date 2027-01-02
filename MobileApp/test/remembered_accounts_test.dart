@@ -133,8 +133,12 @@ void main() {
       await tester.tap(find.byKey(const Key('home_tab_profile')));
       await tester.pump();
     }
-    await tester.ensureVisible(find.byIcon(Icons.logout_rounded));
-    await tester.tap(find.byIcon(Icons.logout_rounded));
+    final onboarding = find.byKey(const Key('onboarding_logout'));
+    final logout = onboarding.evaluate().isNotEmpty
+        ? onboarding
+        : find.byKey(const Key('profile_logout'));
+    await tester.ensureVisible(logout);
+    await tester.tap(logout);
     await tester.pumpAndSettle();
   }
 
@@ -217,6 +221,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Tùy chọn tài khoản'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('remove_session_a')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('confirm_remove_session')));
@@ -227,7 +233,9 @@ void main() {
       expect(find.byKey(const ValueKey('remove_session_a')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('saved_a')));
       await tester.pumpAndSettle();
-      expect(find.byType(TextFormField), findsNWidgets(2));
+      // Re-login shows the account card and only asks for the password.
+      expect(find.text('a@example.com'), findsOneWidget);
+      expect(find.byType(TextFormField), findsOneWidget);
     },
   );
 
@@ -503,8 +511,9 @@ void main() {
     final inputs = tester
         .widgetList<TextFormField>(find.byType(TextFormField))
         .toList();
-    expect(inputs[0].controller!.text, 'a@example.com');
-    expect(inputs[1].controller!.text, isEmpty);
+    expect(find.text('a@example.com'), findsOneWidget);
+    expect(inputs, hasLength(1));
+    expect(inputs.single.controller!.text, isEmpty);
     expect(api.refreshCalls, 0);
   });
 

@@ -48,7 +48,7 @@ void main() {
       final date = DateTime.parse('2026-11-11T01:02:00Z').toLocal();
       expect(
         localNotificationTime('2026-11-11T01:02:00Z'),
-        startsWith(
+        endsWith(
           '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}',
         ),
       );

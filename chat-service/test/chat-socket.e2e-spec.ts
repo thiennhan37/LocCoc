@@ -23,6 +23,7 @@ function event<T = unknown>(socket: Socket, name: string): Promise<T> {
 describe('authenticated realtime socket transport', () => {
   let server: HttpServer, transport: ChatSocketService, origin: string;
   let sockets: Socket[];
+  const privatePost = randomUUID();
   let revoked: Set<string>, unavailable: boolean, malformedUpstreamError: boolean, blocked: boolean;
   let identities: Map<string, string>;
 
@@ -42,9 +43,14 @@ describe('authenticated realtime socket transport', () => {
     } as AccountAuthorityClient;
     const policy = {
       async profile(authorization: string, peerId: string) {
+        if (authorization === 'Bearer token-outsider') throw new NotFoundException();
         if (blocked) throw new ForbiddenException('private relationship details');
         if (!identities.has(authorization.slice(7))) throw new UnauthorizedException();
         return { id: peerId, username: 'friend', displayName: 'Friend', avatarUrl: null };
+      },
+      async postAttachment(_token: string, postId: string) {
+        if (postId === privatePost) throw new ForbiddenException();
+        return { postId, mediaKey: '/never-forward' };
       },
     } as ChatPolicy;
     const repository = {
@@ -88,6 +94,27 @@ describe('authenticated realtime socket transport', () => {
     const socket = client('token-alice'); const failure = event<{ message: string; data: { code: number; message: string } }>(socket, 'connect_error');
     socket.connect();
     expect(await failure).toMatchObject({ message: 'Chat verification unavailable', data: { code: 503, message: 'Chat verification unavailable' } });
+  });
+
+  it('sends only IDs to each live friend session and skips owner, outsiders, blocked and private posts', async () => {
+    const owner = await connected('token-alice'), stranger = await connected('token-outsider');
+    const friend = await connected('token-bob'), otherDevice = await connected('token-bob');
+    const leaks: unknown[] = [];
+    for (const s of [owner, stranger]) s.on('feed:new', hint => leaks.push(hint));
+    const hint = { ownerId: alice!, postId: randomUUID() };
+    const first = event(friend, 'feed:new'), second = event(otherDevice, 'feed:new');
+    await transport.publishFeed(hint);
+    expect(await first).toEqual(hint);
+    expect(await second).toEqual(hint);
+    for (const s of [friend, otherDevice]) s.on('feed:new', value => leaks.push(value));
+    await transport.publishFeed({ ...hint, postId: privatePost });
+    blocked = true;
+    await transport.publishFeed(hint);
+    blocked = false;
+    revoked.add('token-bob');
+    await transport.publishFeed(hint);
+    await delay(50);
+    expect(leaks).toEqual([]);
   });
 
   it('delivers a committed event only to authenticated conversation participants', async () => {

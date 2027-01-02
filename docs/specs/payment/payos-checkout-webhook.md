@@ -1,104 +1,51 @@
-# Technical Specification: PayOS Checkout & Webhook Handling
+# PayOS Checkout và Webhook
 
-## 1. Overview
-Đặc tả kỹ thuật luồng khởi tạo thanh toán qua VietQR và xử lý Webhook từ PayOS trong module `payment-service` của hệ thống LocCoc.
+## Luồng nâng cấp từ Mobile
 
-## 2. Architecture & Data Flow
+Người dùng mở **Cá nhân → Nâng cấp tài khoản**, chọn Gold hoặc VIP, xem giá và kỳ hạn do Payment Service trả về rồi mở link PayOS. Flutter dùng phiên IAM hiện tại và làm mới trạng thái khi người dùng quay lại ứng dụng.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as Client / Flutter App
-    participant GW as API Gateway (:8080)
-    participant PS as Payment Service (:8085)
-    participant DB as MySQL (payment_db)
-    participant Redis as Redis (:6379)
-    participant PayOS as PayOS API / Gateway
-    participant Kafka as Kafka (payment.events)
+| API qua Gateway | Hợp đồng |
+| --- | --- |
+| `GET /subscriptions/plans` | Trả các gói Gold và VIP đang bán, gồm ID, mã, tên, giá VND và số ngày |
+| `GET /subscriptions/me` | Trả gói đang hoạt động hoặc `data: null` |
+| `GET /subscriptions/history` | Trả lịch sử gói của tài khoản đăng nhập |
+| `POST /payments/create-checkout` | Nhận `tierId`, trả mã đơn, giá, trạng thái và link PayOS |
+| `GET /payments/current` | Đọc đơn gần nhất, đối chiếu trạng thái với PayOS nếu đơn còn chờ |
+| `GET /payments/success`, `GET /payments/cancel` | Chỉ hiển thị hướng dẫn quay lại LocCoc |
+| `GET /payments/{orderCode}?verifyProvider=true` | Đối chiếu trạng thái PayOS cho đơn của người gọi |
+| `POST /payments/{orderCode}/cancel` | Yêu cầu hủy đơn đang chờ và chỉ trả trạng thái cuối sau khi PayOS xác nhận |
+| `POST /payments/webhook/payos` | Nhận và xác minh thông báo từ PayOS |
 
-    User->>GW: POST /payments/checkout {userId, tierCode, billingCycle}
-    GW->>PS: Proxy POST /payments/checkout
-    PS->>DB: Check & validate Tier
-    PS->>PayOS: Create Payment Link (v2 CreatePaymentLinkRequest)
-    PayOS-->>PS: Return checkoutUrl & qrCode
-    PS->>DB: Save PaymentTransaction (status=PENDING)
-    PS-->>GW: Return ApiResponse<CheckoutResponse>
-    GW-->>User: Return QR Code / Checkout URL
+Payment xác minh Bearer bằng cách gọi Auth Service `/auth/me` qua `AUTH_SERVICE_URL`. Giá và kỳ hạn được đọc từ catalog trong `payment_db`; ứng dụng không gửi số tiền. Nếu chưa có Tier `GOLD` đang bán, API hiển thị Tier `PRO` dưới mã Gold. Các khoản tiền được tạo bằng số nguyên VND.
 
-    Note over User,PayOS: User scans VietQR & transfers money
-    PayOS->>GW: POST /payments/webhook/payos (with HMAC signature)
-    GW->>PS: Proxy POST /payments/webhook/payos
-    PS->>PS: Verify HMAC SHA256 signature
-    PS->>Redis: Acquire lock:order:<orderCode>
-    PS->>DB: Find transaction & check Idempotency
-    alt Transaction is PENDING
-        PS->>DB: Update status = PAID
-        PS->>DB: Activate / Extend User Subscription
-        PS->>Kafka: Publish PAYMENT_SUCCESS & SUBSCRIPTION_UPGRADED
-    end
-    PS->>Redis: Release lock
-    PS-->>GW: HTTP 200 { success: true, message: "Webhook processed" }
-    GW-->>PayOS: HTTP 200 OK
-```
+## Tạo checkout và idempotency
 
-## 3. Endpoints
+Payment lưu giao dịch `PENDING` với UUID tài khoản, Tier, số tiền và thời hạn trước khi gọi PayOS. Mặc định link hết hạn sau 15 phút (`PAYMENT_CHECKOUT_EXPIRATION_MINUTES`); `expiresAt` trả về từ máy chủ là mốc đếm ngược. Mã đơn lấy từ sequence trong MySQL.
 
-### 3.1. Khởi tạo thanh toán
-- **URL**: `POST /payments/checkout`
-- **Request Body**:
-  ```json
-  {
-    "userId": "usr_test123",
-    "tierCode": "PRO",
-    "billingCycle": "MONTHLY",
-    "returnUrl": "http://localhost:8080/payments/success",
-    "cancelUrl": "http://localhost:8080/payments/cancel"
-  }
-  ```
-- **Response**:
-  ```json
-  {
-    "success": true,
-    "statusCode": 200,
-    "message": "Checkout initiated successfully",
-    "data": {
-      "orderCode": 1740000000000,
-      "checkoutUrl": "https://pay.payos.vn/web/...",
-      "qrCode": "vietqr://...",
-      "amount": 99000,
-      "status": "PENDING",
-      "expiresAt": "2026-12-26T04:15:00Z"
-    }
-  }
-  ```
+Mỗi tài khoản chỉ được có một link đang mở:
 
-### 3.2. Webhook Callback
-- **URL**: `POST /payments/webhook/payos`
-- **Headers**: PayOS Standard Headers
-- **Payload**: Standard PayOS Webhook Data (`code`, `desc`, `data: { orderCode, amount, reference, transactionDateTime, ... }`, `signature`).
-- **Response**: Luôn trả về `HTTP 200 OK` (`{"success": true, "message": "Webhook processed"}`).
+- Thử lại cùng Tier sẽ tái sử dụng link PayOS hiện có.
+- Khi yêu cầu Tier khác, Payment chỉ tạo link mới sau khi PayOS xác nhận link trước đã hủy hoặc kết thúc; trạng thái không rõ, đang xử lý hoặc đã thanh toán sẽ chặn yêu cầu mới.
+- Header `Idempotency-Key` có thể được gửi để lặp lại cùng yêu cầu một cách ổn định. Nếu không có, Payment tạo key cho yêu cầu; quy tắc một link mở vẫn áp dụng.
 
-## 4. Security & Error Handling
-- **Signature Verification**: Bắt buộc mọi webhook body đều phải được xác thực bằng `payOS.webhooks().verify(body)` sử dụng `PAYOS_CHECKSUM_KEY`.
-- **Idempotency**: Dùng Redis Key `lock:order:{orderCode}` với TTL 10 giây để chống duplicate execution.
-- **PayOS Verification Ping**: Khi đăng ký webhook, PayOS gửi 1 request test, controller nhận diện và trả về HTTP 200 ngay lập tức.
+Nếu gọi PayOS thất bại sau khi đã ghi giao dịch, Payment ghi nhận lỗi thay vì trả một checkout thành công giả. Khi tạo link có thể đã thành công ở PayOS nhưng phản hồi bị gián đoạn, lần thử lại sẽ truy vấn theo mã đơn để khôi phục link đã tạo.
 
-## 5. Manual payment status verification
-- The authenticated client can request `GET /payments/{orderCode}?verifyProvider=true` for a pending order it owns.
-- Payment Service queries the PayOS payment link and reconciles only a `PAID` link whose order code, total amount, and amount paid exactly match the locally recorded transaction.
-- Reconciliation reuses the same locked, idempotent payment handler as the signed webhook. Client return URLs and QR scans never mark a payment successful by themselves.
-- Normal polling reads local status only; manual refresh and the payment-result screen request provider verification. Webhooks remain the primary update path.
+## Xác nhận thanh toán và cấp quyền
 
-## 6. Explicit checkout cancellation
-- The authenticated client can call `POST /payments/{orderCode}/cancel` only for its own order.
-- Payment Service reads the current PayOS link before cancellation and requests cancellation only while PayOS reports `PENDING`.
-- PayOS `PAID` is reconciled as a successful payment; an in-progress provider state is not reported as cancelled. The local transaction becomes `CANCELLED` only after PayOS confirms cancellation.
-- If cancellation is ambiguous or the provider call fails, the service reads PayOS again to resolve a possible payment/cancellation race. A verified late SUCCESS webhook remains authoritative.
-- The app asks for confirmation before cancelling. The checkout back arrow remains navigation only; leaving the screen does not cancel the provider link.
+Webhook cần chữ ký hợp lệ theo PayOS SDK và dữ liệu tiền tệ VND. Payment khóa giao dịch theo mã đơn, so sánh số tiền đã xác minh với số tiền lưu trong MySQL, rồi chuyển trạng thái. `SUCCESS` kích hoạt hoặc gia hạn subscription và ghi event outbox trong cùng luồng xử lý; `FAILED` và `CANCELLED` không cấp quyền. Webhook lặp được xử lý theo trạng thái giao dịch, không cộng kỳ hạn lần nữa. Khi dịch vụ chưa cấu hình thông tin PayOS, webhook trả HTTP 503; lỗi dữ liệu/chữ ký trả HTTP 400; lỗi xử lý nội bộ được để thành HTTP 500 để PayOS có thể thử lại.
 
-## 7. Checkout expiry
-- Checkout links expire 15 minutes after creation by default (`PAYMENT_CHECKOUT_EXPIRATION_MINUTES`); the same expiry instant is sent to PayOS and persisted as `payment_transactions.expires_at`.
-- `CheckoutResponse.expiresAt` is the authoritative UTC expiry timestamp used by the app countdown. The app does not decide payment success/failure locally.
-- A scheduled Payment Service job marks expired PENDING orders FAILED (default scan interval: 10 seconds). A status check at/after expiry first reconciles against PayOS; an unpaid order is then marked FAILED.
-- A verified PayOS SUCCESS received after local timeout still grants the purchased subscription, preventing a delayed notification from losing a real payment.
-- Fresh MySQL initialization seeds PRO at 49,000 VND and VIP at 89,000 VND in both `payment_db` and `admin_db`. The SQL upsert does not rerun automatically for an existing Docker volume; apply it explicitly or publish the current Admin tier catalog to synchronize existing databases.
+`GET /payments/current` và `GET /payments/{orderCode}?verifyProvider=true` cũng có thể đối chiếu trạng thái với PayOS. Chỉ khi provider xác nhận đã nhận đủ số tiền thì giao dịch mới được xử lý như `SUCCESS`. Callback URL và thao tác đóng trình duyệt không tự xác nhận thanh toán.
+
+## Hủy, hết hạn và trạng thái
+
+- `CANCELLED`: PayOS đã xác nhận hủy link.
+- `FAILED`: giao dịch thất bại hoặc link hết hạn mà chưa được xác nhận thanh toán.
+- Đóng trang hoặc quay lại ứng dụng không đồng nghĩa với hủy; người dùng cần dùng thao tác hủy rõ ràng nếu muốn yêu cầu hủy.
+- Việc hủy truy vấn PayOS trước và sau yêu cầu hủy để xử lý race giữa thanh toán và hủy. Nếu trạng thái còn mơ hồ, Payment không tuyên bố hủy thành công.
+- Tác vụ định kỳ đánh dấu các giao dịch `PENDING` hết hạn thành `FAILED`; một `SUCCESS` hợp lệ đến muộn từ PayOS vẫn có thể cấp quyền theo xử lý webhook.
+
+## Cấu hình vận hành
+
+Để thử thanh toán thật, cấu hình `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_RETURN_URL` và `PAYOS_CANCEL_URL` trên máy chạy Payment. Khi dùng webhook, callback PayOS phải trỏ đến `POST /payments/webhook/payos` qua Gateway có thể truy cập. Webhook confirmation cần phiên Bearer của tài khoản Admin đã được Auth Service xác minh.
+
+Các Tier trong volume MySQL cũ không tự thay đổi khi nội dung seed trong SQL được cập nhật. Nếu dữ liệu tên/mô tả mẫu trong volume cũ bị lỗi encoding, có thể chạy [script sửa danh mục](../../../docker/mysql/repair-legacy-tier-text.sql) trên `payment_db` và `admin_db`.

@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import vn.payos.PayOS;
+import vn.payos.core.ClientOptions;
 
 @Configuration
 public class PayOSConfig {
@@ -19,6 +20,15 @@ public class PayOSConfig {
 
     @Bean
     public PayOS payOS() {
-        return new PayOS(clientId, apiKey, checksumKey);
+        return new PayOS(ClientOptions.builder().clientId(clientId).apiKey(apiKey).checksumKey(checksumKey)
+                .timeoutMs(4500).maxRetries(0).build());
+    }
+
+    public boolean isConfigured() {
+        return configured(clientId) && configured(apiKey) && configured(checksumKey);
+    }
+
+    private boolean configured(String value) {
+        return value != null && !value.isBlank() && !value.startsWith("dummy-");
     }
 }

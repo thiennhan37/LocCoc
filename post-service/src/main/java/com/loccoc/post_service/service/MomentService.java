@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,6 +23,7 @@ public class MomentService {
   private final MomentAiClient ai;
   private final MediaJobs jobs;
   private final PostAccounts accounts;
+  private final ApplicationEventPublisher events;
   private final TransactionTemplate tx;
   private final JsonMapper json=JsonMapper.builder().build();
   @org.springframework.beans.factory.annotation.Value("${post.search-description-weight:0}") private double descriptionWeight;
@@ -29,7 +31,8 @@ public class MomentService {
   @org.springframework.beans.factory.annotation.Value("${post.search-min-fused-score:0}") private double minFusedScore;
   @org.springframework.beans.factory.annotation.Value("${post.search-evaluation-owner:}") private String evaluationOwner;
   private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(MomentService.class);
-  public MomentService(PostRepository posts,MomentRepository gallery,MomentTextSearch textSearch,ObjectReranker objectReranker,PhotoStorage storage,MomentImages images,UserIdentityClient identity,MomentAiClient ai,MediaJobs jobs,PostAccounts accounts,PlatformTransactionManager manager) {
+  public MomentService(PostRepository posts,MomentRepository gallery,MomentTextSearch textSearch,ObjectReranker objectReranker,PhotoStorage storage,MomentImages images,UserIdentityClient identity,MomentAiClient ai,MediaJobs jobs,PostAccounts accounts,PlatformTransactionManager manager, ApplicationEventPublisher events) {
+    this.events=events;
     this.objectReranker=objectReranker;
     this.textSearch=textSearch;
     this.posts=posts;this.gallery=gallery;this.storage=storage;this.images=images;this.identity=identity;this.ai=ai;this.jobs=jobs;this.accounts=accounts;tx=new TransactionTemplate(manager);
@@ -69,7 +72,9 @@ public class MomentService {
       var p=posts.lockById(id).orElseThrow(()->new AppException(ErrorCode.ROUTE_NOT_FOUND));
       if(p.getDeletedAt()!=null) throw new AppException(ErrorCode.ROUTE_NOT_FOUND);
       if("active".equals(p.getState())) return view(p);
-      storage.save(id,photo.bytes(),owner,p.getCaption());p.activate(photo.width(),photo.height());jobs.enqueue(p,"index");posts.flush();return view(p);
+      storage.save(id,photo.bytes(),owner,p.getCaption());p.activate(photo.width(),photo.height());jobs.enqueue(p,"index");posts.flush();
+      events.publishEvent(PostCreated.from(p));
+      return view(p);
     });
   }
   public byte[] image(String token,UUID id) {

@@ -43,6 +43,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class SubscriptionService {
+    private static final List<String> PAID_CODES = List.of("GOLD", "PRO", "VIP");
+    public record Plan(Long id, String code, String name, String description, long price, int durationDays) {}
 
     private static final Map<String, Integer> TIER_PRIORITIES = Map.of(
             "FREE", 0,
@@ -59,6 +61,39 @@ public class SubscriptionService {
     private final PaymentOutboxEventRepository outboxRepository;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
+
+    public List<Plan> availablePlans() {
+        List<Tier> offers = tierRepository.findByIsActiveTrueAndCodeIn(PAID_CODES).stream()
+                .filter(SubscriptionService::isPurchasable)
+                .toList();
+        boolean goldExists = offers.stream().anyMatch(tier -> "GOLD".equals(tier.getCode()));
+        return offers.stream()
+                .filter(tier -> !goldExists || !"PRO".equals(tier.getCode()))
+                .sorted(Comparator.comparing(SubscriptionService::displayCode))
+                .map(tier -> new Plan(
+                        tier.getId(),
+                        displayCode(tier),
+                        "Gói " + displayCode(tier),
+                        tier.getDescription(),
+                        tier.getPrice().longValueExact(),
+                        tier.getDurationDays()
+                ))
+                .toList();
+    }
+
+    static boolean isPurchasable(Tier tier) {
+        return Boolean.TRUE.equals(tier.getIsActive())
+                && PAID_CODES.contains(tier.getCode())
+                && tier.getDurationDays() != null
+                && tier.getDurationDays() > 0
+                && tier.getPrice() != null
+                && tier.getPrice().signum() > 0
+                && tier.getPrice().stripTrailingZeros().scale() <= 0;
+    }
+
+    static String displayCode(Tier tier) {
+        return "PRO".equals(tier.getCode()) ? "GOLD" : tier.getCode();
+    }
 
     @Transactional
     public List<UserSubscription> getUserSubscriptions(String userId) {

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/core/widgets/lc_widgets.dart';
 import 'package:mobile_app/features/debug/developer_tools.dart';
 import 'package:mobile_app/features/debug/jwt_inspection.dart';
 import 'package:mobile_app/features/debug/presentation/debug_screen.dart';
@@ -246,9 +247,7 @@ void main() {
         expect(backend.refreshCalls, 1);
         expect(
           tester
-              .widget<FilledButton>(
-                find.byKey(const Key('debug_force_refresh')),
-              )
+              .widget<LcButton>(find.byKey(const Key('debug_force_refresh')))
               .onPressed,
           isNull,
         );

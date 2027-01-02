@@ -62,6 +62,27 @@ class SubscriptionServiceTest {
     private PaymentOutboxEventRepository outboxRepository;
 
     @Test
+    void listsLegacyProAsGoldUsingThePaymentCatalogPrice() {
+        Tier pro = Tier.builder()
+                .id(2L).code("PRO").name("Pro").price(new BigDecimal("1000"))
+                .durationDays(30).isActive(true).build();
+        Tier vip = Tier.builder()
+                .id(3L).code("VIP").name("VIP").price(new BigDecimal("2000"))
+                .durationDays(30).isActive(true).build();
+        when(tierRepository.findByIsActiveTrueAndCodeIn(eq(List.of("GOLD", "PRO", "VIP"))))
+                .thenReturn(List.of(vip, pro));
+        SubscriptionService service = new SubscriptionService(
+                subscriptionRepository, tierRepository, paymentRepository, cycleRepository, userLockRepository,
+                outboxRepository, redisTemplate, new ObjectMapper()
+        );
+
+        List<SubscriptionService.Plan> plans = service.availablePlans();
+
+        assertThat(plans).extracting(SubscriptionService.Plan::code).containsExactly("GOLD", "VIP");
+        assertThat(plans.get(0).price()).isEqualTo(1000);
+    }
+
+    @Test
     void publishesObjectMapperEnvelopeAndCachesTierAsJsonWithTtl() throws Exception {
         PaymentTransaction transaction = PaymentTransaction.builder()
                 .orderCode(123L)

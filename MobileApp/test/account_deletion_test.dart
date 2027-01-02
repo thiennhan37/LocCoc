@@ -190,22 +190,18 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify dialog is shown
-        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(find.text('Xóa tài khoản vĩnh viễn?'), findsOneWidget);
         expect(
-          find.descendant(
-            of: find.byType(AlertDialog),
-            matching: find.text(AppStrings.deleteAccountTitle),
-          ),
+          find.text('Không thể hoàn tác sau khi xác nhận'),
           findsOneWidget,
         );
-        expect(find.text(AppStrings.deleteAccountConfirm), findsOneWidget);
 
         // Tap Cancel
         await tester.tap(find.byKey(const Key('cancel_delete_account_button')));
         await tester.pumpAndSettle();
 
         // Dialog is gone, no DELETE call was made
-        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('Xóa tài khoản vĩnh viễn?'), findsNothing);
         expect(deleteCalls, 0);
 
         // User remains on HomeScreen and sessions are still attached

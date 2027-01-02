@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/lc_tokens.dart';
+import '../../../../core/theme/phosphor_icons.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../../users/data/user_api_client.dart';
 
@@ -14,11 +16,16 @@ Future<AuthorChoice?> showAuthorPicker(
   required UserApiClient api,
   required String selfName,
   required String? selfAvatar,
+  String? selectedId,
 }) => showDialog<AuthorChoice>(
   context: context,
-  barrierColor: Colors.black54,
-  builder: (_) =>
-      _AuthorPicker(api: api, selfName: selfName, selfAvatar: selfAvatar),
+  barrierColor: context.lc.scrim,
+  builder: (_) => _AuthorPicker(
+    api: api,
+    selfName: selfName,
+    selfAvatar: selfAvatar,
+    selectedId: selectedId,
+  ),
 );
 
 class _AuthorPicker extends StatefulWidget {
@@ -26,10 +33,12 @@ class _AuthorPicker extends StatefulWidget {
     required this.api,
     required this.selfName,
     required this.selfAvatar,
+    this.selectedId,
   });
   final UserApiClient api;
   final String selfName;
   final String? selfAvatar;
+  final String? selectedId;
   @override
   State<_AuthorPicker> createState() => _AuthorPickerState();
 }
@@ -86,75 +95,110 @@ class _AuthorPickerState extends State<_AuthorPicker> {
     }
   }
 
-  Widget _row(AuthorChoice choice, {bool all = false}) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-    leading: all
-        ? const CircleAvatar(
-            backgroundColor: Color(0xFF555555),
-            child: Icon(Icons.people_rounded, color: Colors.white70),
-          )
-        : UserAvatar(
-            avatarUrl: choice.avatarUrl,
-            displayName: choice.name,
-            size: 42,
+  Widget _row(AuthorChoice choice, {bool all = false}) {
+    final t = context.lc;
+    final selected = choice.id == widget.selectedId;
+    return Material(
+      color: selected ? t.accentSoft : Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.pop(context, choice),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            children: [
+              if (all)
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: t.accent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    PhosphorIconsFill.usersThree,
+                    color: t.onAccent,
+                    size: 22,
+                  ),
+                )
+              else
+                UserAvatar(
+                  avatarUrl: choice.avatarUrl,
+                  displayName: choice.name,
+                  size: 40,
+                ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  choice.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: LcType.bodyStrong.copyWith(
+                    color: selected ? t.accent : t.text,
+                  ),
+                ),
+              ),
+              if (selected)
+                Icon(PhosphorIconsBold.check, color: t.accent, size: 18),
+            ],
           ),
-    title: Text(
-      choice.name,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 19,
-        fontWeight: FontWeight.w700,
+        ),
       ),
-    ),
-    trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
-    onTap: () => Navigator.pop(context, choice),
-  );
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => Dialog(
-    alignment: Alignment.topCenter,
-    insetPadding: const EdgeInsets.fromLTRB(28, 110, 28, 24),
-    backgroundColor: const Color(0xFF383838),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-    clipBehavior: Clip.antiAlias,
-    child: ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: 400,
-        maxHeight: MediaQuery.sizeOf(context).height * .65,
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    return Dialog(
+      alignment: Alignment.topCenter,
+      insetPadding: const EdgeInsets.fromLTRB(16, 104, 16, 24),
+      backgroundColor: t.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(LcTokens.rCard),
       ),
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        children: [
-          _row(const AuthorChoice(null, 'Tất cả bạn bè'), all: true),
-          for (final friend in _friends) ...[
-            const Divider(height: 1, color: Colors.black26),
-            _row(friend),
-          ],
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          if (_error != null) ...[
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                _error!,
-                style: const TextStyle(color: Colors.white70),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 420,
+          maxHeight: MediaQuery.sizeOf(context).height * .65,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(8),
+          children: [
+            _row(const AuthorChoice(null, 'Tất cả bạn bè'), all: true),
+            for (final friend in _friends) _row(friend),
+            if (_loading)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Center(
+                  child: CircularProgressIndicator(color: t.accent),
+                ),
+              ),
+            if (_error != null) ...[
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  _error!,
+                  style: LcType.caption.copyWith(color: t.text2),
+                ),
+              ),
+              TextButton(onPressed: _load, child: const Text('Thử lại')),
+            ] else if (!_loading && _more)
+              TextButton(onPressed: _load, child: const Text('Xem thêm')),
+            _row(
+              AuthorChoice(
+                widget.api.session.user.id,
+                'Bạn',
+                widget.selfAvatar,
               ),
             ),
-            TextButton(onPressed: _load, child: const Text('Thử lại')),
-          ] else if (!_loading && _more)
-            TextButton(onPressed: _load, child: const Text('Xem thêm')),
-          const Divider(height: 1, color: Colors.black26),
-          _row(
-            AuthorChoice(widget.api.session.user.id, 'Bạn', widget.selfAvatar),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
