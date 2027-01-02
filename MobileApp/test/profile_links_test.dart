@@ -28,10 +28,10 @@ void main() {
   });
 
   for (final entry in {
-    'SELF': 'Đây là hồ sơ của bạn',
+    'SELF': 'Đây là hồ sơ mà mọi người nhìn thấy.',
     'NONE': 'Kết bạn',
     'FRIENDS': 'Bạn bè',
-    'OUTGOING_PENDING': 'Đã gửi lời mời',
+    'OUTGOING_PENDING': 'Thu hồi lời mời',
     'INCOMING_PENDING': 'Chấp nhận',
   }.entries) {
     testWidgets(

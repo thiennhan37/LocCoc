@@ -832,7 +832,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('profile_unfriend_action')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xác nhận'));
+      await tester.tap(find.byKey(const Key('confirm_social_action')));
       await tester.pumpAndSettle();
       expect(anFriends, isFalse);
       expect(find.text('Kết bạn'), findsOneWidget);
@@ -841,7 +841,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('profile_block_action')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xác nhận'));
+      await tester.tap(find.byKey(const Key('confirm_social_action')));
       await tester.pumpAndSettle();
       expect(anBlocked, isTrue);
       expect(find.byType(UsernameProfileScreen), findsNothing);

@@ -3,6 +3,7 @@ import '../../../core/utils/paginated_rows.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'social_confirm.dart';
 import '../../../core/widgets/lc_widgets.dart';
 import '../../../core/theme/phosphor_icons.dart';
 import '../../../core/theme/lc_tokens.dart';
@@ -387,54 +388,12 @@ class _FriendsScreenState extends State<FriendsScreen> {
     size: size,
   );
 
-  Future<bool> _confirmBlock(Map<String, dynamic> peer) => showLcConfirmSheet(
-    context,
-    leading: LcBadgedAvatar(
-      avatar: _peerAvatar(peer, 64),
-      icon: PhosphorIconsBold.prohibit,
-      danger: true,
-    ),
-    title: 'Chặn ${_name(peer)}?',
-    subtitle: '@${peer['username'] ?? ''}',
-    message: '',
-    points: const [
-      (PhosphorIconsRegular.userMinus, 'Quan hệ bạn bè sẽ bị hủy'),
-      (PhosphorIconsRegular.envelopeSimple, 'Lời mời đang chờ sẽ bị hủy'),
-    ],
-    confirmLabel: 'Chặn ${_name(peer)}',
-    confirmKey: const Key('confirm_social_action'),
-    cancelLabel: 'Quay lại',
-    danger: true,
-  );
-
+  Future<bool> _confirmBlock(Map<String, dynamic> peer) =>
+      confirmBlockPeer(context, peer);
   Future<bool> _confirmUnfriend(Map<String, dynamic> peer) =>
-      showLcConfirmSheet(
-        context,
-        leading: LcBadgedAvatar(
-          avatar: _peerAvatar(peer, 64),
-          icon: PhosphorIconsBold.userMinus,
-        ),
-        title: 'Hủy kết bạn với ${_name(peer)}?',
-        subtitle: '@${peer['username'] ?? ''}',
-        message: 'Bạn có thể gửi lời mời mới sau này.',
-        confirmLabel: 'Hủy kết bạn',
-        confirmKey: const Key('confirm_social_action'),
-        cancelLabel: 'Quay lại',
-      );
-
-  Future<bool> _confirmUnblock(Map<String, dynamic> peer) => showLcConfirmSheet(
-    context,
-    leading: LcBadgedAvatar(
-      avatar: _peerAvatar(peer, 64),
-      icon: PhosphorIconsBold.lockSimpleOpen,
-    ),
-    title: 'Bỏ chặn ${_name(peer)}?',
-    subtitle: '@${peer['username'] ?? ''}',
-    message: 'Người này sẽ tìm thấy hồ sơ và gửi được lời mời kết bạn cho bạn.',
-    confirmLabel: 'Bỏ chặn',
-    confirmKey: const Key('confirm_social_action'),
-    cancelLabel: 'Quay lại',
-  );
+      confirmUnfriendPeer(context, peer);
+  Future<bool> _confirmUnblock(Map<String, dynamic> peer) =>
+      confirmUnblockPeer(context, peer);
 
   Future<void> _shareQr() => showModalBottomSheet<void>(
     context: context,

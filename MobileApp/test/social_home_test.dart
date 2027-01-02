@@ -172,7 +172,7 @@ void main() {
       await tester.tap(find.text('Kết bạn'));
       await tester.pumpAndSettle();
       expect(sent, isTrue);
-      expect(find.text('Đã gửi lời mời'), findsOneWidget);
+      expect(find.text('Thu hồi lời mời'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
