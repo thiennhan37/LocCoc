@@ -45,7 +45,7 @@ class AppStrings {
 
   // LocCoc Home & Profile Design
   static const homeTitle = 'Một chút hôm nay.';
-  static const homeSubtitle = 'Những điều nhỏ xíu, gửi người thân yêu.';
+  static const homeSubtitle = 'Một chút hôm nay, gửi người thân yêu';
   static const inviteFriends = 'Mời bạn';
   static const sendMoment = 'Gửi một khoảnh khắc';
   static const sendMomentSubtitle = 'Chạm để mở camera và chia sẻ ngay';

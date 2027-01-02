@@ -219,7 +219,7 @@ void main() {
         });
       });
       await tester.pumpWidget(MaterialApp(home: FriendsScreen(api: api)));
-      await tester.tap(find.text('Lời mời đến'));
+      await tester.tap(find.text('Lời mời'));
       await tester.pumpAndSettle();
       expect(find.text('Chấp nhận'), findsOneWidget);
       expect(find.text('Từ chối'), findsOneWidget);

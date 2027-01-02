@@ -149,7 +149,7 @@ void main() {
       expect(find.byType(ChoiceChip), findsNothing);
       for (final label in const [
         'Tìm bạn',
-        'Lời mời đến',
+        'Lời mời',
         'Đã gửi',
         'Bạn bè',
         'Đã chặn',
@@ -160,6 +160,8 @@ void main() {
       expect(find.byKey(const Key('friends_privacy_button')), findsNothing);
       await tester.enterText(find.byKey(const Key('friend-search')), 'antony');
       await tester.pump(const Duration(milliseconds: 351));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Xem hồ sơ'));
       await tester.pumpAndSettle();

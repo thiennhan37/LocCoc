@@ -32,6 +32,7 @@ import '../../../notifications/data/notification_api.dart';
 import '../../../notifications/data/push_notifications.dart';
 import '../../../notifications/presentation/notifications_screen.dart';
 import 'package:flutter/material.dart';
+import '../../../users/presentation/discovery_privacy_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/widgets/lc_widgets.dart';
 import 'package:mobile_app/core/theme/phosphor_icons.dart';
@@ -1096,7 +1097,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   header: _buildFriendStories(),
                 )
               else
-                SingleChildScrollView(child: _buildFriendStories()),
+                SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _buildFriendStories(),
+                ),
               if (developerToolsEnabled)
                 DebugScreen(
                   api: _effectiveUserApi,
@@ -1119,7 +1123,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // TAB 0: TRANG CHỦ (HOME PAGE)
   // ==========================================
   Widget _buildFriendStories() => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 12, 8, 20),
+    padding: const EdgeInsets.fromLTRB(0, 8, 0, 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1381,129 +1385,135 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildTitleSection() {
-    return Column(
+    final t = context.lc;
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          AppStrings.homeTitle,
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            color: context.lc.text,
-            letterSpacing: -0.6,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Bạn bè', style: LcType.tabTitle.copyWith(color: t.text)),
+              Text(
+                AppStrings.homeSubtitle,
+                style: LcType.caption.copyWith(color: t.text2),
+              ),
+            ],
           ),
         ),
-        SizedBox(height: 4),
-        Text(
-          AppStrings.homeSubtitle,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w400,
-            color: context.lc.text2,
-          ),
+        LcCircleButton(
+          tooltip: 'Thêm bạn',
+          icon: PhosphorIconsRegular.userPlus,
+          onPressed: _realSession ? () => _openAccounts() : null,
+        ),
+        const SizedBox(width: 8),
+        LcCircleButton(
+          tooltip: 'Quyền riêng tư kết bạn',
+          icon: PhosphorIconsRegular.slidersHorizontal,
+          onPressed: _realSession
+              ? () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        DiscoveryPrivacyScreen(api: _effectiveUserApi),
+                  ),
+                )
+              : null,
         ),
       ],
     );
   }
 
   Widget _buildStoriesRow() {
-    final stories = [
-      {'name': 'Nam', 'asset': 'assets/images/story_nam_clean.png'},
-      {'name': 'Thảo Vy', 'asset': 'assets/images/story_thaovy_clean.png'},
-      {'name': 'Linh', 'asset': 'assets/images/story_linh_clean.png'},
-      {'name': 'Bân', 'asset': 'assets/images/story_ban_clean.png'},
+    final t = context.lc;
+    const stories = [
+      ('Nam', 'assets/images/story_nam_clean.png'),
+      ('Thảo Vy', 'assets/images/story_thaovy_clean.png'),
+      ('Linh', 'assets/images/story_linh_clean.png'),
+      ('Bân', 'assets/images/story_ban_clean.png'),
     ];
-
+    Widget card({required Widget child, VoidCallback? onTap, Color? color}) =>
+        Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: SizedBox(
+            width: 104,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(LcTokens.rCard),
+              child: Material(
+                color: color ?? t.surface2,
+                child: InkWell(onTap: onTap, child: child),
+              ),
+            ),
+          ),
+        );
     return SizedBox(
-      height: 70 + MediaQuery.textScalerOf(context).scale(11) * 1.5,
+      height: 140,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
         children: [
-          // Invite friends button
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: GestureDetector(
-              onTap: _openCamera,
-              child: Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: context.lc.accentSoft,
-                      border: Border.all(color: context.lc.line, width: 1.5),
+          card(
+            color: t.accentSoft,
+            onTap: _openCamera,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(PhosphorIconsBold.plus, color: t.accent, size: 28),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Thêm ảnh',
+                      style: LcType.label.copyWith(
+                        color: t.accent,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    child: Center(
-                      child: Icon(
-                        Icons.add_rounded,
-                        color: context.lc.accent,
-                        size: 24,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          for (final (name, asset) in stories)
+            card(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _buildSafeAssetImage(
+                    asset,
+                    fallback: Center(
+                      child: Text(
+                        name[0],
+                        style: LcType.contentTitle.copyWith(color: t.accent),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Thêm tin',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: context.lc.text2,
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment(0, .2),
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Colors.black54],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 10,
+                    bottom: 8,
+                    right: 8,
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LcType.label.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-
-          // Friend stories
-          ...stories.map((story) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: context.lc.accent, width: 2.2),
-                      color: Colors.white,
-                    ),
-                    padding: const EdgeInsets.all(2.5),
-                    child: ClipOval(
-                      child: _buildSafeAssetImage(
-                        story['asset']!,
-                        fallback: Container(
-                          color: context.lc.accentSoft,
-                          child: Center(
-                            child: Text(
-                              story['name']![0],
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: context.lc.accent,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    story['name']!,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: context.lc.text,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
         ],
       ),
     );

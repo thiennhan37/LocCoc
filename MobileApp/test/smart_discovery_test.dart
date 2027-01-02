@@ -313,7 +313,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Xem thêm'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xem hồ sơ').first);
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xem hồ sơ'));
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -545,7 +547,7 @@ void main() {
     expect(find.widgetWithText(ChoiceChip, 'Tìm bạn'), findsNothing);
     expect(find.widgetWithText(ChoiceChip, 'Đã chặn'), findsNothing);
     expect(find.byKey(const Key('friends_privacy_button')), findsNothing);
-    for (final label in const ['Lời mời đến', 'Đã gửi', 'Bạn bè', 'Gợi ý']) {
+    for (final label in const ['Lời mời', 'Đã gửi', 'Bạn bè', 'Gợi ý']) {
       expect(find.widgetWithText(ChoiceChip, label), findsOneWidget);
     }
     await tester.ensureVisible(find.text('Gợi ý'));
@@ -650,7 +652,7 @@ void main() {
       expect(find.byType(ChoiceChip), findsNothing);
       for (final label in const [
         'Tìm bạn',
-        'Lời mời đến',
+        'Lời mời',
         'Đã gửi',
         'Bạn bè',
         'Gợi ý',
@@ -702,7 +704,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chặn'));
       await tester.pumpAndSettle();
-      expect(find.text('Chặn người dùng?'), findsOneWidget);
+      expect(find.text('Chặn Name an?'), findsOneWidget);
       await tester.tap(find.text('Quay lại'));
       await tester.pumpAndSettle();
       expect(blocks, isEmpty);
@@ -711,7 +713,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chặn'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xác nhận'));
+      await tester.tap(find.byKey(const Key('confirm_social_action')));
       await tester.pumpAndSettle();
       expect(blocks, ['an']);
       expect(find.text('@an'), findsNothing);
@@ -722,14 +724,14 @@ void main() {
       expect(find.text('@blocked_user'), findsOneWidget);
       await tester.tap(find.text('Bỏ chặn'));
       await tester.pumpAndSettle();
-      expect(find.text('Bỏ chặn người dùng?'), findsOneWidget);
+      expect(find.text('Bỏ chặn Name blocked_user?'), findsOneWidget);
       await tester.tap(find.text('Quay lại'));
       await tester.pumpAndSettle();
       expect(unblocks, isEmpty);
 
       await tester.tap(find.text('Bỏ chặn'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xác nhận'));
+      await tester.tap(find.byKey(const Key('confirm_social_action')));
       await tester.pumpAndSettle();
       expect(unblocks, ['blocked_user']);
       expect(find.text('@blocked_user'), findsNothing);
@@ -820,7 +822,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Xem hồ sơ').first);
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xem hồ sơ'));
       await tester.pumpAndSettle();
       expect(find.byType(UsernameProfileScreen), findsOneWidget);
 

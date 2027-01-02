@@ -206,7 +206,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(camera.starts, 1);
-    expect(find.text('Một chút hôm nay.'), findsNothing);
+    expect(find.text('Một chút hôm nay, gửi người thân yêu'), findsNothing);
     expect(find.text('Tất cả bạn bè'), findsOneWidget);
     expect(
       find.byTooltip('Chọn ảnh từ thư viện').hitTestable(),
@@ -225,7 +225,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('home_tab_friends')));
     await tester.pumpAndSettle();
-    expect(find.text('Một chút hôm nay.'), findsOneWidget);
+    expect(find.text('Một chút hôm nay, gửi người thân yêu'), findsOneWidget);
     expect(
       tester
           .widgetList<Scaffold>(find.byType(Scaffold))

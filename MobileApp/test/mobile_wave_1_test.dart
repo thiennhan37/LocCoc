@@ -530,7 +530,7 @@ void main() {
             of: find.byType(FriendsScreen),
             matching: find.byType(Scrollable),
           )
-          .last;
+          .first;
       await tester.scrollUntilVisible(
         find.text('Xem thêm'),
         400,
