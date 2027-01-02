@@ -293,6 +293,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  bool _feedCheckPending = false;
+
+  bool _canUpdateFeed() {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (!mounted ||
+        !_realSession ||
+        _isLoggingOut ||
+        _isDeletingAccount ||
+        _currentTab != HomeTab.home ||
+        (lifecycle != null && lifecycle != AppLifecycleState.resumed) ||
+        !(ModalRoute.isCurrentOf(context) ?? true)) {
+      return false;
+    }
+    // Page zero is the camera. Never shift a reader's older post mid-swipe.
+    _feedCheckPending =
+        _homePage > 1 ||
+        (_homePages.hasClients &&
+            _homePages.position.isScrollingNotifier.value);
+    return !_feedCheckPending;
+  }
+
+  void _checkHomeFeed() {
+    if (mounted && _realSession) {
+      unawaited(_feed.refreshLatest(canApply: _canUpdateFeed));
+    }
+  }
+
   Timer? _notificationTimer;
   late final UserApiClient _notificationUserApi = _effectiveUserApi;
   late final NotificationApi _notifications = NotificationApi(
@@ -316,10 +343,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
       if (widget.profile == null) unawaited(_loadProfile());
       _refreshNotifications();
-      _notificationTimer = Timer.periodic(
-        const Duration(seconds: 30),
-        (_) => _refreshNotifications(),
-      );
+      _notificationTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        unawaited(_refreshNotifications());
+        _checkHomeFeed();
+      });
       _push = PushNotifications(_notifications, (data) {
         if (mounted && !_isLoggingOut && !_isDeletingAccount) {
           unawaited(
@@ -410,6 +437,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       unawaited(_refreshNotifications());
       unawaited(_refreshSocialSummary());
       unawaited(_push?.sync());
+      _checkHomeFeed();
     }
   }
 
@@ -993,24 +1021,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildHomeTab() => Column(
     children: [
       Expanded(
-        child: RefreshIndicator(
-          onRefresh: _refreshHome,
-          child: FeedPages(
-            controller: _feed,
-            pageController: _homePages,
-            selectedPage: _homePage,
-            reactions: _realSession ? _reactions : null,
-            comments: _realSession ? _comments : null,
-            onMessage: _messageAuthor,
-            postHeader: _buildHomeHeader(),
-            active:
-                _currentTab == HomeTab.home &&
-                _homePage > 0 &&
-                !_isLoggingOut &&
-                !_isDeletingAccount &&
-                (ModalRoute.isCurrentOf(context) ?? true),
-            onPageChanged: (page) => setState(() => _homePage = page),
-            leading: _buildCameraTab(),
+        child: NotificationListener<ScrollEndNotification>(
+          onNotification: (event) {
+            if (event.depth == 0 && _feedCheckPending && _homePage <= 1) {
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => _checkHomeFeed(),
+              );
+            }
+            return false;
+          },
+          child: RefreshIndicator(
+            onRefresh: _refreshHome,
+            child: FeedPages(
+              controller: _feed,
+              pageController: _homePages,
+              selectedPage: _homePage,
+              reactions: _realSession ? _reactions : null,
+              comments: _realSession ? _comments : null,
+              onMessage: _messageAuthor,
+              postHeader: _buildHomeHeader(),
+              active:
+                  _currentTab == HomeTab.home &&
+                  _homePage > 0 &&
+                  !_isLoggingOut &&
+                  !_isDeletingAccount &&
+                  (ModalRoute.isCurrentOf(context) ?? true),
+              onPageChanged: (page) => setState(() => _homePage = page),
+              leading: _buildCameraTab(),
+            ),
           ),
         ),
       ),
@@ -1354,6 +1392,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _selectTab(HomeTab tab) {
     setState(() => _currentTab = tab);
+    if (tab == HomeTab.home) _checkHomeFeed();
     if (tab == HomeTab.memories && _realSession) {
       unawaited(_calendar.refresh());
     }
@@ -2063,7 +2102,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     GestureDetector(
-                      onTap: () => setState(() => _currentTab = HomeTab.home),
+                      onTap: () => _selectTab(HomeTab.home),
                       child: Container(
                         width: 40,
                         height: 40,

@@ -1,5 +1,14 @@
 # Ranked Home feed
 
+## Home freshness (2027-01-02)
+
+Home checks the first page without a cursor on resume, on return to the tab
+and every 30 seconds while visible. The camera and first post can accept a
+new snapshot. While swiping or reading older posts, defer the check until
+the pager settles back at the top. A changed first page replaces the snapshot
+and its cursor together. Keep loaded pages on unchanged or failed checks.
+Pull-to-refresh remains an explicit reload.
+
 ## Current behavior (2026-11-18)
 
 The user's latest instruction replaces the ranking below with newest capture time

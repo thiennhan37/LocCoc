@@ -10,6 +10,91 @@ import 'package:mobile_app/features/auth/data/services/google_sign_in_service.da
 import 'user_social_test.dart' as fixtures;
 
 void main() {
+  testWidgets('Home picks up friend posts without moving an older card', (
+    tester,
+  ) async {
+    final camera = FakeCameraSession()..status = CameraStatus.ready;
+    final ids = ['first', 'older'];
+    var requests = 0;
+    final api = fixtures.apiFor((request) async {
+      if (request.url.path == '/posts/feed') {
+        requests++;
+        return fixtures.json({
+          'data': [
+            for (final id in ids)
+              {
+                'id': id,
+                'ownerId': 'friend',
+                'mediaKey': '/unsupported',
+                'mediaType': 0,
+                'authorName': 'Minh',
+                'createdAt': '2026-11-17T00:00:00Z',
+                'mine': false,
+                'seen': false,
+              },
+          ],
+          'nextCursor': null,
+        });
+      }
+      return fixtures.json({'friendCount': 1, 'unseenCount': 0});
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          session: fixtures.session,
+          camera: camera,
+          userApi: api,
+          googleAuthService: GoogleAuthService(apiClient: api.auth),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> swipe(double dy) async {
+      await tester.drag(
+        find.byKey(const ValueKey('feed-pager')),
+        Offset(0, dy),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await swipe(-650);
+    expect(find.byKey(const ValueKey('first')), findsOneWidget);
+    ids.insert(0, 'new');
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(requests, 2);
+    expect(find.byKey(const ValueKey('new')), findsOneWidget);
+
+    await swipe(-650);
+    ids.insert(0, 'newer');
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('first')), findsOneWidget);
+    await swipe(650);
+    expect(find.byKey(const ValueKey('newer')), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    final beforePause = requests;
+    ids.insert(0, 'resumed');
+    await tester.pump(const Duration(seconds: 30));
+    expect(requests, beforePause);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('resumed')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('home_tab_profile')));
+    await tester.pumpAndSettle();
+    final beforeAway = requests;
+    ids.insert(0, 'returned');
+    await tester.pump(const Duration(seconds: 30));
+    expect(requests, beforeAway);
+    await tester.tap(find.byKey(const ValueKey('home_tab_home')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('returned')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    camera.dispose();
+  });
+
   testWidgets('home author menu filters posts to the selected friend', (
     tester,
   ) async {

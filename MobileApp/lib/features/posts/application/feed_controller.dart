@@ -9,6 +9,7 @@ class FeedController extends ChangeNotifier {
   List<FeedPost> _items = [];
   List<FeedPost> get items => List.unmodifiable(_items);
   bool loading = false;
+  bool _checkingLatest = false;
   bool _disposed = false;
   String? error;
   String? _cursor;
@@ -52,12 +53,48 @@ class FeedController extends ChangeNotifier {
     await _load(version, null);
   }
 
+  /// Check for a new snapshot without clearing the visible card during I/O.
+  Future<void> refreshLatest({required bool Function() canApply}) async {
+    if (_disposed || loading || _checkingLatest || !canApply()) return;
+    final version = _generation;
+    _checkingLatest = true;
+    final FeedPage page;
+    try {
+      page = await api.page();
+    } catch (_) {
+      // A transient failure should leave the current feed and retry UI intact.
+      return;
+    } finally {
+      _checkingLatest = false;
+    }
+    if (_disposed || version != _generation || !canApply()) return;
+
+    final ids = <String>{};
+    final latest = page.data.where((post) => ids.add(post.id)).toList();
+    final sameHead = listEquals(
+      ids.toList(),
+      _items.take(latest.length).map((post) => post.id).toList(),
+    );
+    final hasTail = _items.length > latest.length || hasMore;
+    if (sameHead && hasTail == (page.nextCursor != null) && error == null) {
+      return;
+    }
+
+    // A cursor belongs to one snapshot. Even a full page of new posts must
+    // lead into its own next page, without a gap before the previous head.
+    _items = latest;
+    _cursor = page.nextCursor;
+    error = null;
+    prepareImages(0);
+    _notify();
+  }
+
   Future<void> loadMore() async {
     if (_disposed || loading || !hasMore) return;
     loading = true;
     error = null;
     _notify();
-    await _load(_generation, _cursor);
+    await _load(++_generation, _cursor);
   }
 
   Future<void> _load(int version, String? cursor) async {
