@@ -31,3 +31,9 @@ must both be updated to apply the complete change.
 the authorized first page while visible. Post creation emits no Kafka event
 for notification-service. Rechecking at the top keeps the reader's page
 stable and avoids stitching together incompatible snapshot cursors.
+
+2027-01-02 realtime follow-up. Publish post.created after activation commits.
+Chat verifies current access before sending a feed:new hint over the existing
+authenticated socket. Home shares one foreground connection with Chat and
+fetches the authorized first page on hints and reconnects. Keep the 30-second
+check for missed events and defer changes while reading older cards.

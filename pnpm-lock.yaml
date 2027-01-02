@@ -412,6 +412,9 @@ importers:
       class-validator:
         specifier: ^0.14.4
         version: 0.14.4
+      kafkajs:
+        specifier: ^2.2.4
+        version: 2.2.4
       pg:
         specifier: ^8.13.1
         version: 8.23.1

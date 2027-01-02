@@ -1,3 +1,7 @@
+## Bài mới theo thời gian thực · 02/01/2027
+
+Sau khi giao dịch thành công, Post gửi `post.created` qua Kafka. Chat kiểm tra phiên, quan hệ bạn bè và quyền xem bài trước khi gửi `feed:new`. Trang chủ dùng chung kết nối Socket.IO với Chat và giữ kiểm tra 30 giây để bù sự kiện bị lỡ. [Cấu hình và luồng cập nhật](docs/specs/ranked-feed.md#realtime-updates-2027-01-02)
+
 ## Cập nhật bảng tin Trang chủ · 02/01/2027
 
 Flutter kiểm tra trang đầu khi ứng dụng trở lại màn hình, khi mở lại tab Trang chủ và mỗi 30 giây khi tab hiển thị. Nếu người dùng đang vuốt hoặc xem bài cũ, ứng dụng đợi đến khi họ trở lại đầu bảng tin. Khi danh sách thay đổi, ứng dụng dùng con trỏ đi kèm trang mới. [Đặc tả bảng tin](docs/specs/ranked-feed.md)

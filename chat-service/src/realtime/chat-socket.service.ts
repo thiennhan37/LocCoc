@@ -79,6 +79,27 @@ export class ChatSocketService implements ChatEvents, OnApplicationShutdown {
     }));
   }
 
+  async publishFeed({ postId, ownerId }: { postId: string; ownerId: string }): Promise<void> {
+    // Only connected accounts are candidates. Bound requests to IAM, User and Post.
+    const recipients = [...this.sessions.values()].flatMap(sessions =>
+      [...sessions].filter(session => session.accountId !== ownerId && session.socket.connected));
+    for (let i = 0; i < recipients.length && !this.stopping; i += 16) {
+      await Promise.all(recipients.slice(i, i + 16).map(async session => {
+        try {
+          await this.authorize(session);
+          await this.policy.profile(session.authorization, ownerId);
+          // Post rechecks visibility and ownership, including private moments.
+          await this.policy.postAttachment(session.authorization, postId, ownerId);
+          if (!this.stopping && session.socket.connected) session.socket.emit('feed:new', { postId, ownerId });
+        } catch (error: unknown) {
+          // Missing friendships and inaccessible posts are normal. Never surface
+          // them as a chat error or disclose the existence of a private post.
+          if (error instanceof UnauthorizedException) this.reject(session, safeError(error));
+        }
+      }));
+    }
+  }
+
   async onApplicationShutdown(): Promise<void> {
     this.stopping = true;
     for (const sessions of this.sessions.values()) {

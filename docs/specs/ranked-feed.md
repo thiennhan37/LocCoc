@@ -1,5 +1,24 @@
 # Ranked Home feed
 
+## Realtime updates (2027-01-02)
+
+After commit, Post sends a Kafka record to `post.events` with header
+`eventType=post.created` and only `eventId`, `postId`, `ownerId`, `createdAt`
+in JSON. Upload activates a private moment. Drafts, rollbacks and retries of
+already active posts emit nothing. Chat deduplicates events and checks live
+friendship, both block directions and post visibility before sending
+`feed:new {postId, ownerId}` to eligible sessions on `/chat` (Socket.IO
+`/socket.io`, direct `CHAT_SOCKET_URL`). The hint and socket reconnection
+trigger the same cursorless Home check described below.
+
+Use the same `KAFKA_BROKERS` and `POST_EVENTS_TOPIC` in Post and Chat.
+Compose auto-creates topics on first use. Chat defaults to consumer group
+`chat-post-events-v1` (`CHAT_POST_CONSUMER_GROUP`) and keeps the last 4,096
+event IDs in memory. This targets the current single Chat instance. Replicas
+with local session maps need distinct groups or a shared socket adapter.
+The HTTP gateway does not proxy WebSocket upgrades. The existing Chat
+origin must be reachable from the device.
+
 ## Home freshness (2027-01-02)
 
 Home checks the first page without a cursor on resume, on return to the tab

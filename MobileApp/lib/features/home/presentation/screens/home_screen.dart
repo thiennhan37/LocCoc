@@ -216,6 +216,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _socialVersion = 0;
   PushNotifications? _push;
   ChatController? _chat;
+  StreamSubscription<ChatEvent>? _feedEvents;
+
+  void _startRealtime() {
+    if (!session.authenticated || session.accessToken.isEmpty) return;
+    final chat = _chat = _createChatController();
+    _feedEvents = chat.socket.events.listen((event) {
+      if (event.name == 'connect' ||
+          (event.name == 'feed:new' &&
+              event.data['ownerId'] != session.user.id)) {
+        _checkHomeFeed();
+      }
+    });
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == null || state == AppLifecycleState.resumed) {
+      chat.start();
+    } else {
+      chat.setForeground(false);
+    }
+  }
+
+  void _stopRealtime() {
+    unawaited(_feedEvents?.cancel());
+    _feedEvents = null;
+    _chat?.dispose();
+    _chat = null;
+  }
+
   ChatController _createChatController() =>
       widget.chatControllerFactory?.call() ??
       ChatController(
@@ -229,18 +256,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         session.accessToken.isEmpty) {
       return;
     }
-    final controller = _createChatController();
-    _chat = controller;
-    try {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ChatInboxScreen(controller: controller),
-        ),
-      );
-    } finally {
-      controller.dispose();
-      if (identical(_chat, controller)) _chat = null;
-    }
+    final controller = _chat;
+    if (controller == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatInboxScreen(controller: controller),
+      ),
+    );
   }
 
   bool _openingAuthorChat = false;
@@ -255,10 +277,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         session.accessToken.isEmpty) {
       return;
     }
+    final controller = _chat;
+    if (controller == null) return;
     _openingAuthorChat = true;
     final accountId = session.user.id;
-    final controller = _createChatController();
-    _chat = controller;
     try {
       final conversation = await controller.openDirect(post.ownerId);
       if (!mounted ||
@@ -288,13 +310,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       );
     } finally {
-      controller.dispose();
-      if (identical(_chat, controller)) _chat = null;
       _openingAuthorChat = false;
     }
   }
 
   bool _feedCheckPending = false;
+  bool _checkingFeed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if ((ModalRoute.isCurrentOf(context) ?? true) && _feedCheckPending) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _flushFeedCheck());
+    }
+  }
 
   bool _canUpdateFeed() {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
@@ -305,20 +334,43 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _currentTab != HomeTab.home ||
         (lifecycle != null && lifecycle != AppLifecycleState.resumed) ||
         !(ModalRoute.isCurrentOf(context) ?? true)) {
+      _feedCheckPending = true;
       return false;
     }
     // Page zero is the camera. Never shift a reader's older post mid-swipe.
-    _feedCheckPending =
-        _homePage > 1 ||
+    if (_homePage > 1 ||
         (_homePages.hasClients &&
-            _homePages.position.isScrollingNotifier.value);
-    return !_feedCheckPending;
+            _homePages.position.isScrollingNotifier.value)) {
+      _feedCheckPending = true;
+      return false;
+    }
+    return true;
   }
 
   void _checkHomeFeed() {
-    if (mounted && _realSession) {
-      unawaited(_feed.refreshLatest(canApply: _canUpdateFeed));
+    if (!mounted || !_realSession) return;
+    _feedCheckPending = true;
+    _flushFeedCheck();
+  }
+
+  // A hint during a request may be newer than its database snapshot.
+  // Collapse a burst into one follow-up check once the current request ends.
+  void _flushFeedCheck() {
+    if (!mounted ||
+        !_feedCheckPending ||
+        _checkingFeed ||
+        _feed.loading ||
+        !_canUpdateFeed()) {
+      return;
     }
+    _feedCheckPending = false;
+    _checkingFeed = true;
+    unawaited(
+      _feed.refreshLatest(canApply: _canUpdateFeed).whenComplete(() {
+        _checkingFeed = false;
+        _flushFeedCheck();
+      }),
+    );
   }
 
   Timer? _notificationTimer;
@@ -331,7 +383,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _authService.updateSession(session);
-    if (_realSession) unawaited(_feed.refresh());
+    if (_realSession) {
+      _feed.addListener(_flushFeedCheck);
+      unawaited(_feed.refresh());
+      _startRealtime();
+    }
     if (_realSession && _currentTab == HomeTab.memories) {
       unawaited(_calendar.refresh());
     }
@@ -432,6 +488,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _chat?.setForeground(state == AppLifecycleState.resumed);
     if (state == AppLifecycleState.resumed &&
         !_isLoggingOut &&
         !_isDeletingAccount) {
@@ -448,7 +505,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _feed.dispose();
     _calendar.dispose();
     _authService.removeReplacementCleanup(_prepareSessionReplacement);
-    _chat?.dispose();
+    _stopRealtime();
     WidgetsBinding.instance.removeObserver(this);
     _notificationTimer?.cancel();
     _push?.dispose();
@@ -712,6 +769,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _stopSessionWork() {
     _isLoggingOut = true;
+    _stopRealtime();
     _notificationTimer?.cancel();
     _countsVersion++;
     _socialVersion++;
@@ -755,6 +813,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       } else {
         await _authService.signOut(session: _notificationUserApi.session);
       }
+      _stopRealtime();
       _effectiveUserApi.invalidate();
       _socialVersion++;
       _countsVersion++;
@@ -819,6 +878,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       await _notificationUserApi.deleteAccount();
       _push?.dispose();
       await _authService.clearSession();
+      _stopRealtime();
       _effectiveUserApi.invalidate();
       _notificationTimer?.cancel();
       _countsVersion++;

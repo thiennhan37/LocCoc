@@ -5,6 +5,7 @@ import com.loccoc.post_service.repository.PostRepository;
 import com.loccoc.post_service.exception.*;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PostService {
@@ -12,12 +13,15 @@ public class PostService {
   private final UserIdentityClient identity;
   private final MediaJobs jobs;
   private final PostAccounts accounts;
-  public PostService(PostRepository repository,UserIdentityClient identity,MediaJobs jobs,PostAccounts accounts) { this.repository=repository;this.identity=identity;this.jobs=jobs;this.accounts=accounts; }
+  private final ApplicationEventPublisher events;
+  public PostService(PostRepository repository,UserIdentityClient identity,MediaJobs jobs,PostAccounts accounts, ApplicationEventPublisher events) { this.events=events;this.repository=repository;this.identity=identity;this.jobs=jobs;this.accounts=accounts; }
   @Transactional public PostResponse create(CreatePostRequest request,String token) {
     UUID owner=identity.resolve(token);
     if(!owner.equals(request.ownerId())) throw new AppException(ErrorCode.ACCESS_DENIED);
     accounts.ensure(owner);accounts.reserve(owner);
-    return PostResponse.from(repository.save(Post.create(request)));
+    var post=repository.save(Post.create(request));
+    events.publishEvent(PostCreated.from(post));
+    return PostResponse.from(post);
   }
   @Transactional public void delete(UUID id,UUID claimedOwner,String token) {
     UUID owner=identity.resolve(token);
