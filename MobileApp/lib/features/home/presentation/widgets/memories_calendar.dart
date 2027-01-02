@@ -1,258 +1,346 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/lc_tokens.dart';
+import '../../../../core/theme/phosphor_icons.dart';
+import '../../../../core/widgets/lc_widgets.dart';
 import '../../application/memories_controller.dart';
 import '../../../posts/data/feed_api.dart';
 
-class MemoriesCalendar extends StatelessWidget {
+const _weekdays = [
+  'Thứ Hai',
+  'Thứ Ba',
+  'Thứ Tư',
+  'Thứ Năm',
+  'Thứ Sáu',
+  'Thứ Bảy',
+  'Chủ Nhật',
+];
+
+String _two(int v) => v.toString().padLeft(2, '0');
+String _hm(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
+
+/// One month at a time (designs 47–50): photo days show their latest
+/// thumbnail, the selected day's moments sit in a strip below.
+class MemoriesCalendar extends StatefulWidget {
   const MemoriesCalendar({
     super.key,
     required this.controller,
     this.now,
     this.imageBuilder,
     this.enabled = true,
+    this.onCapture,
   });
   final MemoriesController controller;
   final DateTime? now;
   final Widget Function(FeedPost)? imageBuilder;
   final bool enabled;
-  static const _gold = Color(0xFFFFC94A);
+  final VoidCallback? onCapture;
+
+  @override
+  State<MemoriesCalendar> createState() => _MemoriesCalendarState();
+}
+
+class _MemoriesCalendarState extends State<MemoriesCalendar> {
+  late DateTime _month;
+  DateTime? _selected;
+
+  DateTime get _today {
+    final d = (widget.now ?? DateTime.now()).toLocal();
+    return DateTime(d.year, d.month, d.day);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _month = DateTime(_today.year, _today.month);
+  }
 
   Widget _image(FeedPost post) {
-    if (imageBuilder != null) return imageBuilder!(post);
+    if (widget.imageBuilder != null) return widget.imageBuilder!(post);
     try {
       return Image.network(
-        controller.api.imageUri(post.mediaKey).toString(),
+        widget.controller.api.imageUri(post.mediaKey).toString(),
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => const Center(
-          child: Icon(Icons.broken_image_outlined, color: Colors.white54),
-        ),
-        loadingBuilder: (_, child, progress) => progress == null
-            ? child
-            : const Center(
-                child: Icon(Icons.photo_outlined, color: Colors.white38),
-              ),
+        errorBuilder: (_, _, _) =>
+            const Center(child: Icon(PhosphorIconsRegular.imageBroken)),
       );
     } on FormatException {
-      return const Center(
-        child: Icon(Icons.image_not_supported_outlined, color: Colors.white54),
-      );
+      return const Center(child: Icon(PhosphorIconsRegular.imageBroken));
     }
   }
 
-  void _openDay(BuildContext context, DateTime day, List<FeedPost> posts) {
+  void _openDay(DateTime day, List<FeedPost> posts) {
+    setState(() => _selected = day);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      backgroundColor: const Color(0xFF191919),
-      builder: (_) => FractionallySizedBox(
-        heightFactor: .85,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                '${day.day}/${day.month}/${day.year} · ${posts.length} bài đăng',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+      builder: (context) {
+        final t = context.lc;
+        return FractionallySizedBox(
+          heightFactor: .9,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 12, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${_weekdays[day.weekday - 1]}, '
+                            '${_two(day.day)}/${_two(day.month)}/${day.year}',
+                            style: LcType.contentTitle.copyWith(color: t.text),
+                          ),
+                          Text(
+                            '${posts.length} khoảnh khắc',
+                            style: LcType.caption.copyWith(color: t.text2),
+                          ),
+                        ],
+                      ),
+                    ),
+                    LcCircleButton(
+                      tooltip: 'Đóng',
+                      icon: PhosphorIconsBold.x,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            Expanded(
-              child: ListView.builder(
-                itemCount: posts.length,
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                itemBuilder: (_, index) {
-                  final post = posts[index];
-                  final time = post.createdAt.toLocal();
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: AspectRatio(
-                            aspectRatio: 1,
-                            child: _image(post),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
-                          style: const TextStyle(color: Colors.white54),
-                        ),
-                        if (post.caption?.isNotEmpty == true)
-                          Text(
-                            post.caption!,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
+              Expanded(
+                child: ListView.separated(
+                  itemCount: posts.length,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  separatorBuilder: (_, _) => const SizedBox(height: 14),
+                  itemBuilder: (_, index) {
+                    final post = posts[index];
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(LcTokens.rCard),
+                      child: AspectRatio(
+                        aspectRatio: .95,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ColoredBox(color: t.surface2, child: _image(post)),
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment(0, .3),
+                                  end: Alignment.bottomCenter,
+                                  colors: [Colors.transparent, Colors.black54],
+                                ),
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
+                            Positioned(
+                              left: 16,
+                              right: 16,
+                              bottom: 14,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (post.caption?.isNotEmpty == true)
+                                    Text(
+                                      post.caption!,
+                                      style: LcType.bodyStrong.copyWith(
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  Text(
+                                    _hm(post.createdAt.toLocal()),
+                                    style: LcType.caption.copyWith(
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Colors.black,
-    child: AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        final date = (now ?? DateTime.now()).toLocal();
-        final today = DateTime(date.year, date.month, date.day);
-        final days = controller.days;
-        final oldest = days.keys.fold(today, (a, b) => a.isBefore(b) ? a : b);
-        final months =
-            (today.year - oldest.year) * 12 + today.month - oldest.month + 1;
-        return Center(
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: widget.controller,
+    builder: (context, _) {
+      final t = context.lc;
+      final controller = widget.controller;
+      final today = _today;
+      final days = controller.days;
+      final oldest = days.keys.fold(today, (a, b) => a.isBefore(b) ? a : b);
+      final canPrev = _month.isAfter(DateTime(oldest.year, oldest.month));
+      final canNext = _month.isBefore(DateTime(today.year, today.month));
+      final monthDays =
+          days.entries
+              .where(
+                (e) => e.key.year == _month.year && e.key.month == _month.month,
+              )
+              .toList()
+            ..sort((a, b) => b.key.compareTo(a.key));
+      final selected =
+          _selected != null &&
+              _selected!.year == _month.year &&
+              _selected!.month == _month.month &&
+              days.containsKey(_selected)
+          ? _selected!
+          : monthDays.isEmpty
+          ? null
+          : monthDays.first.key;
+      return ColoredBox(
+        color: t.bg,
+        child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
-                  child: Text(
-                    'Kỷ niệm',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
+            child: RefreshIndicator(
+              color: t.accent,
+              onRefresh: widget.enabled ? controller.refresh : () async {},
+              child: ListView(
+                key: const PageStorageKey('memories-calendar'),
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  if (controller.loading)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: LinearProgressIndicator(color: t.accent),
                     ),
-                  ),
-                ),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: enabled ? controller.refresh : () async {},
-                    child: ListView.builder(
-                      key: const PageStorageKey('memories-calendar'),
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                      itemCount: months + 1,
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return Column(
-                            children: [
-                              if (controller.loading)
-                                const Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: LinearProgressIndicator(color: _gold),
-                                ),
-                              if (controller.error != null) ...[
-                                Text(
-                                  controller.error!,
-                                  style: const TextStyle(color: Colors.white70),
-                                ),
-                                TextButton(
-                                  onPressed: controller.loading
-                                      ? null
-                                      : controller.refresh,
-                                  child: const Text('Thử lại'),
-                                ),
-                              ],
-                              if (!controller.loading &&
-                                  controller.error == null &&
-                                  days.isEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 20),
-                                  child: Text(
-                                    enabled
-                                        ? 'Chưa có kỷ niệm. Hãy đăng khoảnh khắc đầu tiên!'
-                                        : 'Đăng nhập để xem kỷ niệm của bạn.',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: Colors.white60,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          );
-                        }
-                        final month = DateTime(
-                          today.year,
-                          today.month - index + 1,
-                        );
-                        return _month(context, month, today, days);
-                      },
+                  if (controller.error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: LcNotice(
+                        tone: LcTone.danger,
+                        icon: PhosphorIconsFill.warningCircle,
+                        message: controller.error!,
+                        actions: [
+                          TextButton(
+                            onPressed: controller.loading
+                                ? null
+                                : controller.refresh,
+                            child: const Text('Thử lại'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                  _monthCard(t, today, days, canPrev, canNext, selected),
+                  const SizedBox(height: 20),
+                  if (selected != null)
+                    _dayStrip(t, selected, days[selected]!)
+                  else if (!controller.loading && controller.error == null)
+                    LcEmptyState(
+                      icon: PhosphorIconsRegular.image,
+                      title: widget.enabled
+                          ? 'Tháng này chưa có ảnh'
+                          : 'Đăng nhập để xem kỷ niệm',
+                      message: widget.enabled
+                          ? 'Đăng khoảnh khắc đầu tiên để lấp đầy ô lịch hôm nay.'
+                          : 'Đăng nhập để xem kỷ niệm của bạn.',
+                      tileColor: Colors.transparent,
+                      actions: [
+                        if (widget.enabled && widget.onCapture != null)
+                          LcButton(
+                            label: 'Chụp khoảnh khắc',
+                            icon: PhosphorIconsRegular.camera,
+                            expand: false,
+                            onPressed: widget.onCapture,
+                          ),
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
-        );
-      },
-    ),
+        ),
+      );
+    },
   );
 
-  Widget _month(
-    BuildContext context,
-    DateTime month,
+  Widget _monthCard(
+    LcTokens t,
     DateTime today,
     Map<DateTime, List<FeedPost>> days,
+    bool canPrev,
+    bool canNext,
+    DateTime? selected,
   ) {
+    final month = _month;
     final offset = month.weekday - 1;
     final count = DateTime(month.year, month.month + 1, 0).day;
     return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF121212),
-        borderRadius: BorderRadius.circular(28),
+        color: t.surface,
+        borderRadius: BorderRadius.circular(LcTokens.rCard),
+        border: Border.all(color: t.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            color: const Color(0xFF242424),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Text(
-              'Tháng ${month.month} ${month.year}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Tháng ${month.month}, ${month.year}',
+                  style: LcType.contentTitle.copyWith(color: t.text),
+                ),
               ),
-            ),
+              LcCircleButton(
+                tooltip: 'Tháng trước',
+                size: 36,
+                icon: PhosphorIconsBold.caretLeft,
+                onPressed: canPrev
+                    ? () => setState(
+                        () => _month = DateTime(month.year, month.month - 1),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 8),
+              LcCircleButton(
+                tooltip: 'Tháng sau',
+                size: 36,
+                icon: PhosphorIconsBold.caretRight,
+                onPressed: canNext
+                    ? () => setState(
+                        () => _month = DateTime(month.year, month.month + 1),
+                      )
+                    : null,
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
-            child: Row(
-              children: [
-                for (final label in ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'])
-                  Expanded(
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white38,
-                        fontSize: 11,
-                      ),
-                    ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final label in ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'])
+                Expanded(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: LcType.caption.copyWith(color: t.text2),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
           GridView.builder(
+            key: const ValueKey('memories-month-grid'),
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.only(top: 8),
             itemCount: ((offset + count) / 7).ceil() * 7,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
-              crossAxisSpacing: 5,
-              mainAxisSpacing: 8,
+              crossAxisSpacing: 4,
+              mainAxisSpacing: 6,
             ),
             itemBuilder: (context, index) {
               final dayNumber = index - offset + 1;
@@ -262,6 +350,8 @@ class MemoriesCalendar extends StatelessWidget {
               final day = DateTime(month.year, month.month, dayNumber);
               final posts = days[day] ?? const <FeedPost>[];
               final isToday = day == today;
+              final isSelected = day == selected;
+              final future = day.isAfter(today);
               return Semantics(
                 button: posts.isNotEmpty,
                 label:
@@ -269,34 +359,48 @@ class MemoriesCalendar extends StatelessWidget {
                 child: Tooltip(
                   message: '$dayNumber/${month.month}/${month.year}',
                   child: GestureDetector(
-                    onTap: posts.isEmpty
-                        ? null
-                        : () => _openDay(context, day, posts),
+                    onTap: posts.isEmpty ? null : () => _openDay(day, posts),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: posts.isNotEmpty || day.isAfter(today)
-                            ? const Color(0xFF292929)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(13),
-                        border: isToday
-                            ? Border.all(color: _gold, width: 3)
+                        color: isToday && posts.isEmpty ? t.surface2 : null,
+                        borderRadius: BorderRadius.circular(12),
+                        border: isToday || isSelected
+                            ? Border.all(color: t.accent, width: 2)
                             : null,
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: posts.isNotEmpty
-                          ? _image(posts.first)
-                          : Center(
-                              child: Container(
-                                width: 11,
-                                height: 11,
-                                decoration: BoxDecoration(
-                                  color: isToday
-                                      ? _gold
-                                      : const Color(0xFF2D2D2D),
-                                  shape: BoxShape.circle,
+                      padding: EdgeInsets.all(isToday || isSelected ? 2 : 0),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(9),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (posts.isNotEmpty) ...[
+                              ColoredBox(
+                                color: t.surface2,
+                                child: _image(posts.first),
+                              ),
+                              const ColoredBox(color: Colors.black26),
+                            ],
+                            Center(
+                              child: Text(
+                                '$dayNumber',
+                                style: LcType.label.copyWith(
+                                  color: posts.isNotEmpty
+                                      ? Colors.white
+                                      : future
+                                      ? t.text3
+                                      : isToday
+                                      ? t.text
+                                      : t.text2,
+                                  fontWeight: posts.isNotEmpty || isToday
+                                      ? FontWeight.w800
+                                      : FontWeight.w500,
                                 ),
                               ),
                             ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -307,4 +411,72 @@ class MemoriesCalendar extends StatelessWidget {
       ),
     );
   }
+
+  Widget _dayStrip(LcTokens t, DateTime day, List<FeedPost> posts) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${_weekdays[day.weekday - 1]}, ${_two(day.day)}/${_two(day.month)}',
+              style: LcType.barTitle.copyWith(
+                color: t.text,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(
+            '${posts.length} khoảnh khắc',
+            style: LcType.caption.copyWith(color: t.text2),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 150,
+        child: ListView.separated(
+          key: const ValueKey('memories-day-strip'),
+          scrollDirection: Axis.horizontal,
+          itemCount: posts.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (context, index) {
+            final post = posts[index];
+            return GestureDetector(
+              onTap: () => _openDay(day, posts),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: SizedBox(
+                  width: 112,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(color: t.surface2, child: _image(post)),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment(0, .3),
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, Colors.black54],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 10,
+                        bottom: 8,
+                        child: Text(
+                          _hm(post.createdAt.toLocal()),
+                          style: LcType.label.copyWith(color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ],
+  );
 }

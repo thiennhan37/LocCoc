@@ -101,7 +101,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Tháng 2 2024'), findsOneWidget);
+      expect(find.text('Tháng 2, 2024'), findsOneWidget);
       expect(find.byTooltip('29/2/2024'), findsOneWidget);
       expect(find.byTooltip('30/2/2024'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -150,13 +150,18 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Tháng 11 2026'), findsOneWidget);
-      expect(find.text('image-new'), findsOneWidget);
-      expect(find.text('image-old'), findsNothing);
+      expect(find.text('Tháng 11, 2026'), findsOneWidget);
+      final grid = find.byKey(const ValueKey('memories-month-grid'));
+      Finder inGrid(String text) =>
+          find.descendant(of: grid, matching: find.text(text));
+      expect(inGrid('image-new'), findsOneWidget);
+      expect(inGrid('image-old'), findsNothing);
       expect(find.text('image-friend'), findsNothing);
-      await tester.tap(find.text('image-new'));
+      // The selected day's strip lists every own post of that day.
+      expect(find.text('2 khoảnh khắc'), findsOneWidget);
+      await tester.tap(inGrid('image-new'));
       await tester.pumpAndSettle();
-      expect(find.text('17/11/2026 · 2 bài đăng'), findsOneWidget);
+      expect(find.text('Thứ Ba, 17/11/2026'), findsOneWidget);
       expect(find.text('new'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

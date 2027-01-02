@@ -32,6 +32,7 @@ import '../../../notifications/data/notification_api.dart';
 import '../../../notifications/data/push_notifications.dart';
 import '../../../notifications/presentation/notifications_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../../core/widgets/lc_widgets.dart';
 import 'package:mobile_app/core/theme/phosphor_icons.dart';
 import '../../../users/presentation/profile_share_card.dart';
@@ -1494,11 +1495,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_realSession) unawaited(_calendar.refresh());
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Lịch kỷ niệm')),
+        builder: (routeContext) => Scaffold(
+          appBar: const LcTopBar(title: 'Lịch kỷ niệm'),
           body: MemoriesCalendar(
             controller: _calendar,
             enabled: _realSession,
+            onCapture: () {
+              Navigator.of(routeContext).pop();
+              _openCamera();
+            },
             imageBuilder: (post) => _buildProtectedPhoto(_calendar.api, post),
           ),
         ),
@@ -1506,449 +1511,318 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildMemoriesTab() {
-    if (!_realSession) {
-      final memories = [
-        {
-          'tag': 'Hôm nay',
-          'asset': 'assets/images/p1_sunset.png',
-          'desc': 'Hoàng hôn bên hồ',
-        },
-        {
-          'tag': '24 tháng 10',
-          'asset': 'assets/images/p2_cat.png',
-          'desc': 'Mèo cưng phơi nắng',
-        },
-        {
-          'tag': '23 tháng 10',
-          'asset': 'assets/images/p3_coffee.png',
-          'desc': 'Cà phê sớm',
-        },
-      ];
-
-      return Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFFBF9), Color(0xFFFFF5F0), Color(0xFFFFFFFF)],
-          ),
-        ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const Text(
-                        AppStrings.memoryGallery,
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF1E293B),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFECE5),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFFFCCBC)),
-                        ),
-                        child: const Text(
-                          'Bản xem trước',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFFF5722),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 6,
-                          mainAxisSpacing: 6,
-                          childAspectRatio: 1.0,
-                        ),
-                    itemCount: memories.length,
-                    itemBuilder: (context, index) =>
-                        _buildMockGridMemoryTile(memories[index]),
-                  ),
-                ],
-              ),
+  Widget _memoryImage(String id) => FutureBuilder<Uint8List>(
+    future: _getMemoryImage(id),
+    builder: (context, snap) {
+      final t = context.lc;
+      if (snap.hasData) return Image.memory(snap.data!, fit: BoxFit.cover);
+      if (snap.hasError) {
+        return ColoredBox(
+          color: t.surface2,
+          child: Center(
+            child: IconButton(
+              tooltip: 'Tải lại ảnh',
+              icon: Icon(PhosphorIconsRegular.arrowClockwise, color: t.accent),
+              onPressed: () => _retryMemoryImage(id),
             ),
+          ),
+        );
+      }
+      return ColoredBox(
+        color: t.surface2,
+        child: Center(
+          child: SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2, color: t.accent),
           ),
         ),
       );
-    }
+    },
+  );
 
-    return Container(
-      width: double.infinity,
-      height: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFFBF9), Color(0xFFFFF5F0), Color(0xFFFFFFFF)],
+  String _memoryTime(dynamic raw) {
+    final dt = raw is DateTime
+        ? raw.toLocal()
+        : raw is String
+        ? DateTime.tryParse(raw)?.toLocal()
+        : null;
+    if (dt == null) return '';
+    return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+
+  /// Photo card with a bottom gradient, caption and time · place line.
+  Widget _memoryCard({
+    required Widget image,
+    required String caption,
+    required String meta,
+    required VoidCallback? onTap,
+    bool wide = false,
+  }) => ClipRRect(
+    borderRadius: BorderRadius.circular(LcTokens.rCard),
+    child: Material(
+      color: context.lc.surface2,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            image,
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment(0, .1),
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black54],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 12,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (caption.isNotEmpty)
+                    Text(
+                      caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: (wide ? LcType.bodyStrong : LcType.label).copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  if (wide && meta.isNotEmpty)
+                    Text(
+                      meta,
+                      style: LcType.caption.copyWith(color: Colors.white70),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
+    ),
+  );
+
+  Widget _memorySection(
+    String label,
+    List<({Widget image, String caption, String meta, VoidCallback? onTap})>
+    items,
+  ) {
+    final t = context.lc;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
+          child: Text(
+            label,
+            style: LcType.barTitle.copyWith(
+              color: t.text,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        AspectRatio(
+          aspectRatio: 1.9,
+          child: _memoryCard(
+            image: items.first.image,
+            caption: items.first.caption,
+            meta: items.first.meta,
+            onTap: items.first.onTap,
+            wide: true,
+          ),
+        ),
+        if (items.length > 1) ...[
+          const SizedBox(height: 10),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.25,
+            children: [
+              for (final item in items.skip(1))
+                _memoryCard(
+                  image: item.image,
+                  caption: item.caption,
+                  meta: item.meta,
+                  onTap: item.onTap,
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildMemoriesTab() {
+    final t = context.lc;
+    final demo = !_realSession;
+    final groups =
+        <
+          String,
+          List<
+            ({Widget image, String caption, String meta, VoidCallback? onTap})
+          >
+        >{};
+    if (demo) {
+      for (final (tag, asset, desc) in const [
+        ('Hôm nay', 'assets/images/p1_sunset.png', 'Hoàng hôn bên hồ'),
+        ('24 tháng 10', 'assets/images/p2_cat.png', 'Mèo cưng phơi nắng'),
+        ('24 tháng 10', 'assets/images/p3_coffee.png', 'Cà phê sớm'),
+      ]) {
+        groups.putIfAbsent(tag, () => []).add((
+          image: _buildSafeAssetImage(asset),
+          caption: desc,
+          meta: '',
+          onTap: null,
+        ));
+      }
+    } else {
+      for (final m in _memories) {
+        final raw = m['capturedAt'] ?? m['createdAt'];
+        final place = (m['place'] as String?)?.trim() ?? '';
+        final time = _memoryTime(raw);
+        groups.putIfAbsent(_formatMemoryDate(raw), () => []).add((
+          image: _memoryImage(m['id']?.toString() ?? ''),
+          caption: (m['caption'] as String?)?.trim() ?? '',
+          meta: [time, if (place.isNotEmpty) place].join(' · '),
+          onTap: () => _showMemoryDetailDialog(m),
+        ));
+      }
+    }
+    final count = demo ? 3 : _memories.length;
+    final Widget body;
+    if (!demo && _memoriesLoading && _memories.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.symmetric(vertical: 64),
+        child: Center(child: CircularProgressIndicator(color: t.accent)),
+      );
+    } else if (!demo && _memoriesError != null && _memories.isEmpty) {
+      body = LcEmptyState(
+        icon: PhosphorIconsRegular.wifiSlash,
+        title: 'Chưa tải được kỷ niệm',
+        message: _memoriesError!,
+        actions: [
+          LcButton(label: 'Thử lại', expand: false, onPressed: _loadMemories),
+        ],
+      );
+    } else if (groups.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.only(top: 48),
+        child: LcEmptyState(
+          framed: true,
+          icon: PhosphorIconsRegular.image,
+          title: 'Chưa có kỷ niệm nào',
+          message: 'Hãy ghi lại và lưu giữ khoảnh khắc đầu tiên của bạn.',
+          actions: [
+            LcButton(
+              label: 'Chụp khoảnh khắc',
+              icon: PhosphorIconsRegular.camera,
+              expand: false,
+              onPressed: _openCamera,
+            ),
+          ],
+        ),
+      );
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final e in groups.entries) _memorySection(e.key, e.value),
+        ],
+      );
+    }
+    final content = SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppStrings.memoryGallery,
+                      style: LcType.tabTitle.copyWith(color: t.text),
+                    ),
+                    Text(
+                      demo
+                          ? 'Bản xem trước'
+                          : count == 0
+                          ? 'Chưa có kỷ niệm'
+                          : '$count kỷ niệm gần đây',
+                      style: LcType.caption.copyWith(color: t.text2),
+                    ),
+                  ],
+                ),
+              ),
+              LcCircleButton(
+                key: const Key('memories_calendar'),
+                tooltip: 'Lịch kỷ niệm',
+                icon: PhosphorIconsRegular.calendarBlank,
+                onPressed: demo ? null : _openMemoriesCalendar,
+              ),
+              const SizedBox(width: 8),
+              LcCircleButton(
+                tooltip: 'Tìm khoảnh khắc',
+                icon: PhosphorIconsRegular.magnifyingGlass,
+                onPressed: demo ? null : _openMomentsSearch,
+              ),
+            ],
+          ),
+          body,
+          if (!demo && _memoriesMoreError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text(
+                _memoriesMoreError!,
+                textAlign: TextAlign.center,
+                style: LcType.caption.copyWith(color: t.danger),
+              ),
+            ),
+          if (!demo && _memoriesCursor != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Center(
+                child: LcButton(
+                  key: const Key('memories_load_more'),
+                  label: _memoriesLoadingMore
+                      ? 'Đang tải thêm...'
+                      : 'Xem thêm kỷ niệm',
+                  kind: LcButtonKind.tonal,
+                  expand: false,
+                  onPressed: _memoriesLoading || _memoriesLoadingMore
+                      ? null
+                      : () => _loadMemories(more: true),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    return ColoredBox(
+      color: t.bg,
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: RefreshIndicator(
-            color: const Color(0xFFFF5722),
-            onRefresh: _loadMemories,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            const Text(
-                              AppStrings.memoryGallery,
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF1E293B),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFECE5),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: const Color(0xFFFFCCBC),
-                                ),
-                              ),
-                              child: Text(
-                                _memories.isEmpty
-                                    ? '0 kỷ niệm'
-                                    : '${_memories.length} kỷ niệm gần đây',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFFFF5722),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        key: const Key('memories_calendar'),
-                        tooltip: 'Lịch kỷ niệm',
-                        onPressed: _openMemoriesCalendar,
-                        icon: const Icon(Icons.calendar_month),
-                      ),
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(24),
-                          onTap: _openMomentsSearch,
-                          child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFECE5),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFFFFCCBC),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.search_rounded,
-                              color: Color(0xFFFF5722),
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_memoriesLoading && _memories.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 48),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: Color(0xFFFF5722),
-                        ),
-                      ),
-                    )
-                  else if (_memoriesError != null && _memories.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFFFE0D6)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFFFF5722,
-                            ).withValues(alpha: 0.06),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            _memoriesError!,
-                            style: const TextStyle(
-                              color: Color(0xFF64748B),
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          ElevatedButton(
-                            onPressed: _loadMemories,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFF5722),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            child: const Text('Thử lại'),
-                          ),
-                        ],
-                      ),
-                    )
-                  else if (_memories.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 48,
-                        horizontal: 24,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: const Color(0xFFFFE0D6)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFFFF5722,
-                            ).withValues(alpha: 0.06),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFFFECE5),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.photo_library_outlined,
-                              size: 40,
-                              color: Color(0xFFFF5722),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'Chưa có kỷ niệm nào',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1E293B),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Hãy ghi lại và lưu giữ khoảnh khắc đầu tiên của bạn!',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          ElevatedButton.icon(
-                            onPressed: _openCamera,
-                            icon: const Icon(Icons.camera_alt_rounded),
-                            label: const Text('Chụp khoảnh khắc'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFF5722),
-                              foregroundColor: Colors.white,
-                              elevation: 2,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 22,
-                                vertical: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3,
-                            crossAxisSpacing: 6,
-                            mainAxisSpacing: 6,
-                            childAspectRatio: 1.0,
-                          ),
-                      itemCount: _memories.length,
-                      itemBuilder: (context, index) =>
-                          _buildGridMemoryTile(_memories[index]),
-                    ),
-                  if (_memoriesMoreError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Text(
-                        _memoriesMoreError!,
-                        style: const TextStyle(color: Color(0xFF64748B)),
-                      ),
-                    ),
-                  if (_memoriesCursor != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: TextButton(
-                        key: const Key('memories_load_more'),
-                        onPressed: _memoriesLoading || _memoriesLoadingMore
-                            ? null
-                            : () => _loadMemories(more: true),
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFFFF5722),
-                        ),
-                        child: Text(
-                          _memoriesLoadingMore
-                              ? 'Đang tải thêm...'
-                              : 'Xem thêm kỷ niệm',
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGridMemoryTile(Map<String, dynamic> m) {
-    final id = m['id']?.toString() ?? '';
-    final dateTag = _formatMemoryDate(m['capturedAt'] ?? m['createdAt']);
-
-    return GestureDetector(
-      onTap: () => _showMemoryDetailDialog(m),
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFFFE0D6)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            FutureBuilder<Uint8List>(
-              future: _getMemoryImage(id),
-              builder: (context, snap) {
-                if (snap.hasData) {
-                  return Image.memory(snap.data!, fit: BoxFit.cover);
-                }
-                if (snap.hasError) {
-                  return Center(
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.refresh_rounded,
-                        color: Color(0xFFFF5722),
-                        size: 20,
-                      ),
-                      onPressed: () => _retryMemoryImage(id),
-                    ),
-                  );
-                }
-                return Container(
-                  color: const Color(0xFFFFF0EB),
-                  child: const Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Color(0xFFFF5722),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.65),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
+          child: demo
+              ? content
+              : RefreshIndicator(
+                  color: t.accent,
+                  onRefresh: _loadMemories,
+                  child: content,
                 ),
-                child: Text(
-                  dateTag,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -1956,125 +1830,82 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _showMemoryDetailDialog(Map<String, dynamic> m) {
     final id = m['id']?.toString() ?? '';
-    final dateTag = _formatMemoryDate(m['capturedAt'] ?? m['createdAt']);
+    final raw = m['capturedAt'] ?? m['createdAt'];
+    final dateTag = _formatMemoryDate(raw);
+    final time = _memoryTime(raw);
     final caption = (m['caption'] as String?)?.trim();
     final place = (m['place'] as String?)?.trim();
-
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      showDragHandle: true,
+      useSafeArea: true,
       builder: (ctx) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFFFFFBF9),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(ctx).padding.bottom + 20,
-          ),
+        final t = ctx.lc;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFCCBC),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
               ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: AspectRatio(
-                  aspectRatio: 1.0,
-                  child: FutureBuilder<Uint8List>(
-                    future: _getMemoryImage(id),
-                    builder: (context, snap) {
-                      if (snap.hasData) {
-                        return Image.memory(snap.data!, fit: BoxFit.cover);
-                      }
-                      return Container(
-                        color: const Color(0xFFFFF0EB),
-                        child: const Center(
-                          child: CircularProgressIndicator(
-                            color: Color(0xFFFF5722),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+                borderRadius: BorderRadius.circular(LcTokens.rCard),
+                child: AspectRatio(aspectRatio: .95, child: _memoryImage(id)),
               ),
-              const SizedBox(height: 16),
-              if (caption != null && caption.isNotEmpty) ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.favorite_rounded,
-                      color: Color(0xFFFF5722),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        caption,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1E293B),
-                        ),
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 14),
+              if (caption != null && caption.isNotEmpty)
+                Text(
+                  caption,
+                  style: LcType.contentTitle.copyWith(color: t.text),
                 ),
-                const SizedBox(height: 8),
-              ],
+              const SizedBox(height: 4),
               Row(
                 children: [
-                  const Icon(
-                    Icons.access_time_rounded,
-                    color: Color(0xFF64748B),
-                    size: 16,
-                  ),
+                  Icon(PhosphorIconsRegular.clock, size: 16, color: t.text2),
                   const SizedBox(width: 6),
                   Text(
-                    dateTag,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w500,
-                    ),
+                    time.isEmpty ? dateTag : '$dateTag, $time',
+                    style: LcType.caption.copyWith(color: t.text2),
                   ),
                   if (place != null && place.isNotEmpty) ...[
                     const SizedBox(width: 14),
-                    const Icon(
-                      Icons.location_on_outlined,
-                      color: Color(0xFF64748B),
-                      size: 16,
-                    ),
+                    Icon(PhosphorIconsRegular.mapPin, size: 16, color: t.text2),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         place,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF64748B),
-                          fontWeight: FontWeight.w500,
-                        ),
+                        style: LcType.caption.copyWith(color: t.text2),
                       ),
                     ),
                   ],
+                ],
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: Builder(
+                      builder: (buttonContext) => LcButton(
+                        label: 'Chia sẻ',
+                        icon: PhosphorIconsRegular.shareNetwork,
+                        onPressed: () =>
+                            _shareMemory(buttonContext, id, caption),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: LcButton(
+                      label: 'Mở khoảnh khắc',
+                      kind: LcButtonKind.neutral,
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _openMomentsSearch();
+                      },
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -2084,49 +1915,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildMockGridMemoryTile(Map<String, String> m) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFFE0D6)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          _buildSafeAssetImage(m['asset']!),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.65),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
-              child: Text(
-                m['tag']!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  Future<void> _shareMemory(
+    BuildContext buttonContext,
+    String id,
+    String? caption,
+  ) async {
+    final box = buttonContext.findRenderObject() as RenderBox?;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await _getMemoryImage(id);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(bytes, mimeType: 'image/png', name: 'loccoc.png'),
+          ],
+          text: caption?.isNotEmpty == true ? caption : null,
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Chưa thể chia sẻ ảnh này. Hãy thử lại.')),
+      );
+    }
   }
 
   // ==========================================
