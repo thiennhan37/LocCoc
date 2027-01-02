@@ -1,4 +1,6 @@
 -- MySQL Init Script for LocCoc Admin & Payment Services
+SET NAMES utf8mb4;
+
 CREATE DATABASE IF NOT EXISTS `admin_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE DATABASE IF NOT EXISTS `payment_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -29,7 +31,7 @@ CREATE TABLE IF NOT EXISTS `tiers` (
 
 CREATE TABLE IF NOT EXISTS `user_subscriptions` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `user_id` BIGINT NOT NULL,
+    `user_id` VARCHAR(36) NOT NULL,
     `tier_id` BIGINT NOT NULL,
     `status` VARCHAR(30) NOT NULL,
     `start_date` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -45,11 +47,16 @@ CREATE TABLE IF NOT EXISTS `user_subscriptions` (
 CREATE TABLE IF NOT EXISTS `payment_transactions` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `order_code` BIGINT NOT NULL UNIQUE,
-    `user_id` BIGINT NOT NULL,
+    `user_id` VARCHAR(36) NOT NULL,
     `tier_id` BIGINT NOT NULL,
     `amount` DECIMAL(12, 2) NOT NULL,
     `provider` VARCHAR(30) NOT NULL DEFAULT 'PAYOS',
     `payment_reference` VARCHAR(100) NULL,
+    `payment_link_id` VARCHAR(100) NULL,
+    `checkout_url` VARCHAR(512) NULL,
+    `qr_code` TEXT NULL,
+    `duration_days` INT NULL,
+    `expires_at` BIGINT NULL,
     `status` VARCHAR(30) NOT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -57,8 +64,14 @@ CREATE TABLE IF NOT EXISTS `payment_transactions` (
     INDEX `idx_user_id` (`user_id`)
 );
 
+CREATE TABLE IF NOT EXISTS `billing_accounts` (
+    `account_id` VARCHAR(36) PRIMARY KEY
+);
+
 -- Use admin_db for audit logging & replicated view
 USE `admin_db`;
+
+CREATE TABLE IF NOT EXISTS `tiers` LIKE `payment_db`.`tiers`;
 
 CREATE TABLE IF NOT EXISTS `audit_logs` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,

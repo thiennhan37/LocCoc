@@ -1,83 +1,31 @@
-# Technical Specification: PayOS Checkout & Webhook Handling
+# PayOS Checkout và Webhook
 
-## 1. Overview
-Đặc tả kỹ thuật luồng khởi tạo thanh toán qua VietQR và xử lý Webhook từ PayOS trong module `payment-service` của hệ thống LocCoc.
+## Luồng nâng cấp từ Hồ sơ trên Mobile
 
-## 2. Architecture & Data Flow
+Người dùng mở **Cá nhân → Nâng cấp tài khoản**, chọn Gold hoặc VIP, kiểm tra giá và kỳ hạn, rồi mở link PayOS trong trình duyệt. Flutter tái sử dụng phiên IAM hiện tại và làm mới trạng thái khi quay lại app.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as Client / Flutter App
-    participant GW as API Gateway (:8080)
-    participant PS as Payment Service (:8085)
-    participant DB as MySQL (payment_db)
-    participant Redis as Redis (:6379)
-    participant PayOS as PayOS API / Gateway
-    participant Kafka as Kafka (payment.events)
+| API qua Gateway | Hợp đồng |
+| --- | --- |
+| `GET /subscriptions/plans` | Trả gói Gold và VIP đang bán, gồm ID, mã, tên, giá VND và số ngày |
+| `GET /subscriptions/me` | Trả gói đang hoạt động của tài khoản đăng nhập hoặc `data: null` |
+| `GET /subscriptions/history` | Trả lịch sử gói của tài khoản đăng nhập |
+| `POST /payments/create-checkout` | Body `{ "tierId": 2 }`, trả mã đơn, số tiền, trạng thái và link PayOS khi đã có |
+| `GET /payments/current` | Trả đơn gần nhất và đối chiếu với PayOS khi còn chờ |
+| `GET /payments/success`, `GET /payments/cancel` | Hiển thị hướng dẫn quay lại LocCoc |
+| `POST /payments/webhook/payos` | Nhận và xác minh thông báo từ PayOS |
 
-    User->>GW: POST /payments/checkout {userId, tierCode, billingCycle}
-    GW->>PS: Proxy POST /payments/checkout
-    PS->>DB: Check & validate Tier
-    PS->>PayOS: Create Payment Link (v2 CreatePaymentLinkRequest)
-    PayOS-->>PS: Return checkoutUrl & qrCode
-    PS->>DB: Save PaymentTransaction (status=PENDING)
-    PS-->>GW: Return ApiResponse<CheckoutResponse>
-    GW-->>User: Return QR Code / Checkout URL
+Payment xác minh Bearer tại `GET /auth/me` qua `AUTH_SERVICE_URL`. Giá và kỳ hạn lấy từ `payment_db.tiers`. Danh mục hiển thị `PRO` là Gold khi chưa có gói `GOLD` đang bán. Các khoản tiền được ghi nhận bằng số nguyên VND.
 
-    Note over User,PayOS: User scans VietQR & transfers money
-    PayOS->>GW: POST /payments/webhook/payos (with HMAC signature)
-    GW->>PS: Proxy POST /payments/webhook/payos
-    PS->>PS: Verify HMAC SHA256 signature
-    PS->>Redis: Acquire lock:order:<orderCode>
-    PS->>DB: Find transaction & check Idempotency
-    alt Transaction is PENDING
-        PS->>DB: Update status = PAID
-        PS->>DB: Activate / Extend User Subscription
-        PS->>Kafka: Publish PAYMENT_SUCCESS & SUBSCRIPTION_UPGRADED
-    end
-    PS->>Redis: Release lock
-    PS-->>GW: HTTP 200 { success: true, message: "Webhook processed" }
-    GW-->>PayOS: HTTP 200 OK
-```
+## Tạo đơn và xác nhận
 
-## 3. Endpoints
+Payment lưu một đơn mở theo UUID tài khoản trước khi gọi PayOS. Lần thử lại dùng cùng mã đơn. Mã đơn và số tiền lấy từ giao dịch đã lưu. Khi PayOS đã tạo link nhưng phản hồi bị gián đoạn, Payment truy vấn lại theo mã đơn.
 
-### 3.1. Khởi tạo thanh toán
-- **URL**: `POST /payments/checkout`
-- **Request Body**:
-  ```json
-  {
-    "userId": "usr_test123",
-    "tierCode": "PRO",
-    "billingCycle": "MONTHLY",
-    "returnUrl": "http://localhost:8080/payments/success",
-    "cancelUrl": "http://localhost:8080/payments/cancel"
-  }
-  ```
-- **Response**:
-  ```json
-  {
-    "success": true,
-    "statusCode": 200,
-    "message": "Checkout initiated successfully",
-    "data": {
-      "orderCode": 1740000000000,
-      "checkoutUrl": "https://pay.payos.vn/web/...",
-      "qrCode": "vietqr://...",
-      "amount": 99000,
-      "status": "PENDING"
-    }
-  }
-  ```
+Payment xác minh webhook bằng PayOS Java SDK rồi kiểm tra mã đơn, số tiền và ID link. Một webhook hợp lệ cho mã đơn thử của PayOS được xác nhận mà không ghi nhận giao dịch. Webhook sai chữ ký trả HTTP 400. Endpoint đọc trạng thái cũng có thể xác nhận thanh toán khi API PayOS báo đã nhận đủ tiền. Hai đường xác nhận dùng cùng giao dịch MySQL để tránh cộng kỳ hạn hai lần. Sau khi commit, Payment cập nhật Redis và gửi sự kiện Kafka.
 
-### 3.2. Webhook Callback
-- **URL**: `POST /payments/webhook/payos`
-- **Headers**: PayOS Standard Headers
-- **Payload**: Standard PayOS Webhook Data (`code`, `desc`, `data: { orderCode, amount, reference, transactionDateTime, ... }`, `signature`).
-- **Response**: Luôn trả về `HTTP 200 OK` (`{"success": true, "message": "Webhook processed"}`).
+URL quay lại chỉ dùng để điều hướng. Flutter chỉ hiển thị giao dịch thành công khi Payment trả trạng thái đã xác nhận.
 
-## 4. Security & Error Handling
-- **Signature Verification**: Bắt buộc mọi webhook body đều phải được xác thực bằng `payOS.webhooks().verify(body)` sử dụng `PAYOS_CHECKSUM_KEY`.
-- **Idempotency**: Dùng Redis Key `lock:order:{orderCode}` với TTL 10 giây để chống duplicate execution.
-- **PayOS Verification Ping**: Khi đăng ký webhook, PayOS gửi 1 request test, controller nhận diện và trả về HTTP 200 ngay lập tức.
+## Cấu hình
+
+Để thử thanh toán thật, cấu hình các biến `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_RETURN_URL` và `PAYOS_CANCEL_URL` trên máy chạy Payment. Khi dùng webhook, cấu hình callback PayOS trỏ tới `POST /payments/webhook/payos` trên Gateway có thể truy cập. Danh mục và gói hiện tại vẫn có thể xem trước khi cấu hình thông tin kênh PayOS.
+
+Nếu dữ liệu mẫu trong volume MySQL cũ bị lỗi dấu tiếng Việt, chạy [script sửa danh mục](../../../docker/mysql/repair-legacy-tier-text.sql) với kết nối `utf8mb4` trên `payment_db` và `admin_db`. Script chỉ sửa các tên và mô tả mặc định khớp với lỗi mã hóa cũ.

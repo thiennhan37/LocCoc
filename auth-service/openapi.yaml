@@ -15,6 +15,23 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /auth/me:
+    get:
+      operationId: getAuthenticatedIdentity
+      summary: Read the current session's IAM identity
+      responses:
+        '200':
+          description: Active account ID and role
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, role]
+                properties:
+                  userId: {type: string, format: uuid}
+                  role: {type: string, enum: [user, moderator, admin]}
+        '401': {description: Missing, invalid or revoked session}
+        '403': {description: Account unavailable for this session}
   /auth/register:
     post:
       operationId: authRegister

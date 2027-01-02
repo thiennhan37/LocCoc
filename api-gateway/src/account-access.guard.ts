@@ -47,7 +47,7 @@ export class GatewayAccountAccessGuard implements CanActivate {
       ])
     )
       return true;
-    if (req.method === 'GET' && (path === '/' || path === '/health'))
+    if (req.method === 'GET' && ['/', '/health', '/payments/success', '/payments/cancel'].includes(path))
       return true;
     if (
       req.method === 'POST' &&

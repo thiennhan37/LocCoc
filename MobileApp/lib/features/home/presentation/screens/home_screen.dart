@@ -46,6 +46,7 @@ import '../../../users/data/user_api_client.dart';
 import '../../../users/presentation/friends_screen.dart';
 import '../../../users/presentation/edit_profile_screen.dart';
 import '../../../settings/presentation/settings_privacy_screen.dart';
+import '../../../subscriptions/presentation/subscription_screen.dart';
 import '../../../moments/data/moment_api.dart';
 import '../../../moments/presentation/moments_screen.dart';
 
@@ -2298,6 +2299,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                   onPressed: _editProfile,
                 ),
+                if (_realSession) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key('profile_upgrade_subscription'),
+                    icon: const Icon(
+                      Icons.workspace_premium_outlined,
+                      size: 19,
+                    ),
+                    label: const Text('Nâng cấp tài khoản'),
+                    onPressed: _isLoggingOut || _isDeletingAccount
+                        ? null
+                        : () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => SubscriptionScreen(
+                                account: _effectiveUserApi,
+                                onSessionExpired: _handleCurrentSessionRevoked,
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
                 const SizedBox(height: 22),
 
                 // Memory Gallery Preview

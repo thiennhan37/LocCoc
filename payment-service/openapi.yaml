@@ -6,29 +6,18 @@ info:
     Implemented Spring Payment/Subscription APIs for Bruno. Creating checkout links,
     processing verified webhooks and confirming webhook URLs perform real mutations
     and may call PayOS using the server's configured merchant credentials.
-    Gateway requests require an active account Bearer token except POST
-    /payments/webhook/payos. Direct Java service access has no authentication/role
-    enforcement or x-service-token check; numeric x-user-id is trusted and defaults
-    to 1. The empty security alternative describes direct service access only.
-    Keep direct access inside the deployment's trusted network. Gateway discards
-    client x-user-id and injects its account ID; current IAM UUID IDs do not fit
-    Java Long, so checkout/subscription requests through gateway can fail conversion.
-    For direct tests use explicit numeric legacy user IDs.
-    Payment uses payment_db; admin-service tier/subscription writes are in admin_db
-    and are not automatically reflected here by these HTTP handlers. Checkout
-    requires an active tier present in payment_db. This spec does not add payment
-    success/cancel callback endpoints: those configured redirect URLs are not routes
-    implemented by the service.
+    Billing routes verify the active IAM Bearer session through Auth Service.
+    Payment uses its own catalog in payment_db. Admin catalog edits apply to admin_db.
+    The Gold offer uses the existing PRO row when an active GOLD row is unavailable.
     Envelope timestamps are UTC instants; entity LocalDateTime timestamps have no
     timezone. Health and webhook responses do not use the ApiResponse envelope.
 servers:
   - url: http://localhost:8080
-    description: Gateway (GATEWAY_PORT override); Bearer required except POST PayOS webhook
+    description: Gateway (GATEWAY_PORT override)
   - url: http://localhost:8085
-    description: Direct service (PAYMENT_PORT override); trusted network only
+    description: Direct service (PAYMENT_PORT override)
 security:
   - bearerGateway: []
-  - {}
 tags:
   - name: Checkout
   - name: Subscriptions
@@ -65,17 +54,9 @@ paths:
       operationId: paymentCreateCheckout
       summary: Create a real PayOS checkout link and pending transaction
       description: |
-        Calls PayOS and writes a payment transaction; executing from Bruno is a real
-        mutation. Requires an existing active tier in payment_db. Amount comes from
-        tier.price, converted to long (fractional part truncated); response amount is
-        cast to int. Description is LOCCOC plus tier code, truncated to 25 characters.
-        Redirect URLs come from PAYOS_RETURN_URL/PAYOS_CANCEL_URL server configuration,
-        not this request. There is no client idempotency key or retry guarantee:
-        orderCode is current epoch seconds, so concurrent/repeated requests in one
-        second may collide with the database unique key. Repeating later can create
-        another order. Do not automatically retry this request.
-      parameters:
-        - {$ref: '#/components/parameters/UserHeader'}
+        Uses the authenticated account and the active tier's integer VND price.
+        A retry for the same tier reuses the account's open PayOS order.
+        The provider return and cancellation URLs come from server configuration.
       requestBody:
         required: true
         content:
@@ -99,18 +80,63 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '500': {$ref: '#/components/responses/ServerError'}
         default: {$ref: '#/components/responses/GatewayError'}
+  /payments/current:
+    get:
+      tags: [Checkout]
+      operationId: paymentCurrentOrder
+      summary: Read and reconcile the signed-in account's latest order
+      responses:
+        '200':
+          description: Latest checkout status or null in the data field
+        default: {$ref: '#/components/responses/GatewayError'}
+  /payments/success:
+    get:
+      tags: [Checkout]
+      summary: Browser return page
+      security: []
+      responses:
+        '200': {description: Plain text instructions to return to LocCoc}
+  /payments/cancel:
+    get:
+      tags: [Checkout]
+      summary: Browser cancellation return page
+      security: []
+      responses:
+        '200': {description: Plain text instructions to return to LocCoc}
+  /subscriptions/plans:
+    get:
+      tags: [Subscriptions]
+      operationId: paymentAvailablePlans
+      summary: List the Gold and VIP offers with integer VND prices
+      responses:
+        '200':
+          description: Available plans in the data field
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Envelope'}
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, code, name, price, durationDays]
+                          properties:
+                            id: {type: integer, format: int64}
+                            code: {type: string, enum: [GOLD, VIP]}
+                            name: {type: string}
+                            description: {type: string, nullable: true}
+                            price: {type: integer, format: int64}
+                            durationDays: {type: integer}
+        default: {$ref: '#/components/responses/GatewayError'}
   /subscriptions/me:
     get:
       tags: [Subscriptions]
       operationId: paymentMySubscription
       summary: Get latest ACTIVE subscription or null
-      description: |
-        Selects latest createdAt ACTIVE row. If endDate is before now, this GET
-        marks it EXPIRED, attempts to reset Redis tier to FREE, and returns null;
-        it does not fall back to an older ACTIVE row. A null result still returns
-        HTTP 200, success=true, message='No active subscription found'.
-      parameters:
-        - {$ref: '#/components/parameters/UserHeader'}
+      description: Returns the current unexpired subscription or a null data value.
       responses:
         '200':
           description: Active subscription or no active subscription
@@ -128,10 +154,8 @@ paths:
     get:
       tags: [Subscriptions]
       operationId: paymentSubscriptionHistory
-      summary: List all subscriptions for current numeric user
+      summary: List all subscriptions for authenticated account
       description: No pagination, ordering guarantee or expiration update in this handler. Includes rows in every stored status.
-      parameters:
-        - {$ref: '#/components/parameters/UserHeader'}
       responses:
         '200':
           description: Subscription history; empty array if none
@@ -158,32 +182,16 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status, message]
+                required: [status]
                 properties:
                   status: {type: string, enum: [ok]}
-                  message: {type: string, enum: [PayOS Webhook endpoint is live]}
         default: {$ref: '#/components/responses/GatewayError'}
     post:
       tags: [Webhooks]
       operationId: paymentReceivePayOSWebhook
       summary: Receive PayOS notification and potentially upgrade subscription
       security: []
-      description: |
-        Public at gateway and direct service. This is a real payment mutation when
-        the PayOS SDK verifies HMAC-SHA256 and top-level code is '00'. Signature is
-        in the JSON body, not a header; use authentic provider data and server-side
-        checksum configuration. Never use merchant secrets in Bruno examples.
-        Marks the matching transaction SUCCESS and creates/extends a subscription,
-        then attempts Redis/Kafka updates. Unknown orderCode is ignored. An existing
-        SUCCESS transaction is skipped on replay, but no explicit row lock/concurrent
-        delivery guarantee is implemented. The handler does not compare webhook
-        amount with the saved transaction amount.
-        Signature failures are caught and ACKed HTTP 200 success=true without
-        applying payment. Parsing or payment processing exceptions inside the method
-        are HTTP 200 success=false. Thus HTTP 200/success=true alone does not prove
-        signature validity or payment completion. Body binding errors before method
-        entry can instead use the generic HTTP 500 envelope. Gateway can still reject
-        malformed requests or rate-limit this public endpoint.
+      description: Authenticates PayOS webhook data and confirms the stored amount and link before changing a subscription.
       requestBody:
         required: true
         content:
@@ -191,21 +199,11 @@ paths:
             schema: {$ref: '#/components/schemas/PayOSWebhook'}
       responses:
         '200':
-          description: ACK or caught processing/parsing error; inspect success and error but do not infer payment settlement from ACK
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - type: object
-                    required: [success, message]
-                    properties:
-                      success: {type: boolean, enum: [true]}
-                      message: {type: string, enum: [Webhook received successfully]}
-                  - type: object
-                    required: [success, error]
-                    properties:
-                      success: {type: boolean, enum: [false]}
-                      error: {type: string}
+          description: Verified notification acknowledged
+        '400':
+          description: Invalid webhook body or signature
+        '503':
+          description: Merchant configuration unavailable
         '500': {$ref: '#/components/responses/ServerError'}
         default: {$ref: '#/components/responses/GatewayError'}
   /payments/webhook/confirm:
@@ -216,10 +214,7 @@ paths:
       description: |
         Calls payOS.webhooks().confirm using configured merchant credentials; may
         change the merchant webhook configuration and trigger provider verification.
-        Run only for an intended merchant configuration. Requires gateway Bearer;
-        direct Java access has no auth check. Only nonblank webhookUrl is checked
-        here, with further URL/provider rules delegated to SDK and PayOS. No
-        application idempotency guarantee is implemented.
+        Requires an administrator Bearer session. PayOS validates the callback URL.
       requestBody:
         required: true
         content:
@@ -236,10 +231,9 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [success, message, data]
+                required: [success, data]
                 properties:
                   success: {type: boolean, enum: [true]}
-                  message: {type: string, enum: [Webhook confirmed successfully]}
                   data: {description: Unmodified result of PayOS SDK 2.0.1 webhook confirmation; provider-defined JSON}
         '400':
           description: Missing/blank webhookUrl or caught SDK/provider error
@@ -259,13 +253,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Required at gateway except POST PayOS webhook; not verified by the direct Java service
-  parameters:
-    UserHeader:
-      name: x-user-id
-      in: header
-      description: Direct-service numeric user identity; defaults to 1. Gateway discards supplied value and inserts its account ID.
-      schema: {type: integer, format: int64, default: 1}
+      description: Verified through IAM on billing operations
   responses:
     Health:
       description: Payment service process is running
@@ -325,10 +313,12 @@ components:
     Checkout:
       type: object
       properties:
-        orderCode: {type: integer, format: int64, description: Epoch seconds; unique database key}
-        checkoutUrl: {type: string, description: Provider checkout URL}
-        qrCode: {type: string, description: Provider QR payload; not an image}
-        amount: {type: integer, format: int32, description: Tier price truncated to integer and cast to int}
+        orderCode: {type: integer, format: int64, description: Unique PayOS order identifier}
+        checkoutUrl: {type: string, nullable: true, description: Hosted PayOS checkout URL}
+        qrCode: {type: string, nullable: true, description: Provider QR payload}
+        amount: {type: integer, format: int64, description: Order amount in VND}
+        tierCode: {type: string}
+        status: {type: string, enum: [PENDING, SUCCESS, CANCELLED, EXPIRED, FAILED]}
         description: {type: string, maxLength: 25}
     Tier:
       type: object
@@ -348,7 +338,7 @@ components:
       type: object
       properties:
         id: {type: integer, format: int64}
-        userId: {type: integer, format: int64}
+        userId: {type: string, description: IAM account UUID}
         tier: {$ref: '#/components/schemas/Tier'}
         status: {type: string, description: Stored status; convention ACTIVE / EXPIRED / CANCELLED}
         startDate: {type: string, example: '2026-11-13T08:00:00'}
@@ -363,7 +353,7 @@ components:
       description: Same serialized entity fields as Subscription, or null if no active subscription
       properties:
         id: {type: integer, format: int64}
-        userId: {type: integer, format: int64}
+        userId: {type: string, description: IAM account UUID}
         tier: {$ref: '#/components/schemas/Tier'}
         status: {type: string}
         startDate: {type: string}

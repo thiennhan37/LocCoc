@@ -2,6 +2,10 @@
 
 Flutter kiểm tra trang đầu khi ứng dụng trở lại màn hình, khi mở lại tab Trang chủ và mỗi 30 giây khi tab hiển thị. Nếu người dùng đang vuốt hoặc xem bài cũ, ứng dụng đợi đến khi họ trở lại đầu bảng tin. Khi danh sách thay đổi, ứng dụng dùng con trỏ đi kèm trang mới. [Đặc tả bảng tin](docs/specs/ranked-feed.md)
 
+## Nâng cấp tài khoản từ Mobile
+
+Hồ sơ Flutter mở danh mục Gold/VIP từ Payment, sử dụng phiên IAM và mở link PayOS trong trình duyệt. Khi quay lại app, Payment đối chiếu trạng thái đơn trước khi Flutter tải gói hiện tại. Payment xác minh phiên qua `GET /auth/me`. Để thanh toán thật cần cấu hình kênh PayOS và URL quay lại. [Hợp đồng Mobile](docs/specs/payment/payos-checkout-webhook.md#luồng-nâng-cấp-từ-hồ-sơ-trên-mobile)
+
 ## Hợp nhất Post và kiểm duyệt bình luận · 31/12/2026
 
 PR #19 bổ sung bộ lọc chỉnh ảnh AI, chọn ảnh từ thư viện khi thiết bị thiếu camera và tải ảnh bài viết trong chat bằng phiên đăng nhập. Post dùng cổng `8089`, AI dùng `8087`. Cấu hình `POST_SERVICE_URL` của cả Gateway và Chat mặc định trỏ tới `http://127.0.0.1:8089`.

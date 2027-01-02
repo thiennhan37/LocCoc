@@ -24,8 +24,8 @@ public class PaymentTransaction {
     @Column(nullable = false, unique = true)
     private Long orderCode;
 
-    @Column(nullable = false)
-    private Long userId;
+    @Column(nullable = false, length = 36)
+    private String userId;
 
     @Column(nullable = false)
     private Long tierId;
@@ -39,6 +39,19 @@ public class PaymentTransaction {
 
     @Column(length = 100)
     private String paymentReference;
+
+    @Column(length = 100)
+    private String paymentLinkId;
+
+    @Column(length = 512)
+    private String checkoutUrl;
+
+    @Column(columnDefinition = "TEXT")
+    private String qrCode;
+
+    private Integer durationDays;
+
+    private Long expiresAt;
 
     @Column(nullable = false, length = 30)
     private String status; // PENDING, SUCCESS, FAILED, CANCELLED

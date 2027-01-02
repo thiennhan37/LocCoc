@@ -60,7 +60,7 @@ Nest gateway xác minh account/session cho route được bảo vệ, loại b�
 
 Gateway chưa áp dụng role-admin guard chung cho `/admin/*`; policy hiện tại khác nhau giữa các controller Java. Dùng đúng quyền và account test theo mô tả operation. Việc thống nhất IAM/RBAC giữa Java và Nest là thay đổi mã nguồn riêng.
 
-`POST /payments/webhook/payos` là callback public qua Nest gateway, được Payment kiểm tra chữ ký của payload PayOS. Handler có thể trả HTTP 200 và success:true ngay cả khi chữ ký không hợp lệ; chỉ payload đã xác minh với code00 mới được xử lý nâng cấp. Không coi HTTP 200 là bằng chứng đã thanh toán. Không đặt token backend hoặc tự chế chữ ký. GET ping cùng path và POST `/payments/webhook/confirm` không có trong danh sách public của Nest gateway; gọi qua gateway cần Bearer. Tạo payment link, đăng ký webhook/confirm, thay tier, xóa account và thao tác quản trị thay đổi dữ liệu thật; chọn operation có chủ đích thay vì chạy toàn bộ collection.
+`POST /payments/webhook/payos` là callback public qua Nest gateway. Payment kiểm tra chữ ký, mã đơn, số tiền và ID link trước khi xác nhận giao dịch. HTTP 200 cũng được dùng để xác nhận webhook kiểm tra của PayOS. Tạo link và xem gói dùng Bearer của tài khoản IAM. Đăng ký webhook qua `POST /payments/webhook/confirm` yêu cầu vai trò `admin`. Tạo link, đăng ký webhook, thay tier và xóa account là các thao tác thay đổi dữ liệu thật.
 
 ## Phạm vi kiểm chứng
 

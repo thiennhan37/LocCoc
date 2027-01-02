@@ -1,13 +1,12 @@
 package com.loccoc.payment.config;
 
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import vn.payos.PayOS;
+import vn.payos.core.ClientOptions;
 
 @Configuration
-@Slf4j
 public class PayOSConfig {
 
     @Value("${payos.client-id}")
@@ -21,10 +20,15 @@ public class PayOSConfig {
 
     @Bean
     public PayOS payOS() {
-        log.info("Initializing PayOS Bean -> ClientID: {}, ApiKey length: {}, ChecksumKey length: {}",
-                clientId != null && clientId.length() > 8 ? clientId.substring(0, 8) + "..." : clientId,
-                apiKey != null ? apiKey.length() : 0,
-                checksumKey != null ? checksumKey.length() : 0);
-        return new PayOS(clientId, apiKey, checksumKey);
+        return new PayOS(ClientOptions.builder().clientId(clientId).apiKey(apiKey).checksumKey(checksumKey)
+                .timeoutMs(4500).maxRetries(0).build());
+    }
+
+    public boolean isConfigured() {
+        return configured(clientId) && configured(apiKey) && configured(checksumKey);
+    }
+
+    private boolean configured(String value) {
+        return !value.isBlank() && !value.startsWith("dummy-");
     }
 }
