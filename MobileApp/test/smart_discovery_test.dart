@@ -441,9 +441,7 @@ void main() {
     await tester.tap(find.byKey(const Key('privacy_mutual')));
     await tester.pumpAndSettle();
     expect(
-      tester
-          .widget<SwitchListTile>(find.byKey(const Key('privacy_mutual')))
-          .value,
+      tester.widget<Switch>(find.byKey(const Key('privacy_mutual'))).value,
       isTrue,
     );
     expect(
@@ -634,16 +632,12 @@ void main() {
       ]);
       expect(
         tester
-            .widget<SwitchListTile>(
-              find.byKey(const Key('privacy_recommendable')),
-            )
+            .widget<Switch>(find.byKey(const Key('privacy_recommendable')))
             .value,
         isFalse,
       );
       expect(
-        tester
-            .widget<SwitchListTile>(find.byKey(const Key('privacy_mutual')))
-            .value,
+        tester.widget<Switch>(find.byKey(const Key('privacy_mutual'))).value,
         isFalse,
       );
 

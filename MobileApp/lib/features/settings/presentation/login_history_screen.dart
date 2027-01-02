@@ -1,5 +1,7 @@
 import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/material.dart';
+import '../../../core/theme/phosphor_icons.dart';
+import '../../../core/widgets/lc_widgets.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../data/login_history_api.dart';
 
@@ -25,6 +27,7 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen>
       confirming = false,
       ending = false;
   int version = 0;
+  final expanded = <String>{};
   @override
   void initState() {
     super.initState();
@@ -113,31 +116,27 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen>
   Future<void> revoke(LoginHistoryEntry entry) async {
     if (revoking || confirming || loading) return;
     setState(() => confirming = true);
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          entry.isCurrent
-              ? 'Đăng xuất trên thiết bị này?'
-              : 'Đăng xuất phiên này?',
-        ),
-        content: Text(
-          entry.isCurrent
-              ? 'Bạn sẽ trở về màn hình đăng nhập. Tài khoản vẫn được ghi nhớ.'
-              : 'Phiên ${entry.deviceName} sẽ cần đăng nhập lại để tiếp tục sử dụng.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            key: const Key('confirm_session_logout'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Đăng xuất'),
-          ),
-        ],
+    final accepted = await showLcConfirmSheet(
+      context,
+      leading: LcBadgeTile(
+        icon: entry.isCurrent
+            ? PhosphorIconsRegular.deviceMobile
+            : PhosphorIconsRegular.signOut,
       ),
+      title: entry.isCurrent
+          ? 'Đăng xuất trên thiết bị này?'
+          : 'Đăng xuất phiên khác?',
+      subtitle: entry.isCurrent
+          ? null
+          : '${entry.deviceName} · ${date(entry.lastUsedAt)}',
+      message: entry.isCurrent
+          ? 'Đây là phiên bạn đang dùng. Ứng dụng sẽ quay về màn hình đăng nhập ngay.'
+          : 'Thiết bị đó sẽ cần đăng nhập lại. Máy này không bị ảnh hưởng.',
+      confirmLabel: entry.isCurrent
+          ? 'Đăng xuất máy này'
+          : 'Đăng xuất phiên đó',
+      confirmKey: const Key('confirm_session_logout'),
+      danger: entry.isCurrent,
     );
     if (!mounted) return;
     setState(() => confirming = false);
@@ -191,178 +190,217 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen>
     return '${pad(d.day)}/${pad(d.month)}/${d.year} · ${pad(d.hour)}:${pad(d.minute)}';
   }
 
-  Widget line(String label, String value) => Padding(
-    padding: const EdgeInsets.only(top: 8),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 130,
-          child: Text(
-            label,
-            style: TextStyle(color: context.lc.text2, fontSize: 12),
-          ),
-        ),
-        Expanded(child: Text(value, style: const TextStyle(fontSize: 12))),
-      ],
-    ),
-  );
-  Widget card(LoginHistoryEntry entry) => Card(
-    key: ValueKey('history_${entry.id}'),
-    margin: const EdgeInsets.only(bottom: 14),
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
+  Widget line(String label, String value) {
+    final t = context.lc;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(label, style: LcType.caption.copyWith(color: t.text2)),
+          ),
+          Flexible(
+            flex: 2,
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: LcType.caption.copyWith(
+                color: t.text,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget card(LoginHistoryEntry entry) {
+    final t = context.lc;
+    final open = expanded.contains(entry.id);
+    final (statusText, statusColor) = entry.isCurrent
+        ? ('Máy này', t.accent)
+        : switch (entry.status) {
+            'ACTIVE' => (entry.statusLabel, t.success),
+            'REVOKED' => (entry.statusLabel, t.text2),
+            _ => (entry.statusLabel, t.warning),
+          };
+    return Container(
+      key: ValueKey('history_${entry.id}'),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(LcTokens.rCard),
+        border: Border.all(
+          color: entry.isCurrent ? t.accent : t.line,
+          width: entry.isCurrent ? 2 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              CircleAvatar(
-                backgroundColor: context.lc.accentSoft,
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: t.accentSoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 child: Icon(
                   entry.platform == 'web'
-                      ? Icons.computer_rounded
-                      : Icons.phone_android_rounded,
-                  color: context.lc.accent,
+                      ? PhosphorIconsRegular.desktop
+                      : PhosphorIconsRegular.deviceMobile,
+                  color: t.accent,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  entry.deviceName,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.deviceName,
+                      style: LcType.bodyStrong.copyWith(color: t.text),
+                    ),
+                    Text(
+                      statusText,
+                      style: LcType.caption.copyWith(
+                        color: statusColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Chip(
-                label: Text(entry.statusLabel),
-                visualDensity: VisualDensity.compact,
               ),
               if (entry.isCurrent)
-                Chip(
-                  label: Text('Phiên hiện tại'),
-                  backgroundColor: context.lc.accentSoft,
-                  visualDensity: VisualDensity.compact,
+                const LcStatusPill(
+                  label: 'Phiên hiện tại',
+                  tone: LcTone.accent,
                 ),
             ],
           ),
+          const SizedBox(height: 8),
           line('Đăng nhập', date(entry.createdAt)),
-          line('Dùng phiên gần nhất', date(entry.lastUsedAt)),
+          line('Dùng gần nhất', date(entry.lastUsedAt)),
           line('Hết hạn', date(entry.expiresAt)),
           if (entry.revokedAt != null)
             line('Đã đăng xuất', date(entry.revokedAt!)),
-          line('Địa chỉ IP', entry.ip ?? 'Không xác định'),
-          if (entry.userAgent != null)
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text(
-                'Chi tiết thiết bị',
-                style: TextStyle(fontSize: 12),
+          if (open) ...[
+            line('Địa chỉ IP', entry.ip ?? 'Không xác định'),
+            if (entry.userAgent != null)
+              line('Trình duyệt / ứng dụng', entry.userAgent!),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: LcButton(
+                  label: open ? 'Thu gọn' : 'Chi tiết',
+                  icon: open
+                      ? PhosphorIconsBold.caretUp
+                      : PhosphorIconsBold.caretDown,
+                  kind: LcButtonKind.neutral,
+                  height: 40,
+                  onPressed: () => setState(
+                    () => open
+                        ? expanded.remove(entry.id)
+                        : expanded.add(entry.id),
+                  ),
+                ),
               ),
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    entry.userAgent!,
-                    style: TextStyle(color: context.lc.text2, fontSize: 12),
+              if (entry.status == 'ACTIVE') ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: LcButton(
+                    key: ValueKey('revoke_${entry.id}'),
+                    label: 'Đăng xuất',
+                    icon: PhosphorIconsRegular.signOut,
+                    kind: LcButtonKind.dangerSoft,
+                    height: 40,
+                    onPressed: revoking || confirming || loading
+                        ? null
+                        : () => revoke(entry),
                   ),
                 ),
               ],
-            ),
-          if (entry.status == 'ACTIVE')
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                key: ValueKey('revoke_${entry.id}'),
-                onPressed: revoking || confirming || loading
-                    ? null
-                    : () => revoke(entry),
-                icon: const Icon(Icons.logout_rounded, size: 18),
-                label: const Text('Đăng xuất phiên này'),
-              ),
-            ),
+            ],
+          ),
         ],
       ),
-    ),
-  );
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.lc.bg,
-    appBar: AppBar(
-      title: const Text('Lịch sử đăng nhập'),
-      actions: [
-        IconButton(
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    return Scaffold(
+      backgroundColor: t.bg,
+      appBar: LcTopBar(
+        title: 'Lịch sử đăng nhập',
+        trailing: LcCircleButton(
           tooltip: 'Làm mới',
+          icon: PhosphorIconsRegular.arrowClockwise,
           onPressed: loading || revoking || confirming ? null : () => load(),
-          icon: const Icon(Icons.refresh_rounded),
         ),
-      ],
-    ),
-    body: RefreshIndicator(
-      onRefresh: load,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text(
-            'Đăng nhập thành công trong 90 ngày và các phiên còn hiệu lực.',
-            style: TextStyle(color: context.lc.text2, height: 1.5),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Phiên còn hiệu lực không có nghĩa thiết bị đang online.',
-            style: TextStyle(color: context.lc.text2, fontSize: 12),
-          ),
-          const SizedBox(height: 18),
-          if (loading || revoking) const LinearProgressIndicator(),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Column(
-                children: [
-                  Text(error!, textAlign: TextAlign.center),
-                  TextButton(
-                    onPressed: loading || revoking
-                        ? null
-                        : () => load(more: entries.isNotEmpty && hasMore),
-                    child: const Text('Thử lại'),
-                  ),
-                ],
-              ),
-            ),
-          if (!loading && error == null && entries.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 64),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.history_rounded,
-                    size: 64,
-                    color: context.lc.text2,
-                  ),
-                  SizedBox(height: 16),
-                  Text('Chưa có lịch sử đăng nhập.'),
-                ],
-              ),
-            ),
-          ...entries.map(card),
-          if (hasMore)
-            OutlinedButton(
-              onPressed: loading || revoking ? null : () => load(more: true),
-              child: const Text('Xem thêm'),
-            ),
-        ],
       ),
-    ),
-  );
+      body: RefreshIndicator(
+        color: t.accent,
+        onRefresh: load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            Text(
+              'Các lần đăng nhập trong 90 ngày. Phiên còn hiệu lực không có '
+              'nghĩa là thiết bị đang online.',
+              style: LcType.caption.copyWith(color: t.text2),
+            ),
+            const SizedBox(height: 14),
+            if (loading || revoking)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: LinearProgressIndicator(color: t.accent),
+              ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: LcNotice(
+                  tone: LcTone.danger,
+                  icon: PhosphorIconsFill.warningCircle,
+                  message: error!,
+                  actions: [
+                    TextButton(
+                      onPressed: loading || revoking
+                          ? null
+                          : () => load(more: entries.isNotEmpty && hasMore),
+                      child: const Text('Thử lại'),
+                    ),
+                  ],
+                ),
+              ),
+            if (!loading && error == null && entries.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 48),
+                child: LcEmptyState(
+                  icon: PhosphorIconsRegular.clockCounterClockwise,
+                  title: 'Chưa có lịch sử đăng nhập.',
+                  message: 'Các phiên đăng nhập sẽ xuất hiện ở đây.',
+                ),
+              ),
+            ...entries.map(card),
+            if (hasMore)
+              LcButton(
+                label: 'Xem thêm',
+                kind: LcButtonKind.tonal,
+                onPressed: loading || revoking ? null : () => load(more: true),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

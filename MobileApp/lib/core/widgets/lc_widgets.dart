@@ -603,6 +603,33 @@ class _CornerPainter extends CustomPainter {
 
 /// Bottom confirmation sheet ("Gỡ phiên", "Xóa khỏi thiết bị", "Hủy kết bạn").
 /// Resolves to true only when the confirm button is pressed.
+/// Rounded soft tile holding one icon, used at the top of confirm sheets.
+class LcBadgeTile extends StatelessWidget {
+  const LcBadgeTile({
+    super.key,
+    required this.icon,
+    this.tone = LcTone.danger,
+    this.size = 56,
+  });
+  final IconData icon;
+  final LcTone tone;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = tone.colors(context.lc);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(size * .32),
+      ),
+      child: Icon(icon, color: fg, size: size * .48),
+    );
+  }
+}
+
 Future<bool> showLcConfirmSheet(
   BuildContext context, {
   required String title,
@@ -613,6 +640,7 @@ Future<bool> showLcConfirmSheet(
   bool danger = false,
   Key? confirmKey,
   String cancelLabel = 'Hủy',
+  List<(IconData, String)> points = const [],
 }) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
@@ -646,6 +674,43 @@ Future<bool> showLcConfirmSheet(
                 message,
                 textAlign: TextAlign.center,
                 style: LcType.body.copyWith(color: t.text2, fontSize: 14),
+              ),
+            ],
+            if (points.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: danger ? t.dangerSoft : t.surface2,
+                  borderRadius: BorderRadius.circular(LcTokens.rControl),
+                ),
+                child: Column(
+                  children: [
+                    for (final (icon, text) in points)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Row(
+                          children: [
+                            Icon(
+                              icon,
+                              size: 18,
+                              color: danger ? t.danger : t.accent,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                text,
+                                style: LcType.label.copyWith(color: t.text),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
             const SizedBox(height: 24),

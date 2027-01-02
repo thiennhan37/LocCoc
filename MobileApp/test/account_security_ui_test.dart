@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/core/widgets/lc_widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mobile_app/core/theme/app_theme.dart';
@@ -113,7 +114,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ChangePasswordScreen), findsOneWidget);
       expect(
-        find.textContaining('Chức năng đặt mật khẩu đầu tiên chưa được hỗ trợ'),
+        find.textContaining('chưa thể đặt mật khẩu đầu tiên'),
         findsOneWidget,
       );
       await fillPassword(tester, old: 'wrong');
@@ -215,9 +216,7 @@ void main() {
       expect(find.textContaining('private transport'), findsNothing);
       expect(
         tester
-            .widget<FilledButton>(
-              find.byKey(const Key('submit_change_password')),
-            )
+            .widget<LcButton>(find.byKey(const Key('submit_change_password')))
             .onPressed,
         isNull,
       );
