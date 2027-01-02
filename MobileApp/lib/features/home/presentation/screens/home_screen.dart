@@ -290,12 +290,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   bool _openingAuthorChat = false;
   Future<void> _messageAuthor(FeedPost post) async {
+    if (post.mine) return;
+    await _messagePeer(
+      post.ownerId,
+      attachment: ChatPostAttachment(postId: post.id, mediaKey: post.mediaKey),
+    );
+  }
+
+  /// Opens (or creates) the direct conversation with [peerId].
+  Future<void> _messagePeer(
+    String peerId, {
+    ChatPostAttachment? attachment,
+  }) async {
     if (_openingAuthorChat ||
         _isLoggingOut ||
         _isDeletingAccount ||
         !_realSession ||
-        post.mine ||
-        post.ownerId == session.user.id ||
+        peerId == session.user.id ||
         !session.authenticated ||
         session.accessToken.isEmpty) {
       return;
@@ -305,7 +316,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _openingAuthorChat = true;
     final accountId = session.user.id;
     try {
-      final conversation = await controller.openDirect(post.ownerId);
+      final conversation = await controller.openDirect(peerId);
       if (!mounted ||
           _isLoggingOut ||
           _isDeletingAccount ||
@@ -325,10 +336,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           builder: (_) => ChatDetailScreen(
             controller: controller,
             conversationId: conversation.id,
-            postAttachment: ChatPostAttachment(
-              postId: post.id,
-              mediaKey: post.mediaKey,
-            ),
+            postAttachment: attachment,
           ),
         ),
       );
@@ -541,6 +549,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (_) => NotificationsScreen(
           api: _notifications,
           onChanged: () => unawaited(_refreshNotifications()),
+          onMessage: _chat == null ? null : (peerId) => _messagePeer(peerId),
         ),
       ),
     );
