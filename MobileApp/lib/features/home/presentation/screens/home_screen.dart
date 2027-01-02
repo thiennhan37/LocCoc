@@ -1091,32 +1091,46 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: SafeArea(
-          child: IndexedStack(
-            index: _currentTab.index,
+          child: Column(
             children: [
-              _buildHomeTab(),
-              _buildMemoriesTab(),
-              _buildProfileTab(),
-              if (_realSession)
-                FriendsScreen(
-                  api: _effectiveUserApi,
-                  initialTab: 3,
-                  embedded: true,
-                  active: _currentTab == HomeTab.friends,
-                  header: _buildFriendStories(),
-                )
-              else
-                SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: _buildFriendStories(),
+              if (!_realSession && MediaQuery.viewInsetsOf(context).bottom == 0)
+                _buildDemoBanner(),
+              Expanded(
+                child: IndexedStack(
+                  index: _currentTab.index,
+                  children: [
+                    _buildHomeTab(),
+                    _buildMemoriesTab(),
+                    _buildProfileTab(),
+                    if (_realSession)
+                      FriendsScreen(
+                        api: _effectiveUserApi,
+                        initialTab: 3,
+                        embedded: true,
+                        active: _currentTab == HomeTab.friends,
+                        header: _buildFriendStories(),
+                      )
+                    else
+                      SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildFriendStories(),
+                            _buildDemoFriends(),
+                          ],
+                        ),
+                      ),
+                    if (developerToolsEnabled)
+                      DebugScreen(
+                        api: _effectiveUserApi,
+                        push: _push,
+                        reloadProfile: _debugReloadProfile,
+                        reloadCounts: _debugReloadCounts,
+                      ),
+                  ],
                 ),
-              if (developerToolsEnabled)
-                DebugScreen(
-                  api: _effectiveUserApi,
-                  push: _push,
-                  reloadProfile: _debugReloadProfile,
-                  reloadCounts: _debugReloadCounts,
-                ),
+              ),
             ],
           ),
         ),
@@ -1131,6 +1145,93 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // ==========================================
   // TAB 0: TRANG CHỦ (HOME PAGE)
   // ==========================================
+  Widget _buildDemoFriends() {
+    final t = context.lc;
+    const friends = [
+      ('Nam', 'assets/images/story_nam_clean.png'),
+      ('Thảo Vy', null),
+      ('Linh', 'assets/images/story_linh_clean.png'),
+      ('Bân', null),
+    ];
+    return LcListCard(
+      children: [
+        for (final (name, asset) in friends)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: asset == null
+                      ? UserAvatar(displayName: name, size: 44)
+                      : ClipOval(
+                          child: _buildSafeAssetImage(
+                            asset,
+                            fallback: UserAvatar(displayName: name, size: 44),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    name,
+                    style: LcType.bodyStrong.copyWith(color: t.text),
+                  ),
+                ),
+                const LcStatusPill(label: 'Mẫu', tone: LcTone.neutral),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildDemoBanner() {
+    final t = context.lc;
+    return Container(
+      key: const Key('demo_banner'),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: t.warningSoft,
+        borderRadius: BorderRadius.circular(LcTokens.rControl),
+      ),
+      child: Row(
+        children: [
+          Icon(PhosphorIconsRegular.warning, size: 18, color: t.warning),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Đang dùng thử, thay đổi sẽ không được lưu',
+              style: LcType.caption.copyWith(
+                color: t.text,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          LcButton(
+            key: const Key('demo_register'),
+            label: 'Đăng ký',
+            kind: LcButtonKind.ink,
+            height: 34,
+            expand: false,
+            onPressed: () => Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(
+                builder: (_) => AuthScreen(
+                  googleAuthService: _authService,
+                  autoRestore: false,
+                ),
+              ),
+              (_) => false,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFriendStories() => Padding(
     padding: const EdgeInsets.fromLTRB(0, 8, 0, 16),
     child: Column(
