@@ -218,7 +218,7 @@ void main() {
       await tester.tap(find.byKey(const Key('edit_avatar_url')));
       await tester.pumpAndSettle();
       expect(find.byType(AvatarUrlScreen), findsOneWidget);
-      expect(find.textContaining('Dán liên kết HTTPS'), findsOneWidget);
+      expect(find.text('Liên kết ảnh'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

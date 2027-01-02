@@ -1,3 +1,4 @@
+import '../theme/phosphor_icons.dart';
 import 'package:flutter/material.dart';
 import '../theme/lc_tokens.dart';
 
@@ -340,7 +341,7 @@ class LcNotice extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon ?? Icons.warning_rounded, size: 20, color: fg),
+          Icon(icon ?? PhosphorIconsFill.warningCircle, size: 20, color: fg),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -446,7 +447,8 @@ class LcListRow extends StatelessWidget {
                 ],
               ),
             ),
-            trailing ?? Icon(Icons.chevron_right_rounded, color: t.text3),
+            trailing ??
+                Icon(PhosphorIconsBold.caretRight, size: 18, color: t.text3),
           ],
         ),
       ),

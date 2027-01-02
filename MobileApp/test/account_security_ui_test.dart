@@ -357,10 +357,9 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: EditProfileScreen(api: user)));
       await tester.pumpAndSettle();
       expect(find.textContaining('+84375456123'), findsOneWidget);
-      expect(
-        find.textContaining('Chức năng sửa số chưa được hỗ trợ'),
-        findsOneWidget,
-      );
+      expect(find.text('Sắp có'), findsOneWidget);
+      await tester.tap(find.text('Dùng liên kết ảnh đại diện'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('edit_profile_avatar_url')),
         'https://images.example.com/a.png',
@@ -393,6 +392,8 @@ void main() {
         find.byKey(const Key('edit_display_name')),
         'Changed name',
       );
+      await tester.tap(find.text('Dùng liên kết ảnh đại diện'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('edit_profile_avatar_url')),
         'https://images.example.com/new.png',

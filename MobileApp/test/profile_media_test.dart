@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/core/widgets/lc_widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_app/core/theme/app_theme.dart';
 import 'package:mobile_app/core/widgets/user_cover.dart';
@@ -159,9 +160,7 @@ void main() {
     await tap(tester, 'pick_gallery');
     expect(calls, 0);
     expect(
-      tester
-          .widget<FilledButton>(find.byKey(const Key('save_media')))
-          .onPressed,
+      tester.widget<LcButton>(find.byKey(const Key('save_media'))).onPressed,
       isNull,
     );
   });
@@ -191,9 +190,7 @@ void main() {
     await tap(tester, 'save_media');
     expect(find.textContaining('Chưa thể lưu ảnh'), findsOneWidget);
     expect(
-      tester
-          .widget<FilledButton>(find.byKey(const Key('save_media')))
-          .onPressed,
+      tester.widget<LcButton>(find.byKey(const Key('save_media'))).onPressed,
       isNotNull,
     );
   });
@@ -213,9 +210,7 @@ void main() {
       await tester.tap(find.byKey(const Key('save_media')));
       await tester.pump();
       expect(
-        tester
-            .widget<FilledButton>(find.byKey(const Key('save_media')))
-            .onPressed,
+        tester.widget<LcButton>(find.byKey(const Key('save_media'))).onPressed,
         isNull,
       );
       expect(calls, 1);
@@ -237,9 +232,7 @@ void main() {
     picker.barrier!.complete(PickedProfileImage(png, 'image/png'));
     await tester.pumpAndSettle();
     expect(
-      tester
-          .widget<FilledButton>(find.byKey(const Key('save_media')))
-          .onPressed,
+      tester.widget<LcButton>(find.byKey(const Key('save_media'))).onPressed,
       isNull,
     );
   });
@@ -252,13 +245,11 @@ void main() {
         return f.json({});
       });
       await show(tester, api, FakePicker());
-      await tester.tap(find.text('Khôi phục ảnh sau khi ứng dụng bị đóng'));
+      await tester.tap(find.text('Khôi phục ảnh chọn dở'));
       await tester.pumpAndSettle();
       expect(calls, 0);
       expect(
-        tester
-            .widget<FilledButton>(find.byKey(const Key('save_media')))
-            .onPressed,
+        tester.widget<LcButton>(find.byKey(const Key('save_media'))).onPressed,
         isNotNull,
       );
     },

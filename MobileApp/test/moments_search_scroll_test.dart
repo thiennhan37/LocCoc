@@ -47,9 +47,9 @@ void main() {
     (tester) async {
       String? sentQuery;
       final user = f.apiFor((r) async {
-      if (r.method == 'POST') {
+        if (r.method == 'POST') {
           sentQuery = (jsonDecode(r.body) as Map)['query'] as String;
-      }
+        }
         return f.json(page());
       });
       await tester.pumpWidget(

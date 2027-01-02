@@ -187,17 +187,11 @@ void main() {
       api.onHistory = (_) async => ChatMessagePage([
         ChatMessage.fromJson({
           ...fixtures.message('1', client: 'c1', sender: 'peer').toJson(),
-          'postAttachment': {
-            'postId': 'post-1',
-            'mediaKey': mediaKey,
-          },
+          'postAttachment': {'postId': 'post-1', 'mediaKey': mediaKey},
         }),
         ChatMessage.fromJson({
           ...fixtures.message('2', client: 'c2', sender: 'peer').toJson(),
-          'postAttachment': {
-            'postId': 'post-2',
-            'mediaKey': failedKey,
-          },
+          'postAttachment': {'postId': 'post-2', 'mediaKey': failedKey},
         }),
       ], false);
       api.onPostImage = (key, preview) {

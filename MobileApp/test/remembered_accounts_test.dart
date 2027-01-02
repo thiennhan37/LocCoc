@@ -136,7 +136,7 @@ void main() {
     final onboarding = find.byKey(const Key('onboarding_logout'));
     final logout = onboarding.evaluate().isNotEmpty
         ? onboarding
-        : find.byIcon(Icons.logout_rounded);
+        : find.byKey(const Key('profile_logout'));
     await tester.ensureVisible(logout);
     await tester.tap(logout);
     await tester.pumpAndSettle();

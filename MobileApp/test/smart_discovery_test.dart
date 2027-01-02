@@ -372,12 +372,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(QrImageView), findsOneWidget);
-    expect(find.text('Sao chép liên kết'), findsOneWidget);
+    expect(find.text('Sao chép'), findsOneWidget);
     expect(
       find.textContaining('https://loccoc.bus-ticket.xyz/alice'),
       findsOneWidget,
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Tìm bạn'));
+    await tester.ensureVisible(find.text('Tìm bạn bằng tên'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tìm bạn bằng tên'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('friend-search')), findsOneWidget);
   });

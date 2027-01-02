@@ -159,7 +159,7 @@ void main() {
       expect(find.text('image-friend'), findsNothing);
       // The selected day's strip lists every own post of that day.
       expect(find.text('2 khoảnh khắc'), findsOneWidget);
-      await tester.tap(inGrid('image-new'));
+      await tester.tap(find.byTooltip('17/11/2026'));
       await tester.pumpAndSettle();
       expect(find.text('Thứ Ba, 17/11/2026'), findsOneWidget);
       expect(find.text('new'), findsOneWidget);

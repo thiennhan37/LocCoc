@@ -1,6 +1,7 @@
 import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../theme/phosphor_icons.dart';
 import '../utils/avatar_url.dart';
 
 class UserCover extends StatelessWidget {
@@ -22,7 +23,7 @@ class UserCover extends StatelessWidget {
       ),
       child: Center(
         child: Icon(
-          Icons.landscape_outlined,
+          PhosphorIconsRegular.mountains,
           color: context.lc.accent,
           size: 36,
         ),
@@ -36,7 +37,7 @@ class UserCover extends StatelessWidget {
         child: AspectRatio(
           aspectRatio: 3,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(LcTokens.rCard),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final width =

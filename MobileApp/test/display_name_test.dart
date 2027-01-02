@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/core/widgets/lc_widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:mobile_app/features/auth/data/services/google_sign_in_service.dart';
 import 'package:mobile_app/features/home/presentation/screens/home_screen.dart';
@@ -99,7 +100,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const Key('save_display_name')))
+          .widget<LcButton>(find.byKey(const Key('save_display_name')))
           .onPressed,
       isNull,
     );
@@ -109,7 +110,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const Key('save_display_name')))
+          .widget<LcButton>(find.byKey(const Key('save_display_name')))
           .onPressed,
       isNotNull,
     );
