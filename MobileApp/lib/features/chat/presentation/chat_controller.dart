@@ -57,12 +57,11 @@ class ChatController extends ChangeNotifier {
   final _rejectedTokens = <String>{};
   final _postImages = <String, Future<Uint8List>>{};
   static const _maxCachedPostImages = 64;
-  Timer?
-  _inboxDebounce,
-  _typingStop,
-  _reconnectTimer,
-  _typingThrottle,
-  _proactiveAuthTimer;
+  Timer? _inboxDebounce,
+      _typingStop,
+      _reconnectTimer,
+      _typingThrottle,
+      _proactiveAuthTimer;
   (String, bool)? _pendingTyping;
   bool _inboxRefreshPending = false;
   int _reconnectDelay = 1;
@@ -679,6 +678,7 @@ class ChatController extends ChangeNotifier {
       unawaited(() async {
         try {
           await api.proactiveTokenRefresh();
+          _notify(); // Reauthenticate the shared socket with the rotated token.
         } catch (_) {
           // The reactive auth:error path covers an actual expiry if this
           // background attempt fails (e.g. offline, or no session coordinator).

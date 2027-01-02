@@ -22,7 +22,7 @@ public class PostChatReferenceService {
   public ChatPostReference get(String authorization, UUID id) {
     var audience = audienceClient.resolve(authorization);
     var post = posts.findById(id).orElseThrow(() -> new AppException(ErrorCode.ROUTE_NOT_FOUND));
-    if (post.getDeletedAt() != null || !audience.authors().containsKey(post.getOwnerId())
+    if (!PostAccess.readable(post, audience)
         || !MEDIA.matcher(post.getMediaKey()).matches()) {
       throw new AppException(ErrorCode.ROUTE_NOT_FOUND);
     }

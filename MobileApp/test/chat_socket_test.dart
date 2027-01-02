@@ -62,10 +62,14 @@ void main() {
         'message': {'secret': 'old account'},
       });
       sockets.last.emitReserved('connect', null);
+      sockets.last.emitReserved('feed:new', {
+        'postId': 'post',
+        'ownerId': 'friend',
+      });
       sockets.last.emitReserved('connect_error', {
         'data': {'code': 401, 'message': 'Denied'},
       });
-      expect(events.map((e) => e.name), ['connect', 'auth:error']);
+      expect(events.map((e) => e.name), ['connect', 'feed:new', 'auth:error']);
       expect(options.last['auth'], {'accessToken': 'fresh'});
       client.dispose();
       await sub.cancel();

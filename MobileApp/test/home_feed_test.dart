@@ -8,48 +8,64 @@ import 'package:mobile_app/features/home/presentation/screens/capture_moment_scr
 import 'package:mobile_app/features/posts/presentation/photo_editor_screen.dart';
 import 'package:mobile_app/features/auth/data/services/google_sign_in_service.dart';
 import 'user_social_test.dart' as fixtures;
+import 'package:mobile_app/features/chat/data/chat_api.dart';
+import 'package:mobile_app/features/chat/presentation/chat_controller.dart';
+import 'chat_controller_test.dart' show FakeRealtime;
 
 void main() {
-  testWidgets('Home picks up friend posts without moving an older card', (
-    tester,
-  ) async {
-    final camera = FakeCameraSession()..status = CameraStatus.ready;
-    final ids = ['first', 'older'];
-    var requests = 0;
-    final api = fixtures.apiFor((request) async {
-      if (request.url.path == '/posts/feed') {
-        requests++;
-        return fixtures.json({
-          'data': [
-            for (final id in ids)
-              {
-                'id': id,
-                'ownerId': 'friend',
-                'mediaKey': '/unsupported',
-                'mediaType': 0,
-                'authorName': 'Minh',
-                'createdAt': '2026-11-17T00:00:00Z',
-                'mine': false,
-                'seen': false,
-              },
-          ],
-          'nextCursor': null,
-        });
-      }
-      return fixtures.json({'friendCount': 1, 'unseenCount': 0});
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: HomeScreen(
-          session: fixtures.session,
-          camera: camera,
-          userApi: api,
-          googleAuthService: GoogleAuthService(apiClient: api.auth),
+  group('Home feed freshness', () {
+    late FakeCameraSession camera;
+    late FakeRealtime socket;
+    late List<String> ids;
+    late int requests;
+
+    Future<void> openHome(WidgetTester tester) async {
+      camera = FakeCameraSession()..status = CameraStatus.ready;
+      socket = FakeRealtime();
+      ids = ['first', 'older'];
+      requests = 0;
+      final api = fixtures.apiFor((request) async {
+        if (request.url.path == '/posts/feed') {
+          requests++;
+          return fixtures.json({
+            'data': [
+              for (final id in ids)
+                {
+                  'id': id,
+                  'ownerId': 'friend',
+                  'mediaKey': '/unsupported',
+                  'mediaType': 0,
+                  'authorName': 'Minh',
+                  'createdAt': '2026-11-17T00:00:00Z',
+                  'mine': false,
+                  'seen': false,
+                },
+            ],
+            'nextCursor': null,
+          });
+        }
+        if (request.url.path.startsWith('/chat/')) {
+          return fixtures.json({'data': [], 'nextCursor': null});
+        }
+        return fixtures.json({'friendCount': 1, 'unseenCount': 0});
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(
+            session: fixtures.session,
+            camera: camera,
+            userApi: api,
+            chatControllerFactory: () =>
+                ChatController(api: ChatApi(api), socket: socket),
+            googleAuthService: GoogleAuthService(apiClient: api.auth),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    Future<void> swipe(double dy) async {
+      );
+      await tester.pumpAndSettle();
+      expect(socket.tokens, [fixtures.session.accessToken]);
+    }
+
+    Future<void> swipe(WidgetTester tester, double dy) async {
       await tester.drag(
         find.byKey(const ValueKey('feed-pager')),
         Offset(0, dy),
@@ -57,42 +73,104 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await swipe(-650);
-    expect(find.byKey(const ValueKey('first')), findsOneWidget);
-    ids.insert(0, 'new');
-    await tester.pump(const Duration(seconds: 30));
-    await tester.pumpAndSettle();
-    expect(requests, 2);
-    expect(find.byKey(const ValueKey('new')), findsOneWidget);
+    testWidgets(
+      'feed:new checks once immediately and reconnect recovers a missed post',
+      (tester) async {
+        await openHome(tester);
+        await swipe(tester, -650);
+        ids.insert(0, 'live');
+        socket.emit('feed:new', {'postId': 'live', 'ownerId': 'friend'});
+        await tester.pumpAndSettle();
+        expect(requests, 2);
+        expect(find.byKey(const ValueKey('live')), findsOneWidget);
+        socket.emit('disconnect', {});
+        ids.insert(0, 'missed');
+        socket.emit('connect', {});
+        await tester.pumpAndSettle();
+        expect(requests, 3);
+        expect(find.byKey(const ValueKey('missed')), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        expect(socket.stream.isClosed, isTrue);
+        camera.dispose();
+      },
+    );
 
-    await swipe(-650);
-    ids.insert(0, 'newer');
-    await tester.pump(const Duration(seconds: 30));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('first')), findsOneWidget);
-    await swipe(650);
-    expect(find.byKey(const ValueKey('newer')), findsOneWidget);
+    testWidgets('feed:new waits for the reader to return to the first card', (
+      tester,
+    ) async {
+      await openHome(tester);
+      await swipe(tester, -650);
+      await swipe(tester, -650);
+      ids.insert(0, 'newer');
+      socket.emit('feed:new', {'postId': 'newer', 'ownerId': 'friend'});
+      await tester.pumpAndSettle();
+      expect(requests, 1);
+      expect(find.byKey(const ValueKey('older')), findsOneWidget);
+      await swipe(tester, 650);
+      expect(find.byKey(const ValueKey('newer')), findsOneWidget);
+      expect(requests, 2);
+      await tester.pumpWidget(const SizedBox());
+      camera.dispose();
+    });
 
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    final beforePause = requests;
-    ids.insert(0, 'resumed');
-    await tester.pump(const Duration(seconds: 30));
-    expect(requests, beforePause);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('resumed')), findsOneWidget);
+    testWidgets(
+      'Home reuses the socket in Chat and applies a hint when Chat closes',
+      (tester) async {
+        await openHome(tester);
+        await swipe(tester, -650);
+        await tester.tap(find.byKey(const Key('home_chat')).hitTestable());
+        await tester.pumpAndSettle();
+        ids.insert(0, 'covered');
+        socket.emit('feed:new', {'postId': 'covered', 'ownerId': 'friend'});
+        await tester.pumpAndSettle();
+        expect(requests, 1);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('covered')), findsOneWidget);
+        expect(socket.tokens.length, 1);
+        expect(socket.stream.isClosed, isFalse);
+        await tester.pumpWidget(const SizedBox());
+        camera.dispose();
+      },
+    );
 
-    await tester.tap(find.byKey(const ValueKey('home_tab_profile')));
-    await tester.pumpAndSettle();
-    final beforeAway = requests;
-    ids.insert(0, 'returned');
-    await tester.pump(const Duration(seconds: 30));
-    expect(requests, beforeAway);
-    await tester.tap(find.byKey(const ValueKey('home_tab_home')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('returned')), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    camera.dispose();
+    testWidgets(
+      'fallback polls only while visible and resumes with the session',
+      (tester) async {
+        await openHome(tester);
+        await swipe(tester, -650);
+        ids.insert(0, 'new');
+        await tester.pump(const Duration(seconds: 30));
+        await tester.pumpAndSettle();
+        expect(requests, 2);
+        expect(find.byKey(const ValueKey('new')), findsOneWidget);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        final beforePause = requests;
+        ids.insert(0, 'resumed');
+        await tester.pump(const Duration(seconds: 30));
+        expect(requests, beforePause);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('resumed')), findsOneWidget);
+        expect(socket.disconnects, 1);
+        expect(socket.tokens.length, 2);
+
+        await tester.tap(find.byKey(const ValueKey('home_tab_profile')));
+        await tester.pumpAndSettle();
+        final beforeAway = requests;
+        ids.insert(0, 'returned');
+        await tester.pump(const Duration(seconds: 30));
+        expect(requests, beforeAway);
+        await tester.tap(find.byKey(const ValueKey('home_tab_home')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('returned')), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox());
+        camera.dispose();
+      },
+    );
   });
 
   testWidgets('home author menu filters posts to the selected friend', (
