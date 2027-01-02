@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, HttpCode, HttpStatus, Ip, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, HttpCode, HttpStatus, Ip, Post } from '@nestjs/common';
 import { CurrentUser, Public, RateLimit, Roles, type AuthenticatedUser } from '@loccoc/common';
 import { AuthService, type AuthRequestContext } from './auth.service.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
@@ -10,6 +10,14 @@ import { ResendOtpDto, VerifyOtpDto } from './dto/otp.dto.js';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
+
+  @Get('me')
+  @Header('Cache-Control', 'no-store')
+  @Roles('user', 'moderator', 'admin')
+  @RateLimit(60, 60_000)
+  me(@CurrentUser() user: AuthenticatedUser): { userId: string; role: string } {
+    return { userId: user.userId, role: user.role };
+  }
 
   @Post('register')
   @Public()

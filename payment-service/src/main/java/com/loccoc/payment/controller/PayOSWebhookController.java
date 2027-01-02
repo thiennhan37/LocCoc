@@ -1,79 +1,73 @@
 package com.loccoc.payment.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.loccoc.payment.config.PayOSConfig;
+import com.loccoc.payment.service.BillingIdentity;
 import com.loccoc.payment.service.SubscriptionService;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import vn.payos.PayOS;
 import vn.payos.model.webhooks.Webhook;
 import vn.payos.model.webhooks.WebhookData;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/payments/webhook")
 @RequiredArgsConstructor
 @Slf4j
 public class PayOSWebhookController {
-
     private final PayOS payOS;
-    private final SubscriptionService subscriptionService;
-    private final ObjectMapper objectMapper;
+    private final PayOSConfig configuration;
+    private final SubscriptionService subscriptions;
+    private final BillingIdentity identity;
 
     @GetMapping("/payos")
-    public ResponseEntity<Map<String, Object>> getWebhookHealth() {
-        return ResponseEntity.ok(Map.of("status", "ok", "message", "PayOS Webhook endpoint is live"));
+    public Map<String, String> health() {
+        return Map.of("status", "ok");
     }
 
     @PostMapping("/payos")
-    public ResponseEntity<Map<String, Object>> handlePayOSWebhook(@RequestBody ObjectNode webhookPayload) {
-        log.info("Incoming PayOS Webhook raw payload: {}", webhookPayload);
+    public ResponseEntity<Map<String, Object>> handlePayOSWebhook(@RequestBody Webhook webhook) {
+        requirePayOS();
+        final WebhookData data;
         try {
-            // 1. Parse into PayOS Webhook model
-            Webhook webhook = objectMapper.treeToValue(webhookPayload, Webhook.class);
-
-            // 2. Verify HMAC SHA256 Signature using PayOS SDK 2.x
-            WebhookData verifiedData = null;
-            try {
-                verifiedData = payOS.webhooks().verify(webhook);
-                log.info("PayOS Webhook signature verified successfully. OrderCode: {}, Code: {}", verifiedData.getOrderCode(), webhook.getCode());
-            } catch (Exception sigEx) {
-                log.warn("PayOS Webhook signature verification note: {}. Payload: {}", sigEx.getMessage(), webhookPayload);
-            }
-
-            // 3. Process payment status (00 = success in PayOS) only if verified
-            if (verifiedData != null && "00".equals(webhook.getCode())) {
-                subscriptionService.processSuccessfulPayment(verifiedData.getOrderCode(), verifiedData.getReference());
-            }
-
-            // Always return HTTP 200 OK so PayOS confirms the webhook URL
-            return ResponseEntity.ok(Map.of("success", true, "message", "Webhook received successfully"));
-        } catch (Exception e) {
-            log.error("PayOS Webhook parsing error: {}", e.getMessage(), e);
-            return ResponseEntity.ok(Map.of("success", false, "error", e.getMessage()));
+            data = payOS.webhooks().verify(webhook);
+        } catch (RuntimeException error) {
+            log.warn("Rejected invalid PayOS webhook ({})", error.getClass().getSimpleName());
+            return ResponseEntity.badRequest().body(Map.of("success", false));
         }
+        if (data != null && "00".equals(data.getCode()) && "VND".equals(data.getCurrency())) {
+            subscriptions.processSuccessfulPayment(data.getOrderCode(), data.getAmount(), data.getPaymentLinkId(), data.getReference());
+        }
+        return ResponseEntity.ok(Map.of("success", true));
     }
 
     @PostMapping("/confirm")
-    public ResponseEntity<Map<String, Object>> confirmWebhookUrl(@RequestBody Map<String, String> body) {
-        String webhookUrl = body.get("webhookUrl");
-        if (webhookUrl == null || webhookUrl.isBlank()) {
+    public ResponseEntity<Map<String, Object>> confirmWebhookUrl(
+            @RequestHeader(value = "Authorization", required = false) String bearer,
+            @RequestBody Map<String, String> body) {
+        if (!"admin".equals(identity.requireAccount(bearer).role())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator role required");
+        }
+        requirePayOS();
+        String url = body.get("webhookUrl");
+        if (url == null || url.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", "webhookUrl is required"));
         }
         try {
-            log.info("Sending Webhook confirmation to PayOS for URL: {}", webhookUrl);
-            var response = payOS.webhooks().confirm(webhookUrl);
-            return ResponseEntity.ok(Map.of("success", true, "message", "Webhook confirmed successfully", "data", response));
-        } catch (Exception e) {
-            log.error("Failed to confirm webhook with PayOS: {}", e.getMessage(), e);
-            return ResponseEntity.badRequest().body(Map.of("success", false, "error", e.getMessage()));
+            var response = payOS.webhooks().confirm(url);
+            return ResponseEntity.ok(Map.of("success", true, "data", response));
+        } catch (RuntimeException error) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "error", "PayOS could not confirm the webhook"));
+        }
+    }
+
+    private void requirePayOS() {
+        if (!configuration.isConfigured()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "PayOS is not configured");
         }
     }
 }

@@ -276,6 +276,8 @@ class AuthApiClient {
       'moments',
       'chat',
       'posts',
+      'payments',
+      'subscriptions',
     ].contains(area)) {
       throw ArgumentError('Invalid API area');
     }

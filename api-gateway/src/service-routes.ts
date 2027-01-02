@@ -29,10 +29,12 @@ export const SERVICE_ROUTES = {
     prefix: '/admin',
     urlConfigKey: 'ADMIN_SERVICE_URL',
   },
+  // Checkout, current order, PayOS callback and browser return pages.
   payments: {
     prefix: '/payments',
     urlConfigKey: 'PAYMENT_SERVICE_URL',
   },
+  // Purchasable plans and the authenticated account's subscription.
   subscriptions: {
     prefix: '/subscriptions',
     urlConfigKey: 'PAYMENT_SERVICE_URL',
