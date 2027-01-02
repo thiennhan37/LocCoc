@@ -225,7 +225,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tất cả bạn bè').hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Minh'));
+    await tester.tap(find.text('Minh').last);
     await tester.pumpAndSettle();
     await tester.drag(
       find.byKey(const ValueKey('feed-pager')),

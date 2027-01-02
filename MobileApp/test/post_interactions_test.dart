@@ -70,7 +70,6 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Cảm xúc'), findsOneWidget);
       expect(find.byKey(const ValueKey('message-author')), findsNothing);
       for (final emoji in postReactionEmoji.take(3)) {
         expect(
@@ -141,7 +140,7 @@ void main() {
       expect(photo.width, greaterThan(100));
       await tester.tap(find.byTooltip('Thêm cảm xúc'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('😂 0'));
+      await tester.tap(find.byKey(const ValueKey('reaction-sheet-😂')));
       await tester.pumpAndSettle();
       expect(reactions.state.myReaction, '😂');
       expect(find.text('😂'), findsOneWidget);

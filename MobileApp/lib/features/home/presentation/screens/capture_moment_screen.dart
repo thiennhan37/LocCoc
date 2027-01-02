@@ -291,6 +291,7 @@ class _CaptureMomentScreenState extends State<CaptureMomentScreen>
                   primary: false,
                   child: LcEmptyState(
                     framed: true,
+                    tileColor: t.surface,
                     icon: PhosphorIconsRegular.cameraSlash,
                     title: _camera.status == CameraStatus.unavailable
                         ? 'Chưa mở được camera'

@@ -156,41 +156,49 @@ class LcTokens extends ThemeExtension<LcTokens> {
 /// Type scale from the design system.
 abstract final class LcType {
   static const tabTitle = TextStyle(
+    fontFamily: LcTokens.fontFamily,
     fontSize: 28,
     fontWeight: FontWeight.w700,
     height: 1.3,
   );
   static const contentTitle = TextStyle(
+    fontFamily: LcTokens.fontFamily,
     fontSize: 22,
     fontWeight: FontWeight.w700,
     height: 1.3,
   );
   static const barTitle = TextStyle(
+    fontFamily: LcTokens.fontFamily,
     fontSize: 17,
     fontWeight: FontWeight.w600,
     height: 1.45,
   );
   static const body = TextStyle(
+    fontFamily: LcTokens.fontFamily,
     fontSize: 15,
     fontWeight: FontWeight.w400,
     height: 1.45,
   );
   static const bodyStrong = TextStyle(
+    fontFamily: LcTokens.fontFamily,
     fontSize: 15,
     fontWeight: FontWeight.w600,
     height: 1.45,
   );
   static const label = TextStyle(
+    fontFamily: LcTokens.fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 1.45,
   );
   static const caption = TextStyle(
+    fontFamily: LcTokens.fontFamily,
     fontSize: 13,
     fontWeight: FontWeight.w400,
     height: 1.45,
   );
   static const badge = TextStyle(
+    fontFamily: LcTokens.fontFamily,
     fontSize: 13,
     fontWeight: FontWeight.w600,
     height: 1.2,

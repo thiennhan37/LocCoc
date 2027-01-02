@@ -1128,6 +1128,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   !_isDeletingAccount &&
                   (ModalRoute.isCurrentOf(context) ?? true),
               onPageChanged: (page) => setState(() => _homePage = page),
+              onCapture: () => _homePages.animateToPage(
+                0,
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+              ),
+              onFindFriends: () => _selectTab(HomeTab.friends),
               leading: _buildCameraTab(),
             ),
           ),
@@ -1164,6 +1170,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       api: _effectiveUserApi,
       selfName: _displayName,
       selfAvatar: _profile?['avatarUrl'] as String?,
+      selectedId: _selectedAuthor.id,
     );
     if (!mounted) return;
     setState(() => _authorMenuOpen = false);
@@ -1203,13 +1210,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          _selectedAuthor.id == null
-                              ? PhosphorIconsFill.usersThree
-                              : PhosphorIconsFill.user,
-                          size: 20,
-                          color: t.text,
-                        ),
+                        if (_selectedAuthor.id == null)
+                          Icon(
+                            PhosphorIconsFill.usersThree,
+                            size: 20,
+                            color: t.text,
+                          )
+                        else
+                          UserAvatar(
+                            avatarUrl: _selectedAuthor.avatarUrl,
+                            displayName: _selectedAuthor.name,
+                            size: 26,
+                          ),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(

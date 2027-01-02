@@ -140,7 +140,10 @@ void main() {
     await tester.tap(find.byTooltip('Đóng'));
     await tester.pumpAndSettle();
     final commentButton = find.byTooltip('1 bình luận').hitTestable();
-    expect(find.widgetWithText(IconButton, '1'), findsOneWidget);
+    expect(
+      find.descendant(of: commentButton, matching: find.text('1')),
+      findsOneWidget,
+    );
     await tester.tap(commentButton);
     await tester.pumpAndSettle();
 

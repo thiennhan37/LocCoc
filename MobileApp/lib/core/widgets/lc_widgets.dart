@@ -479,6 +479,7 @@ class LcEmptyState extends StatelessWidget {
     required this.message,
     this.actions = const [],
     this.framed = false,
+    this.tileColor,
   });
 
   final IconData icon;
@@ -487,6 +488,10 @@ class LcEmptyState extends StatelessWidget {
   final List<Widget> actions;
   final bool framed;
 
+  /// Icon tile fill; accent-soft by default, surface when the state sits on
+  /// a surface-2 card (camera viewfinder).
+  final Color? tileColor;
+
   @override
   Widget build(BuildContext context) {
     final t = context.lc;
@@ -494,7 +499,7 @@ class LcEmptyState extends StatelessWidget {
       width: 88,
       height: 88,
       decoration: BoxDecoration(
-        color: framed ? t.surface : t.accentSoft,
+        color: tileColor ?? t.accentSoft,
         borderRadius: BorderRadius.circular(28),
       ),
       child: Icon(icon, size: 38, color: t.accent),
