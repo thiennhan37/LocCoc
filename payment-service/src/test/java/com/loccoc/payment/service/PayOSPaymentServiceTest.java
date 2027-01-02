@@ -3,6 +3,8 @@ package com.loccoc.payment.service;
 import com.loccoc.payment.model.entity.PaymentTransaction;
 import com.loccoc.payment.model.entity.Tier;
 import com.loccoc.payment.exception.PaymentProviderException;
+import com.loccoc.payment.repository.PaymentCheckoutAttemptRepository;
+import com.loccoc.payment.repository.PaymentCheckoutUserLockRepository;
 import com.loccoc.payment.repository.PaymentTransactionRepository;
 import com.loccoc.payment.repository.TierRepository;
 import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
@@ -46,6 +48,10 @@ class PayOSPaymentServiceTest {
     @Mock
     private PaymentTransactionRepository paymentRepository;
     @Mock
+    private PaymentCheckoutAttemptRepository checkoutAttemptRepository;
+    @Mock
+    private PaymentCheckoutUserLockRepository checkoutUserLockRepository;
+    @Mock
     private OrderCodeGenerator orderCodeGenerator;
     @Mock
     private PaymentTransactionWriter transactionWriter;
@@ -60,6 +66,8 @@ class PayOSPaymentServiceTest {
                 payOS,
                 tierRepository,
                 paymentRepository,
+                checkoutAttemptRepository,
+                checkoutUserLockRepository,
                 orderCodeGenerator,
                 transactionWriter,
                 subscriptionService
@@ -217,6 +225,207 @@ class PayOSPaymentServiceTest {
         assertThat(Duration.between(before, expiresAt).toSeconds()).isBetween(899L, 900L);
         assertThat(requestCaptor.getValue().getExpiredAt()).isEqualTo(expiresAt.getEpochSecond());
         assertThat(checkout.getExpiresAt()).isEqualTo(expiresAt);
+    }
+
+    @Test
+    void reusesOneOpenCheckoutForTheSameTierAndRemembersTheNewAttemptKey() {
+        Tier tier = Tier.builder()
+                .id(4L)
+                .code("PRO")
+                .price(new BigDecimal("49000.00"))
+                .isActive(true)
+                .build();
+        PaymentTransaction pending = PaymentTransaction.builder()
+                .id(8L)
+                .orderCode(42L)
+                .userId(USER_ID)
+                .tierId(4L)
+                .amount(new BigDecimal("49000.00"))
+                .checkoutUrl("https://pay.payos.vn/web/existing")
+                .status("PENDING")
+                .provider("PAYOS")
+                .expiresAt(Instant.now().plusSeconds(300))
+                .build();
+        PaymentLink providerLink = new PaymentLink();
+        providerLink.setOrderCode(42L);
+        providerLink.setStatus(PaymentLinkStatus.PENDING);
+        PaymentRequestsService requests = mock(PaymentRequestsService.class);
+        when(tierRepository.findById(4L)).thenReturn(Optional.of(tier));
+        when(paymentRepository.findByUserIdAndStatusOrderByCreatedAtAsc(USER_ID, "PENDING"))
+                .thenReturn(java.util.List.of(pending));
+        when(payOS.paymentRequests()).thenReturn(requests);
+        when(requests.get(42L)).thenReturn(providerLink);
+
+        var checkout = service.createCheckout(USER_ID, 4L, "new-attempt");
+
+        assertThat(checkout.getOrderCode()).isEqualTo(42L);
+        assertThat(checkout.getCheckoutUrl()).isEqualTo("https://pay.payos.vn/web/existing");
+        verify(checkoutAttemptRepository).saveAndFlush(argThat(attempt ->
+                attempt.getUserId().equals(USER_ID)
+                        && attempt.getIdempotencyKey().equals("new-attempt")
+                        && attempt.getTransactionId().equals(8L)));
+        verify(transactionWriter, never()).createPending(any(Long.class), any(), any(), any(), any(), any());
+        verify(requests, never()).create(any(CreatePaymentLinkRequest.class));
+    }
+
+    @Test
+    void retriesAnIdempotencyKeyAgainstItsPreviouslyMappedOrder() {
+        Tier tier = Tier.builder()
+                .id(4L).code("PRO").price(new BigDecimal("49000.00")).isActive(true).build();
+        PaymentTransaction pending = PaymentTransaction.builder()
+                .id(8L).orderCode(42L).userId(USER_ID).tierId(4L)
+                .amount(new BigDecimal("49000.00"))
+                .checkoutUrl("https://pay.payos.vn/web/existing")
+                .status("PENDING").provider("PAYOS")
+                .expiresAt(Instant.now().plusSeconds(300)).build();
+        PaymentLink providerLink = new PaymentLink();
+        providerLink.setOrderCode(42L);
+        providerLink.setStatus(PaymentLinkStatus.PENDING);
+        PaymentRequestsService requests = mock(PaymentRequestsService.class);
+        when(tierRepository.findById(4L)).thenReturn(Optional.of(tier));
+        when(checkoutAttemptRepository.findByUserIdAndIdempotencyKey(USER_ID, "retry-key"))
+                .thenReturn(Optional.of(com.loccoc.payment.model.entity.PaymentCheckoutAttempt.builder()
+                        .userId(USER_ID).idempotencyKey("retry-key").transactionId(8L).build()));
+        when(paymentRepository.findById(8L)).thenReturn(Optional.of(pending));
+        when(paymentRepository.findByUserIdAndStatusOrderByCreatedAtAsc(USER_ID, "PENDING"))
+                .thenReturn(java.util.List.of(pending));
+        when(payOS.paymentRequests()).thenReturn(requests);
+        when(requests.get(42L)).thenReturn(providerLink);
+
+        var checkout = service.createCheckout(USER_ID, 4L, "retry-key");
+
+        assertThat(checkout.getOrderCode()).isEqualTo(42L);
+        verify(checkoutAttemptRepository, never()).saveAndFlush(any());
+        verify(requests, never()).create(any(CreatePaymentLinkRequest.class));
+    }
+
+    @Test
+    void cancelsTheOpenCheckoutBeforeCreatingOneForAnotherTier() {
+        Tier vipTier = Tier.builder()
+                .id(5L).code("VIP").price(new BigDecimal("99000.00")).isActive(true).build();
+        PaymentTransaction pending = PaymentTransaction.builder()
+                .id(8L)
+                .orderCode(42L)
+                .userId(USER_ID)
+                .tierId(4L)
+                .amount(new BigDecimal("49000.00"))
+                .status("PENDING")
+                .provider("PAYOS")
+                .expiresAt(Instant.now().plusSeconds(300))
+                .build();
+        PaymentLink pendingLink = new PaymentLink();
+        pendingLink.setOrderCode(42L);
+        pendingLink.setStatus(PaymentLinkStatus.PENDING);
+        PaymentLink cancelledLink = new PaymentLink();
+        cancelledLink.setOrderCode(42L);
+        cancelledLink.setStatus(PaymentLinkStatus.CANCELLED);
+        PaymentRequestsService requests = mock(PaymentRequestsService.class);
+        CreatePaymentLinkResponse newLink = new CreatePaymentLinkResponse();
+        newLink.setCheckoutUrl("https://pay.payos.vn/web/new");
+        when(tierRepository.findById(5L)).thenReturn(Optional.of(vipTier));
+        when(paymentRepository.findByUserIdAndStatusOrderByCreatedAtAsc(USER_ID, "PENDING"))
+                .thenReturn(java.util.List.of(pending));
+        when(payOS.paymentRequests()).thenReturn(requests);
+        when(requests.get(42L)).thenReturn(pendingLink);
+        when(requests.cancel(42L, "Replaced by a newer checkout")).thenReturn(cancelledLink);
+        when(transactionWriter.transitionPendingPaymentStatus(8L, "CANCELLED")).thenReturn(1);
+        when(orderCodeGenerator.nextOrderCode()).thenReturn(43L);
+        when(transactionWriter.createPending(
+                eq(43L), eq(USER_ID), eq("vip-attempt"), eq(5L), eq(new BigDecimal("99000")), any(Instant.class)))
+                .thenReturn(PaymentTransaction.builder()
+                        .id(9L).orderCode(43L).userId(USER_ID).tierId(5L)
+                        .amount(new BigDecimal("99000")).status("PENDING").build());
+        when(requests.create(any(CreatePaymentLinkRequest.class))).thenReturn(newLink);
+
+        var checkout = service.createCheckout(USER_ID, 5L, "vip-attempt");
+
+        assertThat(checkout.getOrderCode()).isEqualTo(43L);
+        verify(requests).cancel(42L, "Replaced by a newer checkout");
+        verify(transactionWriter).transitionPendingPaymentStatus(8L, "CANCELLED");
+        verify(requests).create(any(CreatePaymentLinkRequest.class));
+    }
+
+    @Test
+    void doesNotCreateAnotherCheckoutWhileTheExistingPaymentIsProcessing() {
+        Tier vipTier = Tier.builder()
+                .id(5L).code("VIP").price(new BigDecimal("99000.00")).isActive(true).build();
+        PaymentTransaction pending = PaymentTransaction.builder()
+                .id(8L).orderCode(42L).userId(USER_ID).tierId(4L)
+                .amount(new BigDecimal("49000.00")).status("PENDING").provider("PAYOS")
+                .expiresAt(Instant.now().plusSeconds(300)).build();
+        PaymentLink processingLink = new PaymentLink();
+        processingLink.setOrderCode(42L);
+        processingLink.setStatus(PaymentLinkStatus.PROCESSING);
+        PaymentRequestsService requests = mock(PaymentRequestsService.class);
+        when(tierRepository.findById(5L)).thenReturn(Optional.of(vipTier));
+        when(paymentRepository.findByUserIdAndStatusOrderByCreatedAtAsc(USER_ID, "PENDING"))
+                .thenReturn(java.util.List.of(pending));
+        when(payOS.paymentRequests()).thenReturn(requests);
+        when(requests.get(42L)).thenReturn(processingLink);
+
+        assertThatThrownBy(() -> service.createCheckout(USER_ID, 5L, "vip-attempt"))
+                .isInstanceOf(com.loccoc.payment.exception.ConflictException.class)
+                .hasMessageContaining("processing");
+
+        verify(requests, never()).cancel(any(Long.class), any(String.class));
+        verify(requests, never()).create(any(CreatePaymentLinkRequest.class));
+        verify(transactionWriter, never()).createPending(any(Long.class), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void doesNotCreateAnotherCheckoutWhenTheExistingPaymentIsAlreadyPaidAtProvider() {
+        Tier vipTier = Tier.builder()
+                .id(5L).code("VIP").price(new BigDecimal("99000.00")).isActive(true).build();
+        PaymentTransaction pending = PaymentTransaction.builder()
+                .id(8L).orderCode(42L).userId(USER_ID).tierId(4L)
+                .amount(new BigDecimal("49000.00")).status("PENDING").provider("PAYOS")
+                .expiresAt(Instant.now().plusSeconds(300)).build();
+        PaymentLink paidLink = new PaymentLink();
+        paidLink.setOrderCode(42L);
+        paidLink.setStatus(PaymentLinkStatus.PAID);
+        PaymentRequestsService requests = mock(PaymentRequestsService.class);
+        when(tierRepository.findById(5L)).thenReturn(Optional.of(vipTier));
+        when(paymentRepository.findByUserIdAndStatusOrderByCreatedAtAsc(USER_ID, "PENDING"))
+                .thenReturn(java.util.List.of(pending));
+        when(payOS.paymentRequests()).thenReturn(requests);
+        when(requests.get(42L)).thenReturn(paidLink);
+
+        assertThatThrownBy(() -> service.createCheckout(USER_ID, 5L, "vip-attempt"))
+                .isInstanceOf(com.loccoc.payment.exception.ConflictException.class)
+                .hasMessageContaining("completing");
+
+        verify(requests, never()).cancel(any(Long.class), any(String.class));
+        verify(requests, never()).create(any(CreatePaymentLinkRequest.class));
+        verify(transactionWriter, never()).createPending(any(Long.class), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void doesNotCreateANewCheckoutWhenCancellationCannotBeConfirmed() {
+        Tier vipTier = Tier.builder()
+                .id(5L).code("VIP").price(new BigDecimal("99000.00")).isActive(true).build();
+        PaymentTransaction pending = PaymentTransaction.builder()
+                .id(8L).orderCode(42L).userId(USER_ID).tierId(4L)
+                .amount(new BigDecimal("49000.00")).status("PENDING").provider("PAYOS")
+                .expiresAt(Instant.now().plusSeconds(300)).build();
+        PaymentLink pendingLink = new PaymentLink();
+        pendingLink.setOrderCode(42L);
+        pendingLink.setStatus(PaymentLinkStatus.PENDING);
+        PaymentRequestsService requests = mock(PaymentRequestsService.class);
+        when(tierRepository.findById(5L)).thenReturn(Optional.of(vipTier));
+        when(paymentRepository.findByUserIdAndStatusOrderByCreatedAtAsc(USER_ID, "PENDING"))
+                .thenReturn(java.util.List.of(pending));
+        when(payOS.paymentRequests()).thenReturn(requests);
+        when(requests.get(42L)).thenReturn(pendingLink, pendingLink);
+        when(requests.cancel(42L, "Replaced by a newer checkout"))
+                .thenThrow(new IllegalStateException("provider unavailable"));
+
+        assertThatThrownBy(() -> service.createCheckout(USER_ID, 5L, "vip-attempt"))
+                .isInstanceOf(PaymentProviderException.class)
+                .hasMessageContaining("safely replace");
+
+        verify(requests).cancel(42L, "Replaced by a newer checkout");
+        verify(requests, never()).create(any(CreatePaymentLinkRequest.class));
+        verify(transactionWriter, never()).createPending(any(Long.class), any(), any(), any(), any(), any());
     }
 
     @Test

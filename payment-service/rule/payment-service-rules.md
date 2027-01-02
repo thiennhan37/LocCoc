@@ -35,9 +35,10 @@ Tài liệu này là chuẩn bắt buộc khi sửa hoặc mở rộng Payment S
 - Giá lấy từ database phía server, không tin amount/tier price từ client. Amount gửi PayOS phải biểu diễn chính xác theo đơn vị VND của hệ thống; không âm thầm truncate phần lẻ.
 - `orderCode` phải duy nhất trên toàn hệ thống, kể cả nhiều request đồng thời, nhiều instance và restart. Bắt buộc có unique constraint. Không dùng `System.currentTimeMillis() / 1000L`.
 - Generator phải dựa trên bộ đếm/sequence có tính nguyên tử và bền vững qua nhiều instance (ví dụ DB-backed sequence/counter kết hợp timestamp trong giới hạn PayOS hỗ trợ). `AtomicLong` trong một JVM không đủ cho triển khai nhiều instance.
-- Lưu payment transaction trạng thái `PENDING` trước khi gọi PayOS. Không giữ transaction DB mở trong lúc chờ HTTP ngoài nếu có thể tránh.
+- Commit payment transaction `PENDING` trong transaction riêng trước khi gọi PayOS. Checkout có thể giữ row lock riêng theo user trong thời gian gọi provider để chống tạo song song, nhưng không khóa payment/subscription rows trong transaction chờ HTTP; timeout provider phải được giới hạn cấu hình.
 - Nếu gọi PayOS thất bại, phải ghi bền vững `FAILED` bằng một transaction có thể commit độc lập (`REQUIRES_NEW` hoặc service transaction riêng), sau đó trả lỗi phù hợp; không ném exception làm rollback luôn bản ghi FAILED.
 - Hỗ trợ idempotency cho request checkout để client retry không tạo nhiều order/payment link ngoài ý muốn. Cùng idempotency key trong phạm vi user phải trả lại kết quả/order đã tạo hoặc trả lỗi xung đột rõ ràng; persist key có unique constraint và thời hạn lưu phù hợp.
+- Đồng thời chỉ cho phép một payment link PayOS đang mở trên mỗi user UUID. Khóa checkout theo user phải độc lập với khóa cập nhật subscription; cùng Tier tái sử dụng link còn hạn, đổi Tier chỉ được tạo link mới sau khi PayOS xác nhận link trước đã hủy/kết thúc. Nếu trạng thái là PAID/PROCESSING hoặc không xác định được kết quả hủy thì không tạo payment link khác.
 
 ## 5. Trạng thái thanh toán và chống xử lý lặp
 

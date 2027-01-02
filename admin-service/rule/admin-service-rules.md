@@ -45,7 +45,7 @@ Tài liệu này là bộ quy tắc bắt buộc khi AI đọc, sửa đổi ho�
    - `userId` trong key phải là UUID dạng chuẩn; không cache value dạng chuỗi rời như `"PRO"` hoặc ép thời hạn thành chuỗi ngày.
    - Khi cập nhật hoặc vô hiệu hóa tier, xóa hoặc cập nhật cache tương ứng; lỗi Redis chỉ log warning, không làm rollback giao dịch DB chính trừ khi có yêu cầu đặc biệt.
 4. **Kafka Event Envelope:**
-   - Mọi sự kiện bắn lên Kafka (`subscription.events`, `tier.events`, `admin.moderation.events`) phải theo cấu trúc chuẩn:
+   - Mọi sự kiện bắn lên Kafka (`subscription.events`, `tier.events`) phải theo cấu trúc chuẩn:
      ```json
      {
        "eventId": "<uuid-v4>",

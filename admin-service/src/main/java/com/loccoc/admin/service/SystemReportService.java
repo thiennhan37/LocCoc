@@ -25,11 +25,8 @@ import java.util.Map;
 @Slf4j
 public class SystemReportService {
 
-    private static final String MODERATION_EVENTS_TOPIC = "admin.moderation.events";
-
     private final SystemReportRepository reportRepository;
     private final AuditLogService auditLogService;
-    private final AdminEventPublisher eventPublisher;
 
     public Page<SystemReportResponse> getReports(String status, String targetType, Pageable pageable) {
         String normalizedStatus = status != null && !status.isBlank() ? status.trim().toUpperCase(Locale.ROOT) : null;
@@ -99,20 +96,6 @@ public class SystemReportService {
 
         String targetUserIdForAudit = "USER".equalsIgnoreCase(saved.getTargetType()) ? saved.getTargetId() : null;
         auditLogService.logAction(principal.adminId(), "RESOLVE_REPORT", targetUserIdForAudit, auditDetails, clientIp);
-
-        Map<String, Object> eventData = new LinkedHashMap<>();
-        eventData.put("reportId", saved.getId());
-        eventData.put("targetType", saved.getTargetType());
-        eventData.put("targetId", saved.getTargetId());
-        eventData.put("status", saved.getStatus());
-        eventData.put("actionTaken", saved.getActionTaken());
-        eventData.put("adminId", principal.adminId());
-        eventPublisher.publish(
-                MODERATION_EVENTS_TOPIC,
-                saved.getTargetType() + "-" + saved.getTargetId(),
-                "ADMIN_MODERATION_ACTION",
-                eventData
-        );
 
         return SystemReportResponse.fromEntity(saved);
     }

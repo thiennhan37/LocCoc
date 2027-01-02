@@ -26,7 +26,7 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
   const [selectedTier, setSelectedTier] = useState<string>("ALL");
   const [loadingUserId, setLoadingUserId] = useState<string | null>(null);
   const tierCodes = Array.from(new Set(
-    users.flatMap((user) => user.currentTierCode ? [user.currentTierCode] : []),
+    [...users.flatMap((user) => user.currentTierCode ? [user.currentTierCode] : []), "PRO"],
   )).sort();
 
   const filteredUsers = users.filter((u) => {
@@ -79,67 +79,47 @@ export function UsersTab({ users, onUpdateStatus }: UsersTabProps) {
           />
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
-            <span className="px-2 font-medium text-slate-600">Gói Cước:</span>
-            {["ALL", ...tierCodes].map((tier) => (
-              <button
-                key={tier}
-                onClick={() => setSelectedTier(tier)}
-                className={cn(
-                  "rounded-lg px-2.5 py-1 font-medium transition",
-                  selectedTier === tier
-                    ? "bg-slate-100 text-slate-900 border border-slate-200 font-semibold"
-                    : "text-slate-600 hover:text-slate-900"
-                )}
-              >
-                {tier === "ALL" ? "Tất cả" : tier}
-              </button>
-            ))}
-          </div>
+        {/* Filter dropdowns */}
+        <div className="grid w-full grid-cols-1 gap-3 text-xs sm:grid-cols-3 lg:flex-1">
+          <label className="grid min-w-0 gap-1 font-medium text-slate-600">
+            Gói cước
+            <select
+              value={selectedTier}
+              onChange={(event) => setSelectedTier(event.target.value)}
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-300"
+            >
+              <option value="ALL">Tất cả gói cước</option>
+              {tierCodes.map((tier) => <option key={tier} value={tier}>{tier}</option>)}
+            </select>
+          </label>
 
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
-            <span className="px-2 font-medium text-slate-600">Vai trò:</span>
-            {["ALL", "USER", "CREATOR", "ADMIN"].map((role) => (
-              <button
-                key={role}
-                onClick={() => setSelectedRole(role)}
-                className={cn(
-                  "rounded-lg px-2.5 py-1 font-medium transition",
-                  selectedRole === role
-                    ? "bg-slate-100 text-slate-900 border border-slate-200 font-semibold"
-                    : "text-slate-600 hover:text-slate-900"
-                )}
-              >
-                {role === "ALL" ? "Tất cả" : role}
-              </button>
-            ))}
-          </div>
+          <label className="grid min-w-0 gap-1 font-medium text-slate-600">
+            Vai trò
+            <select
+              value={selectedRole}
+              onChange={(event) => setSelectedRole(event.target.value)}
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-300"
+            >
+              <option value="ALL">Tất cả vai trò</option>
+              <option value="USER">USER</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+          </label>
 
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
-            <span className="px-2 font-medium text-slate-600">Trạng thái:</span>
-            {[
-              ["ALL", "Tất cả"],
-              ["ACTIVE", "Hoạt động"],
-              ["BANNED", "Bị khóa"],
-              ["PENDING_VERIFICATION", "Chờ xác minh"],
-              ["INACTIVE", "Vô hiệu"],
-            ].map(([status, label]) => (
-              <button
-                key={status}
-                onClick={() => setSelectedStatus(status)}
-                className={cn(
-                  "rounded-lg px-2.5 py-1 font-medium transition",
-                  selectedStatus === status
-                    ? "bg-slate-100 text-slate-900 border border-slate-200 font-semibold"
-                    : "text-slate-600 hover:text-slate-900"
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <label className="grid min-w-0 gap-1 font-medium text-slate-600">
+            Trạng thái
+            <select
+              value={selectedStatus}
+              onChange={(event) => setSelectedStatus(event.target.value)}
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-300"
+            >
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="BANNED">Bị khóa</option>
+              <option value="PENDING_VERIFICATION">Chờ xác minh</option>
+              <option value="INACTIVE">Vô hiệu</option>
+            </select>
+          </label>
         </div>
       </div>
 

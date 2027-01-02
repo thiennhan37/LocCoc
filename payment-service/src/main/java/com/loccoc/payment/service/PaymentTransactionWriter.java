@@ -17,7 +17,7 @@ public class PaymentTransactionWriter {
 
     private final PaymentTransactionRepository paymentRepository;
 
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public PaymentTransaction createPending(
             long orderCode,
             String userId,

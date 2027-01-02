@@ -25,6 +25,7 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     Optional<PaymentTransaction> findByOrderCodeForUpdate(@Param("orderCode") Long orderCode);
     Optional<PaymentTransaction> findByOrderCodeAndUserId(Long orderCode, String userId);
     Optional<PaymentTransaction> findByUserIdAndIdempotencyKey(String userId, String idempotencyKey);
+    List<PaymentTransaction> findByUserIdAndStatusOrderByCreatedAtAsc(String userId, String status);
     Page<PaymentTransaction> findByUserId(String userId, Pageable pageable);
 
     @Modifying

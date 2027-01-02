@@ -3,10 +3,13 @@ package com.loccoc.payment.service;
 import com.loccoc.payment.model.dto.CheckoutResponse;
 import com.loccoc.payment.model.dto.PaymentTransactionResponse;
 import com.loccoc.payment.model.dto.TierCatalogResponse;
+import com.loccoc.payment.model.entity.PaymentCheckoutAttempt;
 import com.loccoc.payment.model.entity.PaymentTransaction;
 import com.loccoc.payment.model.entity.Tier;
 import com.loccoc.payment.exception.ConflictException;
 import com.loccoc.payment.exception.PaymentProviderException;
+import com.loccoc.payment.repository.PaymentCheckoutAttemptRepository;
+import com.loccoc.payment.repository.PaymentCheckoutUserLockRepository;
 import com.loccoc.payment.repository.PaymentTransactionRepository;
 import com.loccoc.payment.repository.TierRepository;
 import com.loccoc.payment.security.PaymentSecurity;
@@ -17,6 +20,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import vn.payos.PayOS;
 import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
 import vn.payos.model.v2.paymentRequests.CreatePaymentLinkResponse;
@@ -42,6 +46,8 @@ public class PayOSPaymentService {
     private final PayOS payOS;
     private final TierRepository tierRepository;
     private final PaymentTransactionRepository paymentRepo;
+    private final PaymentCheckoutAttemptRepository checkoutAttemptRepo;
+    private final PaymentCheckoutUserLockRepository checkoutUserLockRepository;
     private final OrderCodeGenerator orderCodeGenerator;
     private final PaymentTransactionWriter transactionWriter;
     private final SubscriptionService subscriptionService;
@@ -55,6 +61,7 @@ public class PayOSPaymentService {
     @Value("${payment.checkout.expiration-minutes:15}")
     private long checkoutExpirationMinutes = 15;
 
+    @Transactional
     public CheckoutResponse createCheckout(String userId, Long tierId, String idempotencyKey) {
         if (checkoutExpirationMinutes <= 0) {
             throw new IllegalStateException("Payment checkout expiration must be positive");
@@ -77,15 +84,55 @@ public class PayOSPaymentService {
         } catch (ArithmeticException ex) {
             throw new IllegalArgumentException("Tier price must be an exact VND amount", ex);
         }
+        checkoutUserLockRepository.lockUser(canonicalUserId);
+
         String description = "LOCCOC " + tier.getCode();
         if (description.length() > 25) {
             description = description.substring(0, 25);
         }
 
-        Optional<PaymentTransaction> existingTransaction = paymentRepo
+        Optional<PaymentCheckoutAttempt> knownAttempt = checkoutAttemptRepo
                 .findByUserIdAndIdempotencyKey(canonicalUserId, normalizedIdempotencyKey);
+        Optional<PaymentTransaction> existingTransaction = knownAttempt
+                .map(attempt -> paymentRepo.findById(attempt.getTransactionId())
+                        .orElseThrow(() -> new IllegalStateException(
+                                "Checkout attempt points to a missing payment transaction")))
+                .or(() -> paymentRepo.findByUserIdAndIdempotencyKey(canonicalUserId, normalizedIdempotencyKey));
+
+        List<PaymentTransaction> openPayments = paymentRepo
+                .findByUserIdAndStatusOrderByCreatedAtAsc(canonicalUserId, "PENDING");
         if (existingTransaction.isPresent()) {
-            return existingCheckout(existingTransaction.get(), tierId, description);
+            PaymentTransaction existing = existingTransaction.get();
+            if (!existing.getTierId().equals(tierId)) {
+                throw new ConflictException("Idempotency-Key was already used for a different tier");
+            }
+            if (!"PENDING".equalsIgnoreCase(existing.getStatus())) {
+                throw new ConflictException("This Idempotency-Key belongs to a completed checkout");
+            }
+            closePendingPayments(openPayments, existing.getId());
+            return reusePendingCheckout(
+                    existing,
+                    tierId,
+                    description,
+                    normalizedIdempotencyKey,
+                    knownAttempt.isEmpty()
+            );
+        }
+
+        boolean existingCheckoutResolved = false;
+        if (openPayments.size() == 1) {
+            PaymentTransaction openPayment = openPayments.get(0);
+            if (openPayment.getTierId().equals(tierId)) {
+                if (isReusablePendingCheckout(openPayment)) {
+                    rememberCheckoutAttempt(canonicalUserId, normalizedIdempotencyKey, openPayment.getId());
+                    return existingCheckout(openPayment, tierId, description);
+                }
+                existingCheckoutResolved = true;
+            }
+        }
+
+        if (!existingCheckoutResolved) {
+            closePendingPayments(openPayments, null);
         }
 
         Instant expiresAt = Instant.now()
@@ -122,10 +169,16 @@ public class PayOSPaymentService {
             Optional<PaymentTransaction> concurrentRequest = paymentRepo
                     .findByUserIdAndIdempotencyKey(canonicalUserId, normalizedIdempotencyKey);
             if (concurrentRequest.isPresent()) {
+                rememberCheckoutAttempt(
+                        canonicalUserId,
+                        normalizedIdempotencyKey,
+                        concurrentRequest.get().getId()
+                );
                 return existingCheckout(concurrentRequest.get(), tierId, description);
             }
             throw ex;
         }
+        rememberCheckoutAttempt(canonicalUserId, normalizedIdempotencyKey, tx.getId());
 
         CreatePaymentLinkResponse responseData;
         try {
@@ -151,6 +204,176 @@ public class PayOSPaymentService {
                 .description(description)
                 .expiresAt(expiresAt)
                 .build();
+    }
+
+    private CheckoutResponse reusePendingCheckout(
+            PaymentTransaction transaction,
+            Long requestedTierId,
+            String description,
+            String idempotencyKey,
+            boolean rememberAttempt
+    ) {
+        PaymentLink providerLink = getPayOSLink(transaction.getOrderCode());
+        if (providerLink.getStatus() == PaymentLinkStatus.PAID) {
+            throw new ConflictException("This payment is completing; refresh its status before starting another checkout");
+        }
+        if (isProviderPaymentOpen(providerLink)
+                && !hasExpired(transaction)) {
+            if (rememberAttempt) {
+                rememberCheckoutAttempt(transaction.getUserId(), idempotencyKey, transaction.getId());
+            }
+            return existingCheckout(transaction, requestedTierId, description);
+        }
+
+        if (isProviderPaymentOpen(providerLink)) {
+            closePendingPayment(transaction);
+        } else {
+            synchronizeNonPaidProviderTerminalStatus(transaction, providerLink);
+        }
+        throw new ConflictException("This checkout has expired or ended; start a new checkout with a new Idempotency-Key");
+    }
+
+    private boolean isReusablePendingCheckout(PaymentTransaction transaction) {
+        PaymentLink providerLink = getPayOSLink(transaction.getOrderCode());
+        if (providerLink.getStatus() == PaymentLinkStatus.PAID) {
+            throw new ConflictException("An existing payment is completing; refresh its status before starting another checkout");
+        }
+        if (isProviderPaymentOpen(providerLink) && !hasExpired(transaction)) {
+            return true;
+        }
+        if (isProviderPaymentOpen(providerLink)) {
+            closePendingPayment(transaction);
+        } else {
+            synchronizeNonPaidProviderTerminalStatus(transaction, providerLink);
+        }
+        return false;
+    }
+
+    private boolean isProviderPaymentOpen(PaymentLink providerLink) {
+        return providerLink.getStatus() == PaymentLinkStatus.PENDING
+                || providerLink.getStatus() == PaymentLinkStatus.PROCESSING;
+    }
+
+    private void closePendingPayments(List<PaymentTransaction> openPayments, Long excludedTransactionId) {
+        ConflictException blockingPayment = null;
+        for (PaymentTransaction payment : openPayments) {
+            if (payment.getId().equals(excludedTransactionId)) {
+                continue;
+            }
+            try {
+                closePendingPayment(payment);
+            } catch (ConflictException e) {
+                if (blockingPayment == null) {
+                    blockingPayment = e;
+                }
+            }
+        }
+        if (blockingPayment != null) {
+            throw blockingPayment;
+        }
+    }
+
+    private void closePendingPayment(PaymentTransaction transaction) {
+        PaymentLink providerLink = getPayOSLink(transaction.getOrderCode());
+        if (providerLink.getStatus() == PaymentLinkStatus.PAID) {
+            throw new ConflictException("An existing payment is completing; refresh its status before starting another checkout");
+        }
+        if (providerLink.getStatus() == PaymentLinkStatus.PROCESSING) {
+            throw new ConflictException("PayOS is processing the existing payment; check its status before changing plans");
+        }
+        if (providerLink.getStatus() != PaymentLinkStatus.PENDING) {
+            synchronizeNonPaidProviderTerminalStatus(transaction, providerLink);
+            return;
+        }
+
+        PaymentLink cancelledLink;
+        try {
+            cancelledLink = payOS.paymentRequests().cancel(
+                    transaction.getOrderCode(),
+                    "Replaced by a newer checkout"
+            );
+        } catch (Exception cancellationFailure) {
+            PaymentLink latestLink = null;
+            try {
+                latestLink = getPayOSLink(transaction.getOrderCode());
+            } catch (RuntimeException recoveryFailure) {
+                cancellationFailure.addSuppressed(recoveryFailure);
+            }
+            if (latestLink != null) {
+                if (latestLink.getStatus() == PaymentLinkStatus.PAID) {
+                    throw new ConflictException(
+                            "The existing payment completed while cancellation was in progress; refresh its status"
+                    );
+                }
+                if (latestLink.getStatus() != PaymentLinkStatus.PENDING
+                        && latestLink.getStatus() != PaymentLinkStatus.PROCESSING) {
+                    synchronizeNonPaidProviderTerminalStatus(transaction, latestLink);
+                    return;
+                }
+            }
+            log.error(
+                    "Failed to cancel superseded PayOS payment for orderCode {}",
+                    transaction.getOrderCode(),
+                    cancellationFailure
+            );
+            throw new PaymentProviderException(
+                    "Unable to safely replace the existing pending payment",
+                    cancellationFailure
+            );
+        }
+
+        if (cancelledLink == null || !transaction.getOrderCode().equals(cancelledLink.getOrderCode())) {
+            throw new PaymentProviderException(
+                    "PayOS returned an invalid cancellation response",
+                    new IllegalStateException("Cancellation response did not match the order")
+            );
+        }
+        if (cancelledLink.getStatus() == PaymentLinkStatus.PAID) {
+            throw new ConflictException(
+                    "The existing payment completed while cancellation was in progress; refresh its status"
+            );
+        }
+        if (cancelledLink.getStatus() == PaymentLinkStatus.PENDING
+                || cancelledLink.getStatus() == PaymentLinkStatus.PROCESSING) {
+            throw new ConflictException("PayOS has not confirmed cancellation of the existing payment");
+        }
+        synchronizeNonPaidProviderTerminalStatus(transaction, cancelledLink);
+    }
+
+    private void synchronizeNonPaidProviderTerminalStatus(
+            PaymentTransaction transaction,
+            PaymentLink providerLink
+    ) {
+        String localStatus;
+        if (providerLink.getStatus() == PaymentLinkStatus.CANCELLED) {
+            localStatus = "CANCELLED";
+        } else if (providerLink.getStatus() == PaymentLinkStatus.EXPIRED
+                || providerLink.getStatus() == PaymentLinkStatus.FAILED) {
+            localStatus = "FAILED";
+        } else {
+            throw new ConflictException("PayOS has not confirmed a terminal status for the existing payment");
+        }
+        int changed = transactionWriter.transitionPendingPaymentStatus(transaction.getId(), localStatus);
+        if (changed == 0) {
+            PaymentTransaction latest = paymentRepo.findById(transaction.getId())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Payment disappeared while synchronizing its PayOS status"));
+            if ("PENDING".equalsIgnoreCase(latest.getStatus())
+                    || "SUCCESS".equalsIgnoreCase(latest.getStatus())) {
+                throw new ConflictException("The existing payment status changed concurrently; check it before retrying");
+            }
+        }
+    }
+
+    private void rememberCheckoutAttempt(String userId, String idempotencyKey, Long transactionId) {
+        if (checkoutAttemptRepo.findByUserIdAndIdempotencyKey(userId, idempotencyKey).isPresent()) {
+            return;
+        }
+        checkoutAttemptRepo.saveAndFlush(PaymentCheckoutAttempt.builder()
+                .userId(userId)
+                .idempotencyKey(idempotencyKey)
+                .transactionId(transactionId)
+                .build());
     }
 
     public Optional<PaymentTransactionResponse> getPayment(

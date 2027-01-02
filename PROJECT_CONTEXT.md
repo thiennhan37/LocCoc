@@ -857,7 +857,6 @@ Khởi động qua: `docker compose up -d`
 * **Kafka 4.3.1 (Port `9092`) + Kafbat UI (Port `9080`):** Xử lý sự kiện bất đồng bộ:
   * Topic `subscription.events`: Phát khi user được kích hoạt / gia hạn / override gói.
   * Topic `payment.events`: Phát khi đơn thanh toán hoàn tất.
-  * Topic `admin.moderation.events`: Phát khi Admin duyệt xử lý báo cáo vi phạm (BAN_USER, DELETE_POST, etc.).
 
 ---
 

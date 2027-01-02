@@ -36,6 +36,8 @@ payment-service --subscription.events----------> downstream projections
 
 - `tiers`: local catalog copy synchronized from Admin `tier.events`.
 - `payment_transactions`: provider order, user UUID, tier, amount, reference and payment status.
+- `payment_checkout_attempts`: maps each `(user_id, idempotency_key)` to its order, including new keys that reuse the same open checkout.
+- `payment_checkout_user_locks`: per-user checkout serialization; separate from `subscription_user_locks` to avoid lock-order conflicts with settlement.
 - `user_subscriptions`: payment-owned user subscription plus optional `admin_subscription_id` for Admin override synchronization.
 
 All cross-service account identifiers (`user_id`, `updated_by_admin_id`) must be `VARCHAR(36)` and Java `String` canonical UUID. Internal row IDs (`id`, `tier_id`, `admin_subscription_id`) and numeric PayOS `order_code` remain separate domain identifiers. Do not convert tier/subscription/order IDs to UUID, and never default a user ID to `"1"`.

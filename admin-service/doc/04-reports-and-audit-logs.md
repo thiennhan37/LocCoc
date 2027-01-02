@@ -30,7 +30,6 @@
   - Kiểm tra báo cáo đang ở trạng thái `PENDING`. Nếu đã `RESOLVED` hoặc `REJECTED` trước đó $\rightarrow$ trả về `409 Conflict` / `400 Bad Request`, không cho xử lý đè lần 2.
   - Validate `status` thuộc `{RESOLVED, REJECTED}` và `actionTaken` thuộc `{BAN_USER, DELETE_POST, DISMISS, WARNING}`.
   - Ghi `audit_logs` bằng `ObjectMapper`: chỉ gán `targetUserId = saved.getTargetId()` khi `targetType == "USER"`, còn lại `targetUserId = null` (vẫn lưu đủ `targetType` và `targetId` trong `detailsJson`).
-  - Bắn Kafka event lên `admin.moderation.events` theo event envelope chuẩn.
 
 ## 2. Nhật ký kiểm toán (`/admin/audit-logs`)
 | Method | Path | Mô tả |
