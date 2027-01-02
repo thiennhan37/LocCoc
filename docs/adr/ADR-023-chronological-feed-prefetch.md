@@ -26,3 +26,8 @@ No batch media endpoint, persistent image cache, public storage access or relaxe
 friend/block checks is introduced. Each uncached image still uses an authenticated
 request; lookahead starts it before the user reaches the image. Backend and mobile
 must both be updated to apply the complete change.
+
+2027-01-02 follow-up. Home reuses its 30-second notification timer to check
+the authorized first page while visible. Post creation emits no Kafka event
+for notification-service. Rechecking at the top keeps the reader's page
+stable and avoids stitching together incompatible snapshot cursors.
