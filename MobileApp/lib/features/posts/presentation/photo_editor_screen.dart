@@ -2,6 +2,9 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import '../../../core/theme/lc_tokens.dart';
+import '../../../core/theme/phosphor_icons.dart';
+import '../../../core/widgets/lc_widgets.dart';
 import '../../../core/network/api_client.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import '../../users/data/user_api_client.dart';
@@ -155,43 +158,70 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
     final result = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF202020),
-      builder: (context) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.viewInsetsOf(context).bottom + 24,
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                key: const ValueKey('photo-caption'),
-                controller: controller,
-                autofocus: true,
-                maxLength: 200,
-                maxLines: 3,
-                style: const TextStyle(color: Colors.white),
-                cursorColor: Colors.white,
-                decoration: const InputDecoration(
-                  filled: true,
-                  fillColor: Color(0xFF303030),
-                  hintText: 'Thêm một tin nhắn',
-                  hintStyle: TextStyle(color: Colors.white54),
-                  counterStyle: TextStyle(color: Colors.white54),
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, controller.text.trim()),
-                child: const Text('Xong'),
-              ),
-            ],
+      showDragHandle: true,
+      builder: (context) {
+        final t = context.lc;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            0,
+            20,
+            MediaQuery.viewInsetsOf(context).bottom + 16,
           ),
-        ),
-      ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Lời nhắn trên ảnh',
+                  style: LcType.barTitle.copyWith(
+                    color: t.text,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const ValueKey('photo-caption'),
+                  controller: controller,
+                  autofocus: true,
+                  maxLength: 200,
+                  maxLines: 3,
+                  minLines: 1,
+                  style: LcType.body.copyWith(color: t.text, fontSize: 17),
+                  cursorColor: t.accent,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: t.surface2,
+                    hintText: 'Thêm một lời nhắn',
+                    counterStyle: LcType.caption.copyWith(color: t.text2),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: LcButton(
+                        label: 'Hủy',
+                        kind: LcButtonKind.neutral,
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: LcButton(
+                        label: 'Xong',
+                        onPressed: () =>
+                            Navigator.pop(context, controller.text.trim()),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
     if (mounted && result != null && result != _caption) {
       setState(() {
@@ -240,204 +270,248 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
     }
   }
 
+  Widget _filterTile(LcTokens t, PhotoFilter filter) {
+    final selected = _filter == filter;
+    return Padding(
+      padding: const EdgeInsets.only(right: 10),
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _sending
+              ? null
+              : () {
+                  if (_filter == filter) return;
+                  setState(() {
+                    _filter = filter;
+                    _invalidate();
+                  });
+                },
+          child: Column(
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: selected ? t.accent : Colors.transparent,
+                    width: 2,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(13),
+                  child: ColoredBox(
+                    color: t.surface2,
+                    child: _image == null
+                        ? null
+                        : ColorFiltered(
+                            colorFilter: ColorFilter.matrix(filter.matrix),
+                            child: RawImage(image: _image, fit: BoxFit.cover),
+                          ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                filter.label,
+                style: LcType.caption.copyWith(
+                  color: selected ? t.accent : t.text2,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_sending,
-    child: Theme(
-      data: ThemeData.dark(useMaterial3: true),
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    final busy = _sending || _preparingAi;
+    return PopScope(
+      canPop: !_sending,
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: t.bg,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 540),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Khoảnh khắc của bạn',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Một chút màu. Một lời nhắn.',
-                      style: TextStyle(color: Colors.white54, fontSize: 13),
-                    ),
-                    const SizedBox(height: 28),
-                    AspectRatio(
-                      aspectRatio: 1,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(48),
-                        child: ColoredBox(
-                          color: const Color(0xFF1B1B1B),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (_image != null)
-                                CustomPaint(
-                                  key: const ValueKey('edited-photo'),
-                                  painter: PhotoPainter(
-                                    _image!,
-                                    _filter,
-                                    _caption,
-                                  ),
-                                )
-                              else if (_error == null)
-                                const Center(
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              if (_caption.isEmpty && _image != null)
-                                Align(
-                                  alignment: const Alignment(0, .82),
-                                  child: TextButton(
-                                    onPressed: _sending ? null : _editText,
-                                    style: TextButton.styleFrom(
-                                      backgroundColor: Colors.black54,
-                                      foregroundColor: Colors.white,
-                                    ),
-                                    child: const Text(
-                                      'Thêm một tin nhắn',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    TextButton.icon(
-                      onPressed: _sending || _preparingAi || _image == null
-                          ? null
-                          : _openAi,
-                      icon: const Icon(Icons.auto_awesome),
-                      label: const Text('Sửa ảnh bằng AI'),
-                    ),
-                    if (_image != _originalImage)
-                      TextButton(
-                        onPressed: _sending || _preparingAi
-                            ? null
-                            : () {
-                                final previous = _image;
-                                setState(() {
-                                  _image = _originalImage;
-                                  _invalidate();
-                                });
-                                previous?.dispose();
-                              },
-                        child: const Text('Khôi phục ảnh gốc'),
-                      ),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: 56,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
-                        children: PhotoFilter.values
-                            .map(
-                              (filter) => Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                child: ChoiceChip(
-                                  label: Text(filter.label),
-                                  selected: _filter == filter,
-                                  selectedColor: const Color(0xFFFFC23A),
-                                  labelStyle: TextStyle(
-                                    color: _filter == filter
-                                        ? Colors.black
-                                        : Colors.white,
-                                  ),
-                                  onSelected: _sending
-                                      ? null
-                                      : (_) {
-                                          if (_filter == filter) return;
-                                          setState(() {
-                                            _filter = filter;
-                                            _invalidate();
-                                          });
-                                        },
+                        children: [
+                          LcCircleButton(
+                            tooltip: 'Chụp lại',
+                            icon: PhosphorIconsBold.x,
+                            onPressed: _sending
+                                ? null
+                                : () => Navigator.pop(context),
+                          ),
+                          Expanded(
+                            child: Text(
+                              'Khoảnh khắc của bạn',
+                              textAlign: TextAlign.center,
+                              style: LcType.barTitle.copyWith(color: t.text),
+                            ),
+                          ),
+                          const SizedBox(width: 44),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AspectRatio(
+                            aspectRatio: 1,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                LcTokens.rPhoto,
+                              ),
+                              child: ColoredBox(
+                                color: t.photo,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    if (_image != null)
+                                      CustomPaint(
+                                        key: const ValueKey('edited-photo'),
+                                        painter: PhotoPainter(
+                                          _image!,
+                                          _filter,
+                                          _caption,
+                                        ),
+                                      )
+                                    else if (_error == null)
+                                      const Center(
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    if (_image != null && _caption.isEmpty)
+                                      Align(
+                                        alignment: const Alignment(0, .84),
+                                        child: Tooltip(
+                                          message: 'Thêm chữ',
+                                          child: TextButton.icon(
+                                            onPressed: _sending
+                                                ? null
+                                                : _editText,
+                                            style: TextButton.styleFrom(
+                                              backgroundColor: Colors.black
+                                                  .withValues(alpha: .45),
+                                              foregroundColor: Colors.white,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 16,
+                                                  ),
+                                              textStyle: LcType.label,
+                                            ),
+                                            icon: const Icon(
+                                              PhosphorIconsBold.textT,
+                                              size: 16,
+                                            ),
+                                            label: const Text('Thêm lời nhắn'),
+                                          ),
+                                        ),
+                                      ),
+                                    if (_image != null && _caption.isNotEmpty)
+                                      Positioned(
+                                        top: 14,
+                                        right: 14,
+                                        child: LcCircleButton(
+                                          tooltip: 'Thêm chữ',
+                                          icon: PhosphorIconsBold.textT,
+                                          background: Colors.black.withValues(
+                                            alpha: .45,
+                                          ),
+                                          foreground: Colors.white,
+                                          onPressed: _sending
+                                              ? null
+                                              : _editText,
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
-                            )
-                            .toList(),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        IconButton(
-                          tooltip: 'Chụp lại',
-                          onPressed: _sending
-                              ? null
-                              : () => Navigator.pop(context),
-                          icon: const Icon(Icons.close_rounded, size: 38),
-                        ),
-                        SizedBox(
-                          width: 96,
-                          height: 96,
-                          child: FilledButton(
-                            key: const ValueKey('send-photo'),
-                            onPressed: _sending || _image == null
-                                ? null
-                                : _send,
-                            style: FilledButton.styleFrom(
-                              shape: const CircleBorder(),
-                              backgroundColor: const Color(0xFFFFC23A),
-                              foregroundColor: Colors.black,
                             ),
-                            child: _sending
-                                ? const SizedBox(
-                                    width: 28,
-                                    height: 28,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 3,
-                                    ),
-                                  )
-                                : const Icon(Icons.send_rounded, size: 40),
                           ),
-                        ),
-                        IconButton(
-                          tooltip: 'Thêm chữ',
-                          onPressed: _sending ? null : _editText,
-                          icon: const Icon(Icons.text_fields_rounded, size: 36),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      _sending ? 'Đang gửi ảnh…' : 'Gửi khoảnh khắc',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w600,
+                          const SizedBox(height: 16),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final filter in PhotoFilter.values)
+                                  _filterTile(t, filter),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          LcButton(
+                            label: 'Sửa ảnh bằng AI',
+                            icon: PhosphorIconsRegular.magicWand,
+                            kind: LcButtonKind.tonal,
+                            loading: _preparingAi,
+                            onPressed: busy || _image == null ? null : _openAi,
+                          ),
+                          if (_image != _originalImage)
+                            LcButton(
+                              label: 'Khôi phục ảnh gốc',
+                              icon: PhosphorIconsRegular.arrowCounterClockwise,
+                              kind: LcButtonKind.ghost,
+                              height: 44,
+                              onPressed: busy
+                                  ? null
+                                  : () {
+                                      final previous = _image;
+                                      setState(() {
+                                        _image = _originalImage;
+                                        _invalidate();
+                                      });
+                                      previous?.dispose();
+                                    },
+                            ),
+                          if (_error != null) ...[
+                            const SizedBox(height: 12),
+                            LcNotice(
+                              key: const ValueKey('photo-error'),
+                              tone: LcTone.danger,
+                              icon: PhosphorIconsFill.warningCircle,
+                              message: _error!,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 18),
-                        child: Text(
-                          _error!,
-                          key: const ValueKey('photo-error'),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Color(0xFFFFA998)),
-                        ),
-                      ),
-                  ],
-                ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: LcButton(
+                      key: const ValueKey('send-photo'),
+                      label: _sending ? 'Đang gửi ảnh…' : 'Gửi khoảnh khắc',
+                      icon: PhosphorIconsFill.paperPlaneTilt,
+                      loading: _sending,
+                      onPressed: _sending || _image == null ? null : _send,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -47,9 +47,9 @@ void main() {
     (tester) async {
       String? sentQuery;
       final user = f.apiFor((r) async {
-      if (r.method == 'POST') {
+        if (r.method == 'POST') {
           sentQuery = (jsonDecode(r.body) as Map)['query'] as String;
-      }
+        }
         return f.json(page());
       });
       await tester.pumpWidget(
@@ -69,7 +69,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(sentQuery, 'người');
       expect(controller.offset, 0);
-      expect(find.text('Result 0').hitTestable(), findsOneWidget);
+      expect(
+        find
+            .byKey(const ValueKey('11111111-1111-4111-8111-000000000000'))
+            .hitTestable(),
+        findsOneWidget,
+      );
       expect(tester.widget<TextField>(input).controller!.text, 'người');
       expect(
         tester.widget<TextField>(input).controller!.selection.baseOffset,

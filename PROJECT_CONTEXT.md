@@ -1816,3 +1816,10 @@ mobile; running apps were not restarted and physical-device UX was not inspected
 
 - UserService can claim up to 20 consecutive batches within a one-second window per refresh tick. Each worker waits for all three jobs to settle before taking more work.
 - In four isolated bursts of 50 concurrent cache misses, 200/200 opens received a page within the mobile retry schedule, up from 77/200. Redis observation p95 fell from 34.53–37.25 s to 2.08–6.36 s. See the `docs/reports/2026-12-16-discovery-queue.md`.
+
+### 2027-01-02 — Mobile redesign (loccoc-redesign.pen)
+
+- Whole Flutter app restyled to the pen.dev design `loccoc-redesign.pen` (screens 01–143, light and dark) on branch `feat/mobile-redesign`, one commit per area: foundation, auth, feed, comments, gallery/editor/AI, memories, profile, subscription, settings, friends, public profile, notifications/chat, moments, demo/dev tools.
+- Foundation: `LcTokens` light/dark palette and `LcType` scale (`lib/core/theme/lc_tokens.dart`), shared widgets in `lib/core/widgets/lc_widgets.dart` (buttons, top bar, notices, list cards, empty states, confirm sheets, pinned footer), Phosphor icons from a local font (`lib/core/theme/phosphor_icons.dart`) because `phosphor_flutter` does not build on Flutter 3.47. Theme choice (light/dark/system) persists from Settings. See ADR-032.
+- Behaviour changes that go with the design: block/unfriend/unblock and delete/logout confirmations are bottom sheets (`social_confirm.dart`, `showLcConfirmSheet`); notifications accept or decline friend requests inline and open a direct chat for accepted ones; the friends tab pins its filter pills; demo sessions show a "Đang dùng thử" banner with Đăng ký.
+- No API, gateway or backend changes. Verification: `flutter analyze` clean and 430/430 Flutter tests pass after every area; screens checked against the design through rendered previews.

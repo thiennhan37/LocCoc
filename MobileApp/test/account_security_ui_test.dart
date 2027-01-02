@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/core/widgets/lc_widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mobile_app/core/theme/app_theme.dart';
@@ -113,7 +114,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ChangePasswordScreen), findsOneWidget);
       expect(
-        find.textContaining('Chức năng đặt mật khẩu đầu tiên chưa được hỗ trợ'),
+        find.textContaining('chưa thể đặt mật khẩu đầu tiên'),
         findsOneWidget,
       );
       await fillPassword(tester, old: 'wrong');
@@ -215,9 +216,7 @@ void main() {
       expect(find.textContaining('private transport'), findsNothing);
       expect(
         tester
-            .widget<FilledButton>(
-              find.byKey(const Key('submit_change_password')),
-            )
+            .widget<LcButton>(find.byKey(const Key('submit_change_password')))
             .onPressed,
         isNull,
       );
@@ -357,10 +356,9 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: EditProfileScreen(api: user)));
       await tester.pumpAndSettle();
       expect(find.textContaining('+84375456123'), findsOneWidget);
-      expect(
-        find.textContaining('Chức năng sửa số chưa được hỗ trợ'),
-        findsOneWidget,
-      );
+      expect(find.text('Sắp có'), findsOneWidget);
+      await tester.tap(find.text('Dùng liên kết ảnh đại diện'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('edit_profile_avatar_url')),
         'https://images.example.com/a.png',
@@ -393,6 +391,8 @@ void main() {
         find.byKey(const Key('edit_display_name')),
         'Changed name',
       );
+      await tester.tap(find.text('Dùng liên kết ảnh đại diện'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('edit_profile_avatar_url')),
         'https://images.example.com/new.png',

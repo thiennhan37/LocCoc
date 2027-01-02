@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/core/widgets/lc_widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart'
@@ -457,17 +458,15 @@ void main() {
         );
         await tester.tap(find.byKey(const Key('home_tab_profile')));
         await tester.pump();
-        await tester.ensureVisible(find.byIcon(Icons.logout_rounded));
-        await tester.tap(find.byIcon(Icons.logout_rounded));
+        await tester.ensureVisible(find.byKey(const Key('profile_logout')));
+        await tester.tap(find.byKey(const Key('profile_logout')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('logout_identity_only')));
         await tester.pump();
         expect(
           tester
-              .widget<IconButton>(
-                find.widgetWithIcon(IconButton, Icons.logout_rounded),
-              )
-              .onPressed,
+              .widget<LcListRow>(find.byKey(const Key('profile_logout')))
+              .onTap,
           isNull,
         );
         expect(logoutCalls, 1);
@@ -482,8 +481,8 @@ void main() {
 
         await tester.tap(find.byKey(const Key('home_tab_profile')));
         await tester.pump();
-        await tester.ensureVisible(find.byIcon(Icons.logout_rounded));
-        await tester.tap(find.byIcon(Icons.logout_rounded));
+        await tester.ensureVisible(find.byKey(const Key('profile_logout')));
+        await tester.tap(find.byKey(const Key('profile_logout')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('logout_identity_only')));
         await tester.pumpAndSettle();
@@ -726,8 +725,8 @@ void main() {
         // Logout is available in the profile tab.
         await tester.tap(find.byKey(const Key('home_tab_profile')));
         await tester.pump();
-        await tester.ensureVisible(find.byIcon(Icons.logout_rounded));
-        await tester.tap(find.byIcon(Icons.logout_rounded));
+        await tester.ensureVisible(find.byKey(const Key('profile_logout')));
+        await tester.tap(find.byKey(const Key('profile_logout')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('logout_retention_dialog')), findsNothing);
         expect(await authService.vault.activeId(), isNull);

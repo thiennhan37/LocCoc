@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../core/theme/lc_tokens.dart';
+import '../../../core/theme/phosphor_icons.dart';
 import '../data/feed_api.dart';
 import '../data/post_reaction_api.dart';
 
@@ -10,15 +12,15 @@ class PostActions extends StatefulWidget {
     required this.reactions,
     required this.active,
     this.onMessage,
-    this.onComments,
-    this.commentCount,
+    this.authorName,
   });
   final FeedPost post;
   final PostReactionsRepository reactions;
   final bool active;
   final Future<void> Function(FeedPost)? onMessage;
-  final VoidCallback? onComments;
-  final int? commentCount;
+
+  /// Shown in the reply composer ("Nhắn cho …").
+  final String? authorName;
   @override
   State<PostActions> createState() => _PostActionsState();
 }
@@ -109,27 +111,86 @@ class _PostActionsState extends State<PostActions> {
     _choosing = true;
     final emoji = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            children: [
-              for (final emoji in postReactionEmoji)
-                TextButton(
-                  onPressed: () => Navigator.pop(context, emoji),
-                  child: Text(
-                    '$emoji ${_summary?.counts[emoji] ?? 0}',
-                    style: const TextStyle(fontSize: 24),
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) {
+        final t = context.lc;
+        final mine = _summary?.myReaction;
+        return SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Thả cảm xúc',
+                  style: LcType.barTitle.copyWith(
+                    color: t.text,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-            ],
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    for (final emoji in postReactionEmoji)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Material(
+                            color: mine == emoji ? t.accentSoft : t.surface,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                              side: BorderSide(
+                                color: mine == emoji ? t.accent : t.line,
+                                width: mine == emoji ? 1.5 : 1,
+                              ),
+                            ),
+                            child: InkWell(
+                              key: ValueKey('reaction-sheet-$emoji'),
+                              borderRadius: BorderRadius.circular(18),
+                              onTap: () => Navigator.pop(context, emoji),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                child: Column(
+                                  children: [
+                                    FittedBox(
+                                      child: Text(
+                                        emoji,
+                                        style: const TextStyle(fontSize: 28),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '${_summary?.counts[emoji] ?? 0}',
+                                      style: LcType.caption.copyWith(
+                                        color: t.text2,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  mine == null
+                      ? 'Chạm để thả cảm xúc cho khoảnh khắc này.'
+                      : 'Bạn đã thả $mine. Chạm lần nữa để bỏ.',
+                  textAlign: TextAlign.center,
+                  style: LcType.caption.copyWith(color: t.text2),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     // Home becomes inactive while the sheet covers it. Wait for its route
     // visibility to rebuild, without starting a competing summary reload.
@@ -140,7 +201,7 @@ class _PostActionsState extends State<PostActions> {
 
   @override
   Widget build(BuildContext context) {
-    final commentCount = widget.commentCount ?? widget.post.commentCount;
+    final t = context.lc;
     final enabled =
         !widget.post.mine &&
         widget.active &&
@@ -148,145 +209,142 @@ class _PostActionsState extends State<PostActions> {
         !_loading &&
         !_failed &&
         _summary != null;
-    return Container(
-      key: ValueKey('post-actions-${widget.post.id}'),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(32),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: widget.post.mine
-                ? const Padding(
-                    padding: EdgeInsets.only(left: 8),
-                    child: Text(
-                      'Cảm xúc',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  )
-                : TextButton(
-                    key: const ValueKey('message-author'),
-                    onPressed:
-                        widget.active && !_busy && widget.onMessage != null
-                        ? _message
-                        : null,
-                    child: const Text(
-                      'Gửi tin nhắn…',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+    final mine = _summary?.myReaction;
+    final extra = mine != null && !postReactionEmoji.take(3).contains(mine);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          key: ValueKey('post-actions-${widget.post.id}'),
+          children: [
+            for (final emoji in postReactionEmoji.take(3))
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Semantics(
+                    selected: mine == emoji,
+                    child: IconButton(
+                      key: ValueKey('reaction-$emoji'),
+                      tooltip: 'Cảm xúc $emoji',
+                      onPressed: enabled ? () => _react(emoji) : null,
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      style: IconButton.styleFrom(
+                        backgroundColor: mine == emoji
+                            ? t.accentSoft
+                            : t.surface,
+                        disabledBackgroundColor: mine == emoji
+                            ? t.accentSoft
+                            : t.surface,
+                        shape: StadiumBorder(
+                          side: BorderSide(
+                            color: mine == emoji ? t.accent : t.line,
+                            width: mine == emoji ? 1.5 : 1,
+                          ),
+                        ),
+                      ),
+                      icon: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(emoji, style: const TextStyle(fontSize: 20)),
+                            const SizedBox(width: 8),
+                            Text(
+                              _summary == null
+                                  ? '—'
+                                  : '${_summary!.counts[emoji] ?? 0}',
+                              style: LcType.label.copyWith(
+                                color: mine == emoji ? t.accent : t.text,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-          ),
-          if (widget.onComments != null)
-            IconButton(
-              tooltip: commentCount == null
-                  ? 'Bình luận'
-                  : '$commentCount bình luận',
-              onPressed: widget.active ? widget.onComments : null,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
-              padding: const EdgeInsets.all(4),
-              icon: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.mode_comment_outlined),
-                  if (commentCount != null)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: 32,
-                        maxHeight: 14,
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          '$commentCount',
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          for (final emoji in postReactionEmoji.take(3))
-            Semantics(
-              selected: _summary?.myReaction == emoji,
-              child: IconButton(
-                key: ValueKey('reaction-$emoji'),
-                tooltip: 'Cảm xúc $emoji',
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
-                style: IconButton.styleFrom(
-                  backgroundColor: _summary?.myReaction == emoji
-                      ? Colors.white24
-                      : Colors.transparent,
                 ),
-                onPressed: enabled ? () => _react(emoji) : null,
-                icon: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: FittedBox(
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 24),
+              ),
+            SizedBox.square(
+              dimension: 48,
+              child: _loading || _busy
+                  ? Center(
+                      child: SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: t.accent,
                         ),
                       ),
-                    ),
-                    SizedBox(
-                      height: 14,
-                      child: FittedBox(
-                        child: Text(
-                          _summary == null
-                              ? '—'
-                              : '${_summary!.counts[emoji] ?? 0}',
-                          style: const TextStyle(fontSize: 11),
+                    )
+                  : IconButton(
+                      tooltip: _failed ? 'Tải lại cảm xúc' : 'Thêm cảm xúc',
+                      onPressed: _failed
+                          ? _load
+                          : enabled
+                          ? _more
+                          : null,
+                      style: IconButton.styleFrom(
+                        backgroundColor: extra ? t.accentSoft : t.surface,
+                        disabledBackgroundColor: t.surface,
+                        shape: CircleBorder(
+                          side: BorderSide(color: extra ? t.accent : t.line),
                         ),
+                      ),
+                      icon: _failed
+                          ? Icon(
+                              PhosphorIconsRegular.arrowClockwise,
+                              color: t.text,
+                            )
+                          : extra
+                          ? Text(mine, style: const TextStyle(fontSize: 20))
+                          : Icon(PhosphorIconsRegular.smiley, color: t.text2),
+                    ),
+            ),
+          ],
+        ),
+        if (!widget.post.mine && widget.onMessage != null) ...[
+          const SizedBox(height: 10),
+          Material(
+            color: t.surface,
+            shape: StadiumBorder(side: BorderSide(color: t.line)),
+            child: InkWell(
+              key: const ValueKey('message-author'),
+              customBorder: const StadiumBorder(),
+              onTap: widget.active && !_busy ? _message : null,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 5, 5, 5),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Nhắn cho ${widget.authorName ?? widget.post.authorName}…',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: LcType.body.copyWith(color: t.text3),
+                      ),
+                    ),
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: t.accent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        PhosphorIconsFill.paperPlaneTilt,
+                        size: 18,
+                        color: t.onAccent,
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-          if (_loading || _busy)
-            const SizedBox(
-              width: 40,
-              height: 24,
-              child: Center(
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            )
-          else
-            IconButton(
-              tooltip: _failed ? 'Tải lại cảm xúc' : 'Thêm cảm xúc',
-              onPressed: _failed
-                  ? _load
-                  : enabled
-                  ? _more
-                  : null,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
-              padding: const EdgeInsets.all(4),
-              icon: _failed
-                  ? const Icon(Icons.refresh)
-                  : _summary?.myReaction != null &&
-                        !postReactionEmoji
-                            .take(3)
-                            .contains(_summary!.myReaction)
-                  ? Text(
-                      _summary!.myReaction!,
-                      style: const TextStyle(fontSize: 24),
-                    )
-                  : const Icon(Icons.add_reaction_outlined),
-            ),
+          ),
         ],
-      ),
+      ],
     );
   }
 }

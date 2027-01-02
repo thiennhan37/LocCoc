@@ -279,7 +279,8 @@ class CameraSession extends ChangeNotifier {
 
   void _recoveryRequired() {
     status = CameraStatus.failed;
-    message = _statusMessage = 'Camera phản hồi quá lâu. Hãy thử mở lại camera.';
+    message = _statusMessage =
+        'Camera phản hồi quá lâu. Hãy thử mở lại camera.';
   }
 
   Future<bool> _release() async {

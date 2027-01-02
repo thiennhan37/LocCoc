@@ -3,6 +3,10 @@ import '../../../core/utils/paginated_rows.dart';
 import '../../auth/data/services/auth_api_client.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'social_confirm.dart';
+import '../../../core/widgets/lc_widgets.dart';
+import '../../../core/theme/phosphor_icons.dart';
+import '../../../core/theme/lc_tokens.dart';
 import 'discovery_privacy_screen.dart';
 import 'username_profile_screen.dart';
 import '../data/user_api_client.dart';
@@ -51,14 +55,10 @@ class _FriendsScreenState extends State<FriendsScreen> {
   final Set<String> busy = {};
   bool hasLoaded = false;
   late int observedRevision = widget.api.socialRevision;
-  final labels = [
-    'Tìm bạn',
-    'Lời mời đến',
-    'Đã gửi',
-    'Bạn bè',
-    'Đã chặn',
-    'Gợi ý',
-  ];
+  final labels = ['Tìm bạn', 'Lời mời', 'Đã gửi', 'Bạn bè', 'Đã chặn', 'Gợi ý'];
+
+  /// Display order of the tab pills (design 85): friends first.
+  static const _tabOrder = [3, 1, 2, 5, 0, 4];
   String get term => input.text
       .trim()
       .replaceFirst(RegExp(r'^@'), '')
@@ -379,7 +379,58 @@ class _FriendsScreenState extends State<FriendsScreen> {
     }
   }
 
+  String _name(Map<String, dynamic> peer) =>
+      peer['displayName'] as String? ?? peer['username'] as String? ?? '';
+
+  Widget _peerAvatar(Map<String, dynamic> peer, double size) => UserAvatar(
+    avatarUrl: peer['avatarUrl'] as String?,
+    displayName: _name(peer),
+    size: size,
+  );
+
+  Future<bool> _confirmBlock(Map<String, dynamic> peer) =>
+      confirmBlockPeer(context, peer);
+  Future<bool> _confirmUnfriend(Map<String, dynamic> peer) =>
+      confirmUnfriendPeer(context, peer);
+  Future<bool> _confirmUnblock(Map<String, dynamic> peer) =>
+      confirmUnblockPeer(context, peer);
+
+  Future<void> _shareQr() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (sheetContext) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: ProfileShareCard(
+        api: widget.api,
+        showCard: false,
+        onSearch: () {
+          Navigator.pop(sheetContext);
+          _openSearch();
+        },
+      ),
+    ),
+  );
+
+  Future<void> _openSearch() async {
+    if (!widget.embedded) {
+      select(0);
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            FriendsScreen(api: widget.api, autofocus: true, singleTab: true),
+      ),
+    );
+    if (mounted && observedRevision != widget.api.socialRevision) {
+      await load();
+    }
+  }
+
   Widget row(Map<String, dynamic> item) {
+    final t = context.lc;
     final peer = item['peer'] is Map
         ? Map<String, dynamic>.from(item['peer'] as Map)
         : item;
@@ -395,235 +446,388 @@ class _FriendsScreenState extends State<FriendsScreen> {
         ? item['id']
         : peer['friendRequestId'];
     final disabled = busy.contains(id);
-    Widget button(String label, VoidCallback onTap) =>
-        TextButton(onPressed: disabled ? null : onTap, child: Text(label));
-    final actions = <Widget>[
-      if (tab != 4) button('Xem hồ sơ', () => openProfile(peer)),
-    ];
-    if (tab == 4) {
-      actions.add(
-        button('Bỏ chặn', () async {
-          final accepted = await showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('Bỏ chặn người dùng?'),
-              content: const Text(
-                'Người này có thể tìm thấy hồ sơ và gửi lời mời kết bạn cho bạn.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Quay lại'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Xác nhận'),
-                ),
-              ],
+    void run(String method, String path, {Map<String, dynamic>? body}) =>
+        action(id, method, path, body: body);
+    Widget small(
+      String label,
+      VoidCallback onTap, {
+      LcButtonKind kind = LcButtonKind.neutral,
+    }) => LcButton(
+      label: label,
+      kind: kind,
+      expand: false,
+      height: 36,
+      onPressed: disabled ? null : onTap,
+    );
+    Widget wide(
+      String label,
+      VoidCallback onTap, {
+      LcButtonKind kind = LcButtonKind.neutral,
+    }) => Expanded(
+      child: LcButton(
+        label: label,
+        kind: kind,
+        height: 42,
+        onPressed: disabled ? null : onTap,
+      ),
+    );
+
+    final menu = tab == 4
+        ? null
+        : PopupMenuButton<String>(
+            enabled: !disabled,
+            tooltip: 'Tùy chọn',
+            icon: Icon(PhosphorIconsBold.dotsThree, color: t.text2),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(LcTokens.rControl),
             ),
-          );
-          if (accepted == true && mounted) {
-            await action(id, 'DELETE', 'blocks/$id');
-          }
-        }),
-      );
-    } else {
-      if (relationship == 'FRIENDS') {
-        actions.add(const Chip(label: Text('Bạn bè')));
-      }
-      if (relationship == 'OUTGOING_PENDING') {
-        actions.add(const Chip(label: Text('Đã gửi lời mời')));
-        actions.add(
-          button(
-            'Thu hồi',
-            () => action(id, 'POST', 'friend-requests/$requestId/cancel'),
-          ),
-        );
-      }
-      if (relationship == 'INCOMING_PENDING') {
-        actions.add(
-          button(
-            'Chấp nhận',
-            () => action(id, 'POST', 'friend-requests/$requestId/accept'),
-          ),
-        );
-        actions.add(
-          button(
-            'Từ chối',
-            () => action(id, 'POST', 'friend-requests/$requestId/reject'),
-          ),
-        );
-      }
-      if (relationship == 'NONE') {
-        actions.add(
-          button(
-            'Kết bạn',
-            () =>
-                action(id, 'POST', 'friend-requests', body: {'receiverId': id}),
-          ),
-        );
-      }
-      actions.add(
-        PopupMenuButton<String>(
-          enabled: !disabled,
-          onSelected: (v) async {
-            final accepted = await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: Text(v == 'block' ? 'Chặn người dùng?' : 'Hủy kết bạn?'),
-                content: Text(
-                  v == 'block'
-                      ? 'Quan hệ bạn bè và lời mời đang chờ sẽ bị hủy.'
-                      : 'Bạn có thể gửi lời mời mới sau này.',
+            onSelected: (v) async {
+              if (v == 'profile') {
+                await openProfile(peer);
+                return;
+              }
+              final accepted = v == 'block'
+                  ? await _confirmBlock(peer)
+                  : await _confirmUnfriend(peer);
+              if (accepted && mounted) {
+                await action(
+                  id,
+                  v == 'block' ? 'PUT' : 'DELETE',
+                  '${v == 'block' ? 'blocks' : 'friends'}/$id',
+                );
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'profile',
+                child: _menuItem(t, PhosphorIconsRegular.user, 'Xem hồ sơ'),
+              ),
+              if (relationship == 'FRIENDS')
+                PopupMenuItem(
+                  value: 'unfriend',
+                  child: _menuItem(
+                    t,
+                    PhosphorIconsRegular.userMinus,
+                    'Hủy kết bạn',
+                  ),
                 ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('Quay lại'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Xác nhận'),
-                  ),
-                ],
-              ),
-            );
-            if (accepted == true && mounted) {
-              await action(
-                id,
-                v == 'block' ? 'PUT' : 'DELETE',
-                '${v == 'block' ? 'blocks' : 'friends'}/$id',
-              );
-            }
-          },
-          itemBuilder: (_) => [
-            if (relationship == 'FRIENDS')
-              const PopupMenuItem(
-                value: 'unfriend',
-                child: Text('Hủy kết bạn'),
-              ),
-            const PopupMenuItem(value: 'block', child: Text('Chặn')),
-          ],
-        ),
-      );
-    }
-    if (tab == 5) {
-      actions.add(
-        button(
-          'Ẩn gợi ý',
-          () => action(id, 'POST', 'recommendations/$id/dismiss'),
-        ),
-      );
-    }
-    return Card(
-      key: ValueKey('social_card_$id'),
-      child: InkWell(
-        onTap: tab == 4 ? null : () => openProfile(peer),
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  UserAvatar(
-                    avatarUrl: peer['avatarUrl'] as String?,
-                    displayName:
-                        peer['displayName'] as String? ??
-                        peer['username'] as String?,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          peer['displayName'] as String? ??
-                              peer['username'] as String? ??
-                              '',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        Text('@${peer['username'] ?? ''}'),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (peer['mutual'] is Map)
-                MutualFriendsSummary(
-                  api: widget.api,
-                  targetId: id,
-                  evidence: Map<String, dynamic>.from(peer['mutual'] as Map),
+              PopupMenuItem(
+                value: 'block',
+                child: _menuItem(
+                  t,
+                  PhosphorIconsRegular.prohibit,
+                  'Chặn',
+                  danger: true,
                 ),
-              Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: actions,
               ),
             ],
+          );
+
+    String? status;
+    Color? statusColor;
+    if (tab != 3 && tab != 4) {
+      if (relationship == 'FRIENDS') {
+        status = 'Bạn bè';
+        statusColor = t.success;
+      } else if (relationship == 'OUTGOING_PENDING') {
+        status = 'Đã gửi lời mời';
+        statusColor = t.accent;
+      }
+    }
+
+    Widget? trailing;
+    final below = <Widget>[];
+    if (tab == 4) {
+      trailing = small('Bỏ chặn', () async {
+        if (await _confirmUnblock(peer) && mounted) {
+          await action(id, 'DELETE', 'blocks/$id');
+        }
+      });
+    } else if (relationship == 'OUTGOING_PENDING') {
+      trailing = small(
+        'Thu hồi',
+        () => run('POST', 'friend-requests/$requestId/cancel'),
+      );
+    } else if (relationship == 'INCOMING_PENDING') {
+      below.addAll([
+        wide(
+          'Chấp nhận',
+          () => run('POST', 'friend-requests/$requestId/accept'),
+          kind: LcButtonKind.primary,
+        ),
+        const SizedBox(width: 10),
+        wide('Từ chối', () => run('POST', 'friend-requests/$requestId/reject')),
+      ]);
+    } else if (relationship == 'NONE') {
+      if (tab == 5) {
+        below.add(
+          wide(
+            'Kết bạn',
+            () => run('POST', 'friend-requests', body: {'receiverId': id}),
+            kind: LcButtonKind.primary,
+          ),
+        );
+      } else {
+        trailing = small(
+          'Kết bạn',
+          () => run('POST', 'friend-requests', body: {'receiverId': id}),
+          kind: LcButtonKind.tonal,
+        );
+      }
+    }
+    if (tab == 5) {
+      if (below.isNotEmpty) below.add(const SizedBox(width: 10));
+      below.add(
+        wide('Ẩn gợi ý', () => run('POST', 'recommendations/$id/dismiss')),
+      );
+    }
+
+    return Container(
+      key: ValueKey('social_card_$id'),
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(LcTokens.rCard),
+        border: Border.all(color: t.line),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: tab == 4 ? null : () => openProfile(peer),
+          borderRadius: BorderRadius.circular(LcTokens.rCard),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    _peerAvatar(peer, 48),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _name(peer),
+                            style: LcType.bodyStrong.copyWith(color: t.text),
+                          ),
+                          Text(
+                            '@${peer['username'] ?? ''}',
+                            style: LcType.caption.copyWith(color: t.text2),
+                          ),
+                          if (status != null)
+                            Text(
+                              status,
+                              style: LcType.caption.copyWith(
+                                color: statusColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          if (peer['mutual'] is Map)
+                            MutualFriendsSummary(
+                              api: widget.api,
+                              targetId: id,
+                              evidence: Map<String, dynamic>.from(
+                                peer['mutual'] as Map,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (trailing != null) ...[
+                      const SizedBox(width: 8),
+                      trailing,
+                    ],
+                    if (menu != null) menu else const SizedBox(width: 8),
+                  ],
+                ),
+                if (below.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Row(children: below),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
+  Widget _menuItem(
+    LcTokens t,
+    IconData icon,
+    String label, {
+    bool danger = false,
+  }) => Row(
+    children: [
+      Icon(icon, size: 20, color: danger ? t.danger : t.text),
+      const SizedBox(width: 12),
+      Text(
+        label,
+        style: LcType.label.copyWith(color: danger ? t.danger : t.text),
+      ),
+    ],
+  );
+
   Widget _tabFilters(BuildContext context) {
-    final chips = <Widget>[
-      for (var i = 0; i < labels.length; i++)
-        if (!(widget.embedded && (i == 0 || i == 4)))
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ChoiceChip(
-              label: Text(labels[i]),
-              selected: tab == i,
-              onSelected: (_) => select(i),
-            ),
-          ),
-    ];
-    if (MediaQuery.textScalerOf(context).scale(14) > 19) {
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: chips),
-      );
-    }
-    return Wrap(runSpacing: 4, children: chips);
+    final t = context.lc;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final i in _tabOrder)
+            if (!(widget.embedded && (i == 0 || i == 4)))
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(labels[i]),
+                  selected: tab == i,
+                  showCheckmark: false,
+                  onSelected: (_) => select(i),
+                  selectedColor: t.ink,
+                  backgroundColor: t.surface,
+                  side: BorderSide(color: tab == i ? t.ink : t.line),
+                  shape: const StadiumBorder(),
+                  labelStyle: LcType.label.copyWith(
+                    color: tab == i ? t.onInk : t.text,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 6,
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    final share = LcButton(
+      label: 'Chia sẻ mã QR của tôi',
+      icon: PhosphorIconsRegular.qrCode,
+      kind: tab == 3 ? LcButtonKind.neutral : LcButtonKind.tonal,
+      expand: false,
+      onPressed: _shareQr,
+    );
+    final find = LcButton(
+      label: 'Tìm bạn',
+      icon: PhosphorIconsRegular.magnifyingGlass,
+      expand: false,
+      onPressed: _openSearch,
+    );
+    final (icon, title, message, actions) = switch (tab) {
+      0 when term.isEmpty => (
+        PhosphorIconsRegular.userFocus,
+        'Tìm người bạn muốn kết nối',
+        'Nhập ít nhất 2 ký tự. Tên có dấu, không dấu hay @username đều được.',
+        <Widget>[share],
+      ),
+      0 => (
+        PhosphorIconsRegular.userFocus,
+        'Không có ai tên như vậy',
+        'Kiểm tra lại chính tả hoặc mời bạn bè bằng mã QR của bạn.',
+        <Widget>[share],
+      ),
+      1 => (
+        PhosphorIconsRegular.envelopeSimple,
+        'Chưa có lời mời nào',
+        'Lời mời kết bạn mới sẽ hiện ở đây.',
+        <Widget>[],
+      ),
+      2 => (
+        PhosphorIconsRegular.paperPlaneTilt,
+        'Chưa gửi lời mời nào',
+        'Tìm bạn bè rồi gửi lời mời để kết nối.',
+        <Widget>[find],
+      ),
+      3 => (
+        PhosphorIconsRegular.users,
+        'Thêm những người thân nhất',
+        'Bạn bè sẽ thấy khoảnh khắc của bạn ngay khi bạn đăng.',
+        <Widget>[find, share],
+      ),
+      4 => (
+        PhosphorIconsRegular.shieldCheck,
+        'Bạn chưa chặn ai',
+        'Người bị chặn không thể tìm thấy hồ sơ hoặc gửi lời mời cho bạn.',
+        <Widget>[],
+      ),
+      _ => (
+        PhosphorIconsRegular.userPlus,
+        switch (discoveryState) {
+          'maintenance' => 'Hệ thống gợi ý đang tạm bảo trì.',
+          'preparing' => 'Đang chuẩn bị gợi ý cho bạn.',
+          'cold_start' => 'Tìm và kết nối người bạn đầu tiên để nhận gợi ý.',
+          _ => 'Chưa có gợi ý phù hợp.',
+        },
+        'Kết bạn với vài người trước, gợi ý từ bạn chung sẽ hiện ở đây.',
+        <Widget>[
+          if (discoveryState == 'preparing' || discoveryState == 'maintenance')
+            LcButton(
+              label: 'Thử lại',
+              icon: PhosphorIconsRegular.arrowClockwise,
+              kind: LcButtonKind.tonal,
+              expand: false,
+              onPressed: loading ? null : () => load(),
+            )
+          else if (discoveryState != 'cold_start')
+            find,
+        ],
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 32),
+      child: LcEmptyState(
+        framed: true,
+        icon: icon,
+        title: title,
+        message: message,
+        actions: actions,
+      ),
+    );
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: widget.embedded
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    final filters = widget.singleTab
         ? null
-        : AppBar(title: Text(tab == 0 ? 'Tìm tài khoản' : labels[tab])),
-    body: Column(
-      children: [
-        if (!widget.singleTab)
-          Padding(
-            padding: EdgeInsets.fromLTRB(12, 8, widget.embedded ? 12 : 8, 4),
+        : Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, widget.embedded ? 16 : 8, 8),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: _tabFilters(context)),
                 if (!widget.embedded)
-                  IconButton(
+                  LcCircleButton(
                     key: const Key('friends_privacy_button'),
                     tooltip: 'Quyền riêng tư kết bạn',
-                    icon: const Icon(Icons.tune_rounded),
+                    icon: PhosphorIconsRegular.slidersHorizontal,
+                    size: 40,
                     onPressed: _openPrivacySettings,
                   ),
               ],
             ),
-          ),
-        if (tab == 0)
-          Padding(
-            padding: const EdgeInsets.all(16),
+          );
+    final search = tab != 0
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: TextField(
               key: const Key('friend-search'),
               controller: input,
               autofocus: widget.autofocus,
               onChanged: change,
               autocorrect: false,
+              style: LcType.body.copyWith(color: t.text),
               decoration: InputDecoration(
+                hintText: 'Tên hoặc @username',
+                prefixIcon: const Icon(PhosphorIconsRegular.magnifyingGlass),
                 suffixIcon: input.text.isEmpty
                     ? null
                     : IconButton(
@@ -633,128 +837,158 @@ class _FriendsScreenState extends State<FriendsScreen> {
                           input.clear();
                           change('');
                         },
-                        icon: const Icon(Icons.clear),
+                        icon: const Icon(PhosphorIconsFill.xCircle),
                       ),
-                labelText: 'Tìm bằng tên hoặc @username',
-                hintText: 'Nhập ít nhất 2 ký tự',
-                prefixIcon: Icon(Icons.search),
               ),
             ),
-          ),
-        if (degraded && tab == 0)
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: Text(
-              'Đang tìm theo tên và username. Thông tin bạn chung tạm chưa khả dụng.',
+          );
+    final list = RefreshIndicator(
+      color: t.accent,
+      onRefresh: () async {
+        debounce?.cancel();
+        setState(() => loading = false);
+        await load();
+      },
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (widget.embedded && widget.header != null)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverToBoxAdapter(child: widget.header!),
             ),
-          ),
-        if (loading) const LinearProgressIndicator(),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              children: [
-                Text(error!),
-                if (tab != 0 || _validTerm)
-                  TextButton(
-                    onPressed: () => load(),
-                    child: const Text('Thử lại'),
-                  ),
-              ],
+          if (widget.embedded && filters != null)
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PinnedFilters(
+                height: MediaQuery.textScalerOf(context).scale(14) * 1.5 + 36,
+                background: t.bg,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: _tabFilters(context),
+                ),
+              ),
             ),
-          ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () async {
-              debounce?.cancel();
-              setState(() => loading = false);
-              await load();
-            },
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(12),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            sliver: SliverList.list(
               children: [
-                if (tab == 3 && widget.header != null) widget.header!,
-                if (!loading && rows.isEmpty && error == null)
-                  Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Icon(
-                            tab == 0
-                                ? Icons.person_search_outlined
-                                : Icons.people_outline,
-                            size: 48,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            tab == 5
-                                ? switch (discoveryState) {
-                                    'maintenance' =>
-                                      'Hệ thống gợi ý đang tạm bảo trì.',
-                                    'preparing' =>
-                                      'Đang chuẩn bị gợi ý cho bạn.',
-                                    'cold_start' =>
-                                      'Tìm và kết nối người bạn đầu tiên để nhận gợi ý.',
-                                    _ => 'Chưa có gợi ý phù hợp.',
-                                  }
-                                : tab == 0 && term.isEmpty
-                                ? 'Tìm người bạn muốn kết nối'
-                                : 'Chưa có kết quả.',
-                          ),
-                          if (tab == 0)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 8),
-                              child: Text(
-                                'Nhập tên có dấu, không dấu hoặc @username để tìm bạn.',
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                        ],
-                      ),
+                if (degraded && tab == 0)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: LcNotice(
+                      tone: LcTone.warning,
+                      icon: PhosphorIconsRegular.info,
+                      message:
+                          'Đang tìm theo tên và username. Thông tin bạn chung tạm chưa khả dụng.',
                     ),
                   ),
-                if (tab == 5 && discoveryState == 'cold_start')
-                  ProfileShareCard(
-                    api: widget.api,
-                    onSearch: widget.embedded
-                        ? () async {
-                            await Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => FriendsScreen(
-                                  api: widget.api,
-                                  autofocus: true,
-                                  singleTab: true,
-                                ),
-                              ),
-                            );
-                            if (mounted &&
-                                observedRevision != widget.api.socialRevision) {
-                              await load();
-                            }
-                          }
-                        : () => select(0),
+                if (loading)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: LinearProgressIndicator(color: t.accent),
                   ),
-                if (tab == 5 &&
-                    (discoveryState == 'preparing' ||
-                        discoveryState == 'maintenance'))
-                  TextButton(
-                    onPressed: loading ? null : () => load(),
-                    child: const Text('Thử lại'),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: LcNotice(
+                      tone: LcTone.danger,
+                      icon: PhosphorIconsFill.warningCircle,
+                      message: error!,
+                      actions: [
+                        if (tab != 0 || _validTerm)
+                          TextButton(
+                            onPressed: () => load(),
+                            child: const Text('Thử lại'),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (tab == 4 && rows.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'Những người này không thể tìm thấy hồ sơ hoặc gửi lời mời cho bạn.',
+                      style: LcType.caption.copyWith(color: t.text2),
+                    ),
+                  ),
+                if (tab == 0 && rows.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      '${rows.length}${hasMore ? '+' : ''} kết quả',
+                      style: LcType.caption.copyWith(color: t.text2),
+                    ),
+                  ),
+                if (!loading && rows.isEmpty && error == null) _emptyState(),
+                if (tab == 5 && discoveryState == 'cold_start')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: ProfileShareCard(
+                      api: widget.api,
+                      onSearch: _openSearch,
+                    ),
                   ),
                 ...rows.map(row),
                 if (hasMore)
-                  TextButton(
+                  LcButton(
+                    label: 'Xem thêm',
+                    kind: LcButtonKind.tonal,
                     onPressed: loading ? null : () => load(more: true),
-                    child: const Text('Xem thêm'),
                   ),
               ],
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+    return Scaffold(
+      backgroundColor: t.bg,
+      appBar: widget.embedded
+          ? null
+          : LcTopBar(
+              title: tab == 0
+                  ? 'Tìm tài khoản'
+                  : tab == 4
+                  ? 'Đã chặn'
+                  : 'Bạn bè',
+            ),
+      body: Column(
+        children: [
+          if (!widget.embedded && filters != null) filters,
+          ?search,
+          Expanded(child: list),
+        ],
+      ),
+    );
+  }
+}
+
+class _PinnedFilters extends SliverPersistentHeaderDelegate {
+  _PinnedFilters({
+    required this.height,
+    required this.background,
+    required this.child,
+  });
+  final double height;
+  final Color background;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
+      ColoredBox(
+        color: background,
+        child: Align(alignment: Alignment.centerLeft, child: child),
+      );
+
+  @override
+  bool shouldRebuild(_PinnedFilters old) =>
+      old.height != height ||
+      old.background != background ||
+      old.child != child;
 }

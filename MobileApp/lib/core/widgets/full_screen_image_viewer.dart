@@ -1,10 +1,12 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
 import '../utils/avatar_url.dart';
+import '../theme/phosphor_icons.dart';
+import 'lc_widgets.dart';
 
 /// Full-screen viewer for user avatars and cover images with pinch-to-zoom.
-class FullScreenImageViewer extends StatelessWidget {
+class FullScreenImageViewer extends StatefulWidget {
   final String imageUrl;
   final String title;
   final String? subtitle;
@@ -53,18 +55,44 @@ class FullScreenImageViewer extends StatelessWidget {
   }
 
   @override
+  State<FullScreenImageViewer> createState() => _FullScreenImageViewerState();
+}
+
+class _FullScreenImageViewerState extends State<FullScreenImageViewer> {
+  int _attempt = 0;
+
+  @override
   Widget build(BuildContext context) {
-    final uri = avatarUri(imageUrl, allowHttp: kDebugMode);
+    final t = context.lc;
+    final uri = avatarUri(widget.imageUrl, allowHttp: kDebugMode);
+    Widget failure(String title, String message, {bool retry = false}) =>
+        LcEmptyState(
+          framed: true,
+          icon: PhosphorIconsRegular.question,
+          title: title,
+          message: message,
+          actions: [
+            if (retry)
+              LcButton(
+                label: 'Thử lại',
+                icon: PhosphorIconsRegular.arrowClockwise,
+                kind: LcButtonKind.tonal,
+                expand: false,
+                onPressed: () {
+                  PaintingBinding.instance.imageCache.evict(
+                    NetworkImage(uri.toString()),
+                  );
+                  setState(() => _attempt++);
+                },
+              ),
+          ],
+        );
 
     Widget imageWidget = uri == null
-        ? const Center(
-            child: Text(
-              'Đường dẫn ảnh không hợp lệ.',
-              style: TextStyle(color: Colors.white70),
-            ),
-          )
+        ? failure('Không mở được ảnh', 'Đường dẫn ảnh không hợp lệ.')
         : Image.network(
             uri.toString(),
+            key: ValueKey(_attempt),
             fit: BoxFit.contain,
             // Intentionally no application Authorization/cookies on image requests.
             loadingBuilder: (context, child, loadingProgress) {
@@ -76,85 +104,70 @@ class FullScreenImageViewer extends StatelessWidget {
                   value: expected != null && expected > 0
                       ? loaded / expected
                       : null,
-                  color: AppColors.primary,
+                  color: t.accent,
                 ),
               );
             },
-            errorBuilder: (_, _, _) => const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.broken_image_outlined,
-                    size: 64,
-                    color: Colors.white54,
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'Không thể tải ảnh.',
-                    style: TextStyle(color: Colors.white70, fontSize: 15),
-                  ),
-                ],
-              ),
+            errorBuilder: (_, _, _) => failure(
+              'Không tải được ảnh',
+              'Kiểm tra kết nối mạng rồi thử lại.',
+              retry: true,
             ),
           );
 
-    if (heroTag != null && uri != null) {
-      imageWidget = Hero(
-        tag: heroTag!,
-        child: imageWidget,
-      );
+    if (widget.heroTag != null && uri != null) {
+      imageWidget = Hero(tag: widget.heroTag!, child: imageWidget);
     }
+    final subtitle = widget.subtitle?.trim();
 
     return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black.withValues(alpha: 0.7),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          key: const Key('back_image_viewer'),
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          tooltip: 'Quay lại',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+      backgroundColor: t.bg,
+      body: SafeArea(
+        child: Column(
           children: [
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (subtitle != null && subtitle!.trim().isNotEmpty)
-              Text(
-                subtitle!.trim(),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 13,
-                  fontWeight: FontWeight.normal,
+            SizedBox(
+              height: 56,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    LcCircleButton(
+                      key: const Key('close_image_viewer'),
+                      tooltip: 'Đóng',
+                      icon: PhosphorIconsBold.x,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            widget.title,
+                            style: LcType.barTitle.copyWith(color: t.text),
+                          ),
+                          if (subtitle != null && subtitle.isNotEmpty)
+                            Text(
+                              subtitle,
+                              style: LcType.caption.copyWith(color: t.text2),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 44),
+                  ],
                 ),
               ),
+            ),
+            Expanded(
+              child: Center(
+                child: InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 5.0,
+                  child: imageWidget,
+                ),
+              ),
+            ),
           ],
-        ),
-        actions: [
-          IconButton(
-            key: const Key('close_image_viewer'),
-            tooltip: 'Đóng',
-            icon: const Icon(Icons.close_rounded, color: Colors.white),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
-      body: Center(
-        child: InteractiveViewer(
-          minScale: 0.8,
-          maxScale: 5.0,
-          child: imageWidget,
         ),
       ),
     );

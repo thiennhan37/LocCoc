@@ -62,6 +62,7 @@ class NativeCamera extends CameraPlatform {
     events.add('availableCameras:end');
     return list;
   }
+
   @override
   Future<int> createCameraWithSettings(
     CameraDescription description,
@@ -224,21 +225,18 @@ void main() {
     },
   );
 
-  test(
-    'ios Info.plist declares NSCameraUsageDescription exactly once',
-    () {
-      final plist = File('ios/Runner/Info.plist').readAsStringSync();
-      final matches = RegExp(
-        r'<key>NSCameraUsageDescription</key>\s*<string>([^<]+)</string>',
-      ).allMatches(plist).toList();
-      expect(
-        matches.length,
-        1,
-        reason: 'NSCameraUsageDescription must not be duplicated in Info.plist',
-      );
-      expect(matches.single.group(1)!.trim(), isNotEmpty);
-    },
-  );
+  test('ios Info.plist declares NSCameraUsageDescription exactly once', () {
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    final matches = RegExp(
+      r'<key>NSCameraUsageDescription</key>\s*<string>([^<]+)</string>',
+    ).allMatches(plist).toList();
+    expect(
+      matches.length,
+      1,
+      reason: 'NSCameraUsageDescription must not be duplicated in Info.plist',
+    );
+    expect(matches.single.group(1)!.trim(), isNotEmpty);
+  });
 
   test(
     'unavailable camera can pick photo bytes from gallery and retake cleanly',
@@ -271,8 +269,7 @@ void main() {
     'pickFromGallery is serialized with in-flight camera lifecycle operations',
     () async {
       native.listing = Completer<List<CameraDescription>>();
-      final picker = FakeGalleryPicker()
-        ..pending = Completer<XFile?>();
+      final picker = FakeGalleryPicker()..pending = Completer<XFile?>();
       session.dispose();
       session = CameraSession(imagePicker: picker);
 

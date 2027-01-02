@@ -96,7 +96,7 @@ void main() {
       expect(find.byType(VerifyEmailScreen), findsOneWidget);
       expect(find.textContaining('person@example.com'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('registration_otp')), '123');
-      await tester.tap(find.text('Xác thực OTP'));
+      await tester.tap(find.text('Xác thực'));
       await tester.pump();
       expect(find.text('Nhập đủ 6 chữ số OTP.'), findsOneWidget);
       expect(requests, hasLength(1));
@@ -104,11 +104,11 @@ void main() {
         find.byKey(const Key('registration_otp')),
         '123456',
       );
-      await tester.tap(find.text('Xác thực OTP'));
+      await tester.tap(find.text('Xác thực'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Mã OTP không đúng'), findsOneWidget);
       expect(find.byType(VerifyEmailScreen), findsOneWidget);
-      await tester.tap(find.text('Xác thực OTP'));
+      await tester.tap(find.text('Xác thực'));
       await tester.pumpAndSettle();
       expect(find.byType(LoginForm), findsOneWidget);
       expect(find.byType(VerifyEmailScreen), findsNothing);
@@ -158,25 +158,25 @@ void main() {
       expect(
         tester
             .widget<TextButton>(
-              find.widgetWithText(TextButton, 'Gửi lại mã sau 60s'),
+              find.widgetWithText(TextButton, 'Gửi lại sau 60 giây'),
             )
             .onPressed,
         isNull,
       );
       now = now.add(const Duration(seconds: 61));
       await tester.pump(const Duration(seconds: 61));
-      await tester.tap(find.text('Gửi lại mã OTP'));
+      await tester.tap(find.text('Gửi lại mã'));
       await tester.pumpAndSettle();
       expect(calls, 1);
-      expect(find.textContaining('120 giây'), findsOneWidget);
-      expect(find.text('Gửi lại mã sau 120s'), findsOneWidget);
+      expect(find.textContaining('thử lại sau 120 giây'), findsOneWidget);
+      expect(find.text('Gửi lại sau 120 giây'), findsOneWidget);
       now = now.add(const Duration(seconds: 121));
       await tester.pump(const Duration(seconds: 121));
-      await tester.tap(find.text('Gửi lại mã OTP'));
+      await tester.tap(find.text('Gửi lại mã'));
       await tester.pumpAndSettle();
       expect(calls, 2);
       expect(find.textContaining('Đã yêu cầu mã mới'), findsOneWidget);
-      expect(find.text('Gửi lại mã sau 60s'), findsOneWidget);
+      expect(find.text('Gửi lại sau 60 giây'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

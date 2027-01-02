@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/core/theme/lc_tokens.dart';
+import 'package:mobile_app/core/widgets/lc_widgets.dart';
 import 'package:mobile_app/features/posts/data/post_api.dart';
 import 'package:mobile_app/features/posts/presentation/ai_preview_screen.dart';
 import 'package:mobile_app/core/network/api_client.dart';
@@ -43,7 +45,10 @@ void main() {
       });
       await tester.pumpWidget(
         MaterialApp(
-          home: AiPreviewScreen(source: sample, api: PostApi(session: session)),
+          home: AiPreviewScreen(
+            source: sample,
+            api: PostApi(session: session),
+          ),
         ),
       );
       final chip = find.text(entry.key);
@@ -199,7 +204,7 @@ void main() {
     expect(find.text('Left'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('preview screen renders with a black background', (tester) async {
+  testWidgets('preview screen follows the app theme', (tester) async {
     final api = PreviewApi();
     await tester.pumpWidget(
       MaterialApp(
@@ -207,8 +212,7 @@ void main() {
       ),
     );
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-    expect(scaffold.backgroundColor, Colors.black);
-    final appBar = tester.widget<AppBar>(find.byType(AppBar));
-    expect(appBar.backgroundColor, Colors.black);
+    expect(scaffold.backgroundColor, LcTokens.light.bg);
+    expect(find.byType(LcTopBar), findsOneWidget);
   });
 }

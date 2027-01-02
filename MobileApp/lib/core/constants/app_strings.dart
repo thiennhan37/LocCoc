@@ -4,7 +4,7 @@ class AppStrings {
   static const emailOrPhone = 'Email hoặc Số điện thoại';
   static const emailOrPhoneHint = 'Nhập email hoặc SĐT';
   static const password = 'Mật khẩu';
-  static const passwordHint = '••••••••';
+  static const passwordHint = 'Nhập mật khẩu';
   static const loginButton = 'Đăng nhập';
   static const loginUnavailable =
       'Đăng nhập chưa khả dụng. Vui lòng thử lại sau.';
@@ -12,7 +12,7 @@ class AppStrings {
   static const passwordTooShort = 'Mật khẩu phải có ít nhất 6 ký tự';
 
   // Social Auth Strings
-  static const orDivider = 'HOẶC';
+  static const orDivider = 'hoặc';
   static const loginWithGoogle = 'Đăng nhập với Google';
   static const googleLoginSuccess = 'Đăng nhập Google thành công!';
   static const googleLoginCancelled = 'Đã hủy đăng nhập Google.';
@@ -45,7 +45,7 @@ class AppStrings {
 
   // LocCoc Home & Profile Design
   static const homeTitle = 'Một chút hôm nay.';
-  static const homeSubtitle = 'Những điều nhỏ xíu, gửi người thân yêu.';
+  static const homeSubtitle = 'Một chút hôm nay, gửi người thân yêu';
   static const inviteFriends = 'Mời bạn';
   static const sendMoment = 'Gửi một khoảnh khắc';
   static const sendMomentSubtitle = 'Chạm để mở camera và chia sẻ ngay';

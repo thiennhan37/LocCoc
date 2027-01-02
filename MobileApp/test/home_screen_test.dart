@@ -192,7 +192,10 @@ void main() {
         ..message = 'Thiết bị này chưa có camera khả dụng.';
       await mountHome(tester, camera);
 
-      expect(find.text('Thiết bị này chưa có camera khả dụng.'), findsOneWidget);
+      expect(
+        find.text('Thiết bị này chưa có camera khả dụng.'),
+        findsOneWidget,
+      );
       final galleryFallback = find.text('Chọn ảnh từ thư viện');
       expect(galleryFallback, findsOneWidget);
 

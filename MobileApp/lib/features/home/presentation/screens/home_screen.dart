@@ -1,3 +1,4 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import '../../../posts/data/author_feed_api.dart';
 import '../widgets/author_picker.dart';
 import '../../../posts/application/gallery_controller.dart';
@@ -31,12 +32,14 @@ import '../../../notifications/data/notification_api.dart';
 import '../../../notifications/data/push_notifications.dart';
 import '../../../notifications/presentation/notifications_screen.dart';
 import 'package:flutter/material.dart';
+import '../../../users/presentation/discovery_privacy_screen.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../../../core/widgets/lc_widgets.dart';
+import 'package:mobile_app/core/theme/phosphor_icons.dart';
 import '../../../users/presentation/profile_share_card.dart';
 import '../../../users/presentation/profile_link_session.dart';
 
-import '../widgets/home_theme.dart';
 import '../../../../core/constants/app_strings.dart';
-import '../../../../core/widgets/custom_button.dart';
 import '../../../auth/data/services/auth_api_client.dart';
 import '../../../auth/data/services/google_sign_in_service.dart';
 import '../../../auth/domain/models/auth_session.dart';
@@ -221,6 +224,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _startRealtime() {
     if (!session.authenticated || session.accessToken.isEmpty) return;
     final chat = _chat = _createChatController();
+    chat.addListener(_onChatChanged);
     _feedEvents = chat.socket.events.listen((event) {
       if (event.name == 'connect' ||
           (event.name == 'feed:new' &&
@@ -236,9 +240,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  int _unreadChats = 0;
+  bool _unreadSyncQueued = false;
+
+  // ChatController can notify while a chat route is building; defer the
+  // header badge update to after the frame.
+  void _onChatChanged() {
+    if (_unreadSyncQueued) return;
+    _unreadSyncQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _unreadSyncQueued = false;
+      final count =
+          _chat?.conversations.where((c) => c.unreadCount > 0).length ?? 0;
+      if (mounted && count != _unreadChats) {
+        setState(() => _unreadChats = count);
+      }
+    });
+  }
+
   void _stopRealtime() {
     unawaited(_feedEvents?.cancel());
     _feedEvents = null;
+    _chat?.removeListener(_onChatChanged);
     _chat?.dispose();
     _chat = null;
   }
@@ -267,12 +290,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   bool _openingAuthorChat = false;
   Future<void> _messageAuthor(FeedPost post) async {
+    if (post.mine) return;
+    await _messagePeer(
+      post.ownerId,
+      attachment: ChatPostAttachment(postId: post.id, mediaKey: post.mediaKey),
+    );
+  }
+
+  /// Opens (or creates) the direct conversation with [peerId].
+  Future<void> _messagePeer(
+    String peerId, {
+    ChatPostAttachment? attachment,
+  }) async {
     if (_openingAuthorChat ||
         _isLoggingOut ||
         _isDeletingAccount ||
         !_realSession ||
-        post.mine ||
-        post.ownerId == session.user.id ||
+        peerId == session.user.id ||
         !session.authenticated ||
         session.accessToken.isEmpty) {
       return;
@@ -282,7 +316,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _openingAuthorChat = true;
     final accountId = session.user.id;
     try {
-      final conversation = await controller.openDirect(post.ownerId);
+      final conversation = await controller.openDirect(peerId);
       if (!mounted ||
           _isLoggingOut ||
           _isDeletingAccount ||
@@ -302,10 +336,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           builder: (_) => ChatDetailScreen(
             controller: controller,
             conversationId: conversation.id,
-            postAttachment: ChatPostAttachment(
-              postId: post.id,
-              mediaKey: post.mediaKey,
-            ),
+            postAttachment: attachment,
           ),
         ),
       );
@@ -518,6 +549,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (_) => NotificationsScreen(
           api: _notifications,
           onChanged: () => unawaited(_refreshNotifications()),
+          onMessage: _chat == null ? null : (peerId) => _messagePeer(peerId),
         ),
       ),
     );
@@ -588,14 +620,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
       constraints: const BoxConstraints(maxWidth: 520),
       builder: (sheetContext) => SizedBox(
         width: double.infinity,
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             child: ProfileShareCard(
               api: _effectiveUserApi,
               profile: _profile,
@@ -804,6 +835,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         context,
         _authService,
         _notificationUserApi.session,
+        displayName: _displayName,
+        avatarUrl: _profile?['avatarUrl'] as String?,
       );
       if (retain == null || !mounted) return;
       setState(() => _awaitingLogoutChoice = false);
@@ -848,25 +881,95 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _confirmDeleteAccount() async {
     if (_isDeletingAccount || _isLoggingOut) return;
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showModalBottomSheet<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text(AppStrings.deleteAccountTitle),
-        content: const Text(AppStrings.deleteAccountConfirm),
-        actions: [
-          TextButton(
-            key: const Key('cancel_delete_account_button'),
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text(AppStrings.cancel),
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final t = sheetContext.lc;
+        Widget point(IconData icon, String text) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: t.danger),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(text, style: LcType.label.copyWith(color: t.text)),
+              ),
+            ],
           ),
-          TextButton(
-            key: const Key('confirm_delete_account_button'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(foregroundColor: HomeColors.error),
-            child: const Text(AppStrings.deleteAccountConfirmButton),
+        );
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: LcBadgedAvatar(
+                    avatar: _ownAvatar(64),
+                    icon: PhosphorIconsFill.trash,
+                    danger: true,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Xóa tài khoản vĩnh viễn?',
+                  textAlign: TextAlign.center,
+                  style: LcType.contentTitle.copyWith(color: t.text),
+                ),
+                Text(
+                  _displayHandle,
+                  textAlign: TextAlign.center,
+                  style: LcType.label.copyWith(color: t.text2),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.dangerSoft,
+                    borderRadius: BorderRadius.circular(LcTokens.rControl),
+                  ),
+                  child: Column(
+                    children: [
+                      point(
+                        PhosphorIconsRegular.prohibit,
+                        'Tài khoản bị vô hiệu hóa vĩnh viễn',
+                      ),
+                      point(
+                        PhosphorIconsRegular.signIn,
+                        'Bạn không thể đăng nhập lại',
+                      ),
+                      point(
+                        PhosphorIconsRegular.arrowCounterClockwise,
+                        'Không thể hoàn tác sau khi xác nhận',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                LcButton(
+                  key: const Key('confirm_delete_account_button'),
+                  label: 'Xóa vĩnh viễn',
+                  kind: LcButtonKind.danger,
+                  onPressed: () => Navigator.of(sheetContext).pop(true),
+                ),
+                const SizedBox(height: 10),
+                LcButton(
+                  key: const Key('cancel_delete_account_button'),
+                  label: 'Giữ lại tài khoản',
+                  kind: LcButtonKind.neutral,
+                  onPressed: () => Navigator.of(sheetContext).pop(false),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
 
     if (confirmed != true) return;
@@ -962,10 +1065,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Container(
               width: width,
               height: height,
-              color: HomeColors.coralLight,
-              child: const Icon(
+              color: context.lc.accentSoft,
+              child: Icon(
                 Icons.image_outlined,
-                color: HomeColors.primary,
+                color: context.lc.accent,
                 size: 20,
               ),
             );
@@ -978,41 +1081,56 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     auth: _authService,
     api: _effectiveUserApi,
     onEnding: _stopSessionWork,
-    child: Theme(
-      data: HomeColors.theme,
-      child: Builder(builder: _buildContent),
-    ),
+    child: Builder(builder: _buildContent),
   );
 
   Widget _buildContent(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: context.lc.bg,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: SafeArea(
-          child: IndexedStack(
-            index: _currentTab.index,
+          child: Column(
             children: [
-              _buildHomeTab(),
-              _buildMemoriesTab(),
-              _buildProfileTab(),
-              if (_realSession)
-                FriendsScreen(
-                  api: _effectiveUserApi,
-                  initialTab: 3,
-                  embedded: true,
-                  active: _currentTab == HomeTab.friends,
-                  header: _buildFriendStories(),
-                )
-              else
-                SingleChildScrollView(child: _buildFriendStories()),
-              if (developerToolsEnabled)
-                DebugScreen(
-                  api: _effectiveUserApi,
-                  push: _push,
-                  reloadProfile: _debugReloadProfile,
-                  reloadCounts: _debugReloadCounts,
+              if (!_realSession && MediaQuery.viewInsetsOf(context).bottom == 0)
+                _buildDemoBanner(),
+              Expanded(
+                child: IndexedStack(
+                  index: _currentTab.index,
+                  children: [
+                    _buildHomeTab(),
+                    _buildMemoriesTab(),
+                    _buildProfileTab(),
+                    if (_realSession)
+                      FriendsScreen(
+                        api: _effectiveUserApi,
+                        initialTab: 3,
+                        embedded: true,
+                        active: _currentTab == HomeTab.friends,
+                        header: _buildFriendStories(),
+                      )
+                    else
+                      SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildFriendStories(),
+                            _buildDemoFriends(),
+                          ],
+                        ),
+                      ),
+                    if (developerToolsEnabled)
+                      DebugScreen(
+                        api: _effectiveUserApi,
+                        push: _push,
+                        reloadProfile: _debugReloadProfile,
+                        reloadCounts: _debugReloadCounts,
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
         ),
@@ -1027,8 +1145,95 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // ==========================================
   // TAB 0: TRANG CHỦ (HOME PAGE)
   // ==========================================
+  Widget _buildDemoFriends() {
+    final t = context.lc;
+    const friends = [
+      ('Nam', 'assets/images/story_nam_clean.png'),
+      ('Thảo Vy', null),
+      ('Linh', 'assets/images/story_linh_clean.png'),
+      ('Bân', null),
+    ];
+    return LcListCard(
+      children: [
+        for (final (name, asset) in friends)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: asset == null
+                      ? UserAvatar(displayName: name, size: 44)
+                      : ClipOval(
+                          child: _buildSafeAssetImage(
+                            asset,
+                            fallback: UserAvatar(displayName: name, size: 44),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    name,
+                    style: LcType.bodyStrong.copyWith(color: t.text),
+                  ),
+                ),
+                const LcStatusPill(label: 'Mẫu', tone: LcTone.neutral),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildDemoBanner() {
+    final t = context.lc;
+    return Container(
+      key: const Key('demo_banner'),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: t.warningSoft,
+        borderRadius: BorderRadius.circular(LcTokens.rControl),
+      ),
+      child: Row(
+        children: [
+          Icon(PhosphorIconsRegular.warning, size: 18, color: t.warning),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Đang dùng thử, thay đổi sẽ không được lưu',
+              style: LcType.caption.copyWith(
+                color: t.text,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          LcButton(
+            key: const Key('demo_register'),
+            label: 'Đăng ký',
+            kind: LcButtonKind.ink,
+            height: 34,
+            expand: false,
+            onPressed: () => Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(
+                builder: (_) => AuthScreen(
+                  googleAuthService: _authService,
+                  autoRestore: false,
+                ),
+              ),
+              (_) => false,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFriendStories() => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 12, 8, 20),
+    padding: const EdgeInsets.fromLTRB(0, 8, 0, 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1108,6 +1313,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   !_isDeletingAccount &&
                   (ModalRoute.isCurrentOf(context) ?? true),
               onPageChanged: (page) => setState(() => _homePage = page),
+              onCapture: () => _homePages.animateToPage(
+                0,
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+              ),
+              onFindFriends: () => _selectTab(HomeTab.friends),
               leading: _buildCameraTab(),
             ),
           ),
@@ -1144,6 +1355,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       api: _effectiveUserApi,
       selfName: _displayName,
       selfAvatar: _profile?['avatarUrl'] as String?,
+      selectedId: _selectedAuthor.id,
     );
     if (!mounted) return;
     setState(() => _authorMenuOpen = false);
@@ -1156,87 +1368,91 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _feed.refresh();
   }
 
-  Widget _buildHomeHeader() => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Row(
+  Widget _buildHomeHeader() {
+    final t = context.lc;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
         children: [
-          IconButton.filledTonal(
+          LcCircleButton(
             key: const ValueKey('open-photo-gallery'),
             tooltip: 'Thư viện ảnh',
+            icon: PhosphorIconsRegular.squaresFour,
             onPressed: _openPhotoGallery,
-            style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFF202020),
-            ),
-            icon: const Icon(Icons.grid_view_rounded, color: Colors.white),
           ),
-          IconButton.filledTonal(
-            tooltip: 'Thông báo',
-            onPressed: _realSession ? _openNotifications : null,
-            style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFF202020),
-            ),
-            icon: Badge(
-              isLabelVisible: _unseenCount > 0,
-              label: Text('$_unseenCount'),
-              child: const Icon(Icons.campaign_outlined, color: Colors.white),
-            ),
-          ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Expanded(
-            child: FilledButton.icon(
-              onPressed: _realSession ? _chooseHomeAuthor : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF202020),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 14,
-                ),
-              ),
-              icon: Icon(
-                _authorMenuOpen ? Icons.expand_less : Icons.expand_more,
-              ),
-              label: Text(
-                _selectedAuthor.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+            child: Material(
+              color: t.surface2,
+              shape: const StadiumBorder(),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: _realSession ? _chooseHomeAuthor : null,
+                child: SizedBox(
+                  height: 44,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (_selectedAuthor.id == null)
+                          Icon(
+                            PhosphorIconsFill.usersThree,
+                            size: 20,
+                            color: t.text,
+                          )
+                        else
+                          UserAvatar(
+                            avatarUrl: _selectedAuthor.avatarUrl,
+                            displayName: _selectedAuthor.name,
+                            size: 26,
+                          ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _selectedAuthor.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: LcType.bodyStrong.copyWith(
+                              color: t.text,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          _authorMenuOpen
+                              ? PhosphorIconsBold.caretUp
+                              : PhosphorIconsBold.caretDown,
+                          size: 14,
+                          color: t.text2,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          IconButton(
-            tooltip: 'Mở hồ sơ cá nhân',
-            onPressed: () => _selectTab(HomeTab.profile),
-            icon: _ownAvatar(42),
+          const SizedBox(width: 8),
+          LcCircleButton(
+            key: const Key('home_chat'),
+            tooltip: 'Tin nhắn',
+            icon: PhosphorIconsRegular.chatCircle,
+            badge: _unreadChats,
+            onPressed: _realSession ? _openChat : null,
+          ),
+          const SizedBox(width: 8),
+          LcCircleButton(
+            tooltip: 'Thông báo',
+            icon: PhosphorIconsRegular.bell,
+            badge: _unseenCount,
+            onPressed: _realSession ? _openNotifications : null,
           ),
         ],
       ),
-      const SizedBox(height: 8),
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          key: const Key('home_chat'),
-          onPressed: _realSession ? _openChat : null,
-          icon: const Icon(Icons.chat_bubble_outline_rounded),
-          label: const Text('Tin nhắn'),
-          style: OutlinedButton.styleFrom(
-            backgroundColor: const Color(0xFF202020),
-            foregroundColor: Colors.white,
-            side: const BorderSide(color: HomeColors.border),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
+    );
+  }
 
   Future<void> _openHistory() async {
     if (!_homePages.hasClients) return;
@@ -1246,47 +1462,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       curve: Curves.easeOut,
     );
   }
-
-  Widget _buildAccountSearchBar() => Semantics(
-    button: true,
-    label: 'Tìm tài khoản',
-    child: Material(
-      color: HomeColors.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        key: const Key('home_account_search'),
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => _openAccounts(),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          decoration: BoxDecoration(
-            border: Border.all(color: HomeColors.border),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.search_rounded, color: HomeColors.primary),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Tìm bạn bằng tên hoặc @username',
-                  style: TextStyle(
-                    color: HomeColors.textSecondary,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              Icon(
-                Icons.arrow_forward_rounded,
-                size: 18,
-                color: HomeColors.textSecondary,
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
 
   bool _openingCamera = false;
   Future<void> _openCamera() async {
@@ -1320,132 +1495,135 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildTitleSection() {
-    return Column(
+    final t = context.lc;
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: const [
-        Text(
-          AppStrings.homeTitle,
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            color: HomeColors.textPrimary,
-            letterSpacing: -0.6,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Bạn bè', style: LcType.tabTitle.copyWith(color: t.text)),
+              Text(
+                AppStrings.homeSubtitle,
+                style: LcType.caption.copyWith(color: t.text2),
+              ),
+            ],
           ),
         ),
-        SizedBox(height: 4),
-        Text(
-          AppStrings.homeSubtitle,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w400,
-            color: HomeColors.textSecondary,
-          ),
+        LcCircleButton(
+          tooltip: 'Thêm bạn',
+          icon: PhosphorIconsRegular.userPlus,
+          onPressed: _realSession ? () => _openAccounts() : null,
+        ),
+        const SizedBox(width: 8),
+        LcCircleButton(
+          tooltip: 'Quyền riêng tư kết bạn',
+          icon: PhosphorIconsRegular.slidersHorizontal,
+          onPressed: _realSession
+              ? () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        DiscoveryPrivacyScreen(api: _effectiveUserApi),
+                  ),
+                )
+              : null,
         ),
       ],
     );
   }
 
   Widget _buildStoriesRow() {
-    final stories = [
-      {'name': 'Nam', 'asset': 'assets/images/story_nam_clean.png'},
-      {'name': 'Thảo Vy', 'asset': 'assets/images/story_thaovy_clean.png'},
-      {'name': 'Linh', 'asset': 'assets/images/story_linh_clean.png'},
-      {'name': 'Bân', 'asset': 'assets/images/story_ban_clean.png'},
+    final t = context.lc;
+    const stories = [
+      ('Nam', 'assets/images/story_nam_clean.png'),
+      ('Thảo Vy', 'assets/images/story_thaovy_clean.png'),
+      ('Linh', 'assets/images/story_linh_clean.png'),
+      ('Bân', 'assets/images/story_ban_clean.png'),
     ];
-
+    Widget card({required Widget child, VoidCallback? onTap, Color? color}) =>
+        Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: SizedBox(
+            width: 104,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(LcTokens.rCard),
+              child: Material(
+                color: color ?? t.surface2,
+                child: InkWell(onTap: onTap, child: child),
+              ),
+            ),
+          ),
+        );
     return SizedBox(
-      height: 70 + MediaQuery.textScalerOf(context).scale(11) * 1.5,
+      height: 140,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
         children: [
-          // Invite friends button
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: GestureDetector(
-              onTap: _openCamera,
-              child: Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: HomeColors.coralLight,
-                      border: Border.all(
-                        color: HomeColors.coralBorder,
-                        width: 1.5,
+          card(
+            color: t.accentSoft,
+            onTap: _openCamera,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(PhosphorIconsBold.plus, color: t.accent, size: 28),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Thêm ảnh',
+                      style: LcType.label.copyWith(
+                        color: t.accent,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.add_rounded,
-                        color: HomeColors.primary,
-                        size: 24,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          for (final (name, asset) in stories)
+            card(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _buildSafeAssetImage(
+                    asset,
+                    fallback: Center(
+                      child: Text(
+                        name[0],
+                        style: LcType.contentTitle.copyWith(color: t.accent),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Thêm tin',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: HomeColors.textSecondary,
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment(0, .2),
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Colors.black54],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 10,
+                    bottom: 8,
+                    right: 8,
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LcType.label.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-
-          // Friend stories
-          ...stories.map((story) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: HomeColors.primary, width: 2.2),
-                      color: Colors.white,
-                    ),
-                    padding: const EdgeInsets.all(2.5),
-                    child: ClipOval(
-                      child: _buildSafeAssetImage(
-                        story['asset']!,
-                        fallback: Container(
-                          color: HomeColors.primarySoft,
-                          child: Center(
-                            child: Text(
-                              story['name']![0],
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: HomeColors.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    story['name']!,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: HomeColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
         ],
       ),
     );
@@ -1469,11 +1647,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_realSession) unawaited(_calendar.refresh());
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Lịch kỷ niệm')),
+        builder: (routeContext) => Scaffold(
+          appBar: const LcTopBar(title: 'Lịch kỷ niệm'),
           body: MemoriesCalendar(
             controller: _calendar,
             enabled: _realSession,
+            onCapture: () {
+              Navigator.of(routeContext).pop();
+              _openCamera();
+            },
             imageBuilder: (post) => _buildProtectedPhoto(_calendar.api, post),
           ),
         ),
@@ -1481,449 +1663,318 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildMemoriesTab() {
-    if (!_realSession) {
-      final memories = [
-        {
-          'tag': 'Hôm nay',
-          'asset': 'assets/images/p1_sunset.png',
-          'desc': 'Hoàng hôn bên hồ',
-        },
-        {
-          'tag': '24 tháng 10',
-          'asset': 'assets/images/p2_cat.png',
-          'desc': 'Mèo cưng phơi nắng',
-        },
-        {
-          'tag': '23 tháng 10',
-          'asset': 'assets/images/p3_coffee.png',
-          'desc': 'Cà phê sớm',
-        },
-      ];
-
-      return Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFFBF9), Color(0xFFFFF5F0), Color(0xFFFFFFFF)],
-          ),
-        ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const Text(
-                        AppStrings.memoryGallery,
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF1E293B),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFECE5),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFFFCCBC)),
-                        ),
-                        child: const Text(
-                          'Bản xem trước',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFFF5722),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 6,
-                          mainAxisSpacing: 6,
-                          childAspectRatio: 1.0,
-                        ),
-                    itemCount: memories.length,
-                    itemBuilder: (context, index) =>
-                        _buildMockGridMemoryTile(memories[index]),
-                  ),
-                ],
-              ),
+  Widget _memoryImage(String id) => FutureBuilder<Uint8List>(
+    future: _getMemoryImage(id),
+    builder: (context, snap) {
+      final t = context.lc;
+      if (snap.hasData) return Image.memory(snap.data!, fit: BoxFit.cover);
+      if (snap.hasError) {
+        return ColoredBox(
+          color: t.surface2,
+          child: Center(
+            child: IconButton(
+              tooltip: 'Tải lại ảnh',
+              icon: Icon(PhosphorIconsRegular.arrowClockwise, color: t.accent),
+              onPressed: () => _retryMemoryImage(id),
             ),
+          ),
+        );
+      }
+      return ColoredBox(
+        color: t.surface2,
+        child: Center(
+          child: SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2, color: t.accent),
           ),
         ),
       );
-    }
+    },
+  );
 
-    return Container(
-      width: double.infinity,
-      height: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFFBF9), Color(0xFFFFF5F0), Color(0xFFFFFFFF)],
+  String _memoryTime(dynamic raw) {
+    final dt = raw is DateTime
+        ? raw.toLocal()
+        : raw is String
+        ? DateTime.tryParse(raw)?.toLocal()
+        : null;
+    if (dt == null) return '';
+    return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+
+  /// Photo card with a bottom gradient, caption and time · place line.
+  Widget _memoryCard({
+    required Widget image,
+    required String caption,
+    required String meta,
+    required VoidCallback? onTap,
+    bool wide = false,
+  }) => ClipRRect(
+    borderRadius: BorderRadius.circular(LcTokens.rCard),
+    child: Material(
+      color: context.lc.surface2,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            image,
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment(0, .1),
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black54],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 12,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (caption.isNotEmpty)
+                    Text(
+                      caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: (wide ? LcType.bodyStrong : LcType.label).copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  if (wide && meta.isNotEmpty)
+                    Text(
+                      meta,
+                      style: LcType.caption.copyWith(color: Colors.white70),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
+    ),
+  );
+
+  Widget _memorySection(
+    String label,
+    List<({Widget image, String caption, String meta, VoidCallback? onTap})>
+    items,
+  ) {
+    final t = context.lc;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
+          child: Text(
+            label,
+            style: LcType.barTitle.copyWith(
+              color: t.text,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        AspectRatio(
+          aspectRatio: 1.9,
+          child: _memoryCard(
+            image: items.first.image,
+            caption: items.first.caption,
+            meta: items.first.meta,
+            onTap: items.first.onTap,
+            wide: true,
+          ),
+        ),
+        if (items.length > 1) ...[
+          const SizedBox(height: 10),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.25,
+            children: [
+              for (final item in items.skip(1))
+                _memoryCard(
+                  image: item.image,
+                  caption: item.caption,
+                  meta: item.meta,
+                  onTap: item.onTap,
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildMemoriesTab() {
+    final t = context.lc;
+    final demo = !_realSession;
+    final groups =
+        <
+          String,
+          List<
+            ({Widget image, String caption, String meta, VoidCallback? onTap})
+          >
+        >{};
+    if (demo) {
+      for (final (tag, asset, desc) in const [
+        ('Hôm nay', 'assets/images/p1_sunset.png', 'Hoàng hôn bên hồ'),
+        ('24 tháng 10', 'assets/images/p2_cat.png', 'Mèo cưng phơi nắng'),
+        ('24 tháng 10', 'assets/images/p3_coffee.png', 'Cà phê sớm'),
+      ]) {
+        groups.putIfAbsent(tag, () => []).add((
+          image: _buildSafeAssetImage(asset),
+          caption: desc,
+          meta: '',
+          onTap: null,
+        ));
+      }
+    } else {
+      for (final m in _memories) {
+        final raw = m['capturedAt'] ?? m['createdAt'];
+        final place = (m['place'] as String?)?.trim() ?? '';
+        final time = _memoryTime(raw);
+        groups.putIfAbsent(_formatMemoryDate(raw), () => []).add((
+          image: _memoryImage(m['id']?.toString() ?? ''),
+          caption: (m['caption'] as String?)?.trim() ?? '',
+          meta: [time, if (place.isNotEmpty) place].join(' · '),
+          onTap: () => _showMemoryDetailDialog(m),
+        ));
+      }
+    }
+    final count = demo ? 3 : _memories.length;
+    final Widget body;
+    if (!demo && _memoriesLoading && _memories.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.symmetric(vertical: 64),
+        child: Center(child: CircularProgressIndicator(color: t.accent)),
+      );
+    } else if (!demo && _memoriesError != null && _memories.isEmpty) {
+      body = LcEmptyState(
+        icon: PhosphorIconsRegular.wifiSlash,
+        title: 'Chưa tải được kỷ niệm',
+        message: _memoriesError!,
+        actions: [
+          LcButton(label: 'Thử lại', expand: false, onPressed: _loadMemories),
+        ],
+      );
+    } else if (groups.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.only(top: 48),
+        child: LcEmptyState(
+          framed: true,
+          icon: PhosphorIconsRegular.image,
+          title: 'Chưa có kỷ niệm nào',
+          message: 'Hãy ghi lại và lưu giữ khoảnh khắc đầu tiên của bạn.',
+          actions: [
+            LcButton(
+              label: 'Chụp khoảnh khắc',
+              icon: PhosphorIconsRegular.camera,
+              expand: false,
+              onPressed: _openCamera,
+            ),
+          ],
+        ),
+      );
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final e in groups.entries) _memorySection(e.key, e.value),
+        ],
+      );
+    }
+    final content = SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppStrings.memoryGallery,
+                      style: LcType.tabTitle.copyWith(color: t.text),
+                    ),
+                    Text(
+                      demo
+                          ? 'Bản xem trước'
+                          : count == 0
+                          ? 'Chưa có kỷ niệm'
+                          : '$count kỷ niệm gần đây',
+                      style: LcType.caption.copyWith(color: t.text2),
+                    ),
+                  ],
+                ),
+              ),
+              LcCircleButton(
+                key: const Key('memories_calendar'),
+                tooltip: 'Lịch kỷ niệm',
+                icon: PhosphorIconsRegular.calendarBlank,
+                onPressed: demo ? null : _openMemoriesCalendar,
+              ),
+              const SizedBox(width: 8),
+              LcCircleButton(
+                tooltip: 'Tìm khoảnh khắc',
+                icon: PhosphorIconsRegular.magnifyingGlass,
+                onPressed: demo ? null : _openMomentsSearch,
+              ),
+            ],
+          ),
+          body,
+          if (!demo && _memoriesMoreError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text(
+                _memoriesMoreError!,
+                textAlign: TextAlign.center,
+                style: LcType.caption.copyWith(color: t.danger),
+              ),
+            ),
+          if (!demo && _memoriesCursor != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Center(
+                child: LcButton(
+                  key: const Key('memories_load_more'),
+                  label: _memoriesLoadingMore
+                      ? 'Đang tải thêm...'
+                      : 'Xem thêm kỷ niệm',
+                  kind: LcButtonKind.tonal,
+                  expand: false,
+                  onPressed: _memoriesLoading || _memoriesLoadingMore
+                      ? null
+                      : () => _loadMemories(more: true),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    return ColoredBox(
+      color: t.bg,
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: RefreshIndicator(
-            color: const Color(0xFFFF5722),
-            onRefresh: _loadMemories,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            const Text(
-                              AppStrings.memoryGallery,
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF1E293B),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFECE5),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: const Color(0xFFFFCCBC),
-                                ),
-                              ),
-                              child: Text(
-                                _memories.isEmpty
-                                    ? '0 kỷ niệm'
-                                    : '${_memories.length} kỷ niệm gần đây',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFFFF5722),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        key: const Key('memories_calendar'),
-                        tooltip: 'Lịch kỷ niệm',
-                        onPressed: _openMemoriesCalendar,
-                        icon: const Icon(Icons.calendar_month),
-                      ),
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(24),
-                          onTap: _openMomentsSearch,
-                          child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFECE5),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFFFFCCBC),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.search_rounded,
-                              color: Color(0xFFFF5722),
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_memoriesLoading && _memories.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 48),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: Color(0xFFFF5722),
-                        ),
-                      ),
-                    )
-                  else if (_memoriesError != null && _memories.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFFFE0D6)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFFFF5722,
-                            ).withValues(alpha: 0.06),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            _memoriesError!,
-                            style: const TextStyle(
-                              color: Color(0xFF64748B),
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          ElevatedButton(
-                            onPressed: _loadMemories,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFF5722),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            child: const Text('Thử lại'),
-                          ),
-                        ],
-                      ),
-                    )
-                  else if (_memories.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 48,
-                        horizontal: 24,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: const Color(0xFFFFE0D6)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFFFF5722,
-                            ).withValues(alpha: 0.06),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFFFECE5),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.photo_library_outlined,
-                              size: 40,
-                              color: Color(0xFFFF5722),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'Chưa có kỷ niệm nào',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1E293B),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Hãy ghi lại và lưu giữ khoảnh khắc đầu tiên của bạn!',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          ElevatedButton.icon(
-                            onPressed: _openCamera,
-                            icon: const Icon(Icons.camera_alt_rounded),
-                            label: const Text('Chụp khoảnh khắc'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFF5722),
-                              foregroundColor: Colors.white,
-                              elevation: 2,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 22,
-                                vertical: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3,
-                            crossAxisSpacing: 6,
-                            mainAxisSpacing: 6,
-                            childAspectRatio: 1.0,
-                          ),
-                      itemCount: _memories.length,
-                      itemBuilder: (context, index) =>
-                          _buildGridMemoryTile(_memories[index]),
-                    ),
-                  if (_memoriesMoreError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Text(
-                        _memoriesMoreError!,
-                        style: const TextStyle(color: Color(0xFF64748B)),
-                      ),
-                    ),
-                  if (_memoriesCursor != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: TextButton(
-                        key: const Key('memories_load_more'),
-                        onPressed: _memoriesLoading || _memoriesLoadingMore
-                            ? null
-                            : () => _loadMemories(more: true),
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFFFF5722),
-                        ),
-                        child: Text(
-                          _memoriesLoadingMore
-                              ? 'Đang tải thêm...'
-                              : 'Xem thêm kỷ niệm',
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGridMemoryTile(Map<String, dynamic> m) {
-    final id = m['id']?.toString() ?? '';
-    final dateTag = _formatMemoryDate(m['capturedAt'] ?? m['createdAt']);
-
-    return GestureDetector(
-      onTap: () => _showMemoryDetailDialog(m),
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFFFE0D6)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            FutureBuilder<Uint8List>(
-              future: _getMemoryImage(id),
-              builder: (context, snap) {
-                if (snap.hasData) {
-                  return Image.memory(snap.data!, fit: BoxFit.cover);
-                }
-                if (snap.hasError) {
-                  return Center(
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.refresh_rounded,
-                        color: Color(0xFFFF5722),
-                        size: 20,
-                      ),
-                      onPressed: () => _retryMemoryImage(id),
-                    ),
-                  );
-                }
-                return Container(
-                  color: const Color(0xFFFFF0EB),
-                  child: const Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Color(0xFFFF5722),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.65),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
+          child: demo
+              ? content
+              : RefreshIndicator(
+                  color: t.accent,
+                  onRefresh: _loadMemories,
+                  child: content,
                 ),
-                child: Text(
-                  dateTag,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -1931,125 +1982,82 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _showMemoryDetailDialog(Map<String, dynamic> m) {
     final id = m['id']?.toString() ?? '';
-    final dateTag = _formatMemoryDate(m['capturedAt'] ?? m['createdAt']);
+    final raw = m['capturedAt'] ?? m['createdAt'];
+    final dateTag = _formatMemoryDate(raw);
+    final time = _memoryTime(raw);
     final caption = (m['caption'] as String?)?.trim();
     final place = (m['place'] as String?)?.trim();
-
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      showDragHandle: true,
+      useSafeArea: true,
       builder: (ctx) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFFFFFBF9),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(ctx).padding.bottom + 20,
-          ),
+        final t = ctx.lc;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFCCBC),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
               ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: AspectRatio(
-                  aspectRatio: 1.0,
-                  child: FutureBuilder<Uint8List>(
-                    future: _getMemoryImage(id),
-                    builder: (context, snap) {
-                      if (snap.hasData) {
-                        return Image.memory(snap.data!, fit: BoxFit.cover);
-                      }
-                      return Container(
-                        color: const Color(0xFFFFF0EB),
-                        child: const Center(
-                          child: CircularProgressIndicator(
-                            color: Color(0xFFFF5722),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+                borderRadius: BorderRadius.circular(LcTokens.rCard),
+                child: AspectRatio(aspectRatio: .95, child: _memoryImage(id)),
               ),
-              const SizedBox(height: 16),
-              if (caption != null && caption.isNotEmpty) ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.favorite_rounded,
-                      color: Color(0xFFFF5722),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        caption,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1E293B),
-                        ),
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 14),
+              if (caption != null && caption.isNotEmpty)
+                Text(
+                  caption,
+                  style: LcType.contentTitle.copyWith(color: t.text),
                 ),
-                const SizedBox(height: 8),
-              ],
+              const SizedBox(height: 4),
               Row(
                 children: [
-                  const Icon(
-                    Icons.access_time_rounded,
-                    color: Color(0xFF64748B),
-                    size: 16,
-                  ),
+                  Icon(PhosphorIconsRegular.clock, size: 16, color: t.text2),
                   const SizedBox(width: 6),
                   Text(
-                    dateTag,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w500,
-                    ),
+                    time.isEmpty ? dateTag : '$dateTag, $time',
+                    style: LcType.caption.copyWith(color: t.text2),
                   ),
                   if (place != null && place.isNotEmpty) ...[
                     const SizedBox(width: 14),
-                    const Icon(
-                      Icons.location_on_outlined,
-                      color: Color(0xFF64748B),
-                      size: 16,
-                    ),
+                    Icon(PhosphorIconsRegular.mapPin, size: 16, color: t.text2),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         place,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF64748B),
-                          fontWeight: FontWeight.w500,
-                        ),
+                        style: LcType.caption.copyWith(color: t.text2),
                       ),
                     ),
                   ],
+                ],
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: Builder(
+                      builder: (buttonContext) => LcButton(
+                        label: 'Chia sẻ',
+                        icon: PhosphorIconsRegular.shareNetwork,
+                        onPressed: () =>
+                            _shareMemory(buttonContext, id, caption),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: LcButton(
+                      label: 'Mở khoảnh khắc',
+                      kind: LcButtonKind.neutral,
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _openMomentsSearch();
+                      },
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -2059,635 +2067,470 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildMockGridMemoryTile(Map<String, String> m) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFFE0D6)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          _buildSafeAssetImage(m['asset']!),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.65),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
-              child: Text(
-                m['tag']!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  Future<void> _shareMemory(
+    BuildContext buttonContext,
+    String id,
+    String? caption,
+  ) async {
+    final box = buttonContext.findRenderObject() as RenderBox?;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await _getMemoryImage(id);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(bytes, mimeType: 'image/png', name: 'loccoc.png'),
+          ],
+          text: caption?.isNotEmpty == true ? caption : null,
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Chưa thể chia sẻ ảnh này. Hãy thử lại.')),
+      );
+    }
   }
 
   // ==========================================
   // TAB 2: HỒ SƠ CÁ NHÂN (PROFILE PAGE)
   // ==========================================
+  Widget _profileStat(String value, String label) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(value, style: LcType.contentTitle.copyWith(color: context.lc.text)),
+      Text(label, style: LcType.caption.copyWith(color: context.lc.text2)),
+    ],
+  );
+
+  Widget _profileMemoryThumb(Widget image) => Expanded(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: AspectRatio(
+        aspectRatio: .8,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: Material(
+            color: context.lc.surface2,
+            child: InkWell(
+              onTap: () => _selectTab(HomeTab.memories),
+              child: Ink(child: SizedBox.expand(child: image)),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _buildProfileTab() {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: RefreshIndicator(
-          onRefresh: () async {
-            await Future.wait([
-              _refreshSocialSummary(),
-              if (_realSession) _loadMemories(),
-            ]);
-          },
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: _buildAccountSearchBar()),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      tooltip: 'Thông báo',
-                      onPressed: _realSession ? _openNotifications : null,
-                      icon: Badge(
-                        isLabelVisible: _unseenCount > 0,
-                        label: Text('$_unseenCount'),
-                        child: const Icon(Icons.notifications_outlined),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Đăng xuất',
-                      onPressed: _isLoggingOut || _isDeletingAccount
-                          ? null
-                          : _logout,
-                      style: IconButton.styleFrom(
-                        backgroundColor: HomeColors.surface,
-                        padding: const EdgeInsets.all(12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                          side: const BorderSide(color: HomeColors.border),
+    final t = context.lc;
+    final busy = _isLoggingOut || _isDeletingAccount;
+    final memoriesCount = _memoriesCursor == null
+        ? '${_memories.length}'
+        : '${_memories.length}+';
+    return ColoredBox(
+      color: t.bg,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: RefreshIndicator(
+            color: t.accent,
+            onRefresh: () async {
+              await Future.wait([
+                _refreshSocialSummary(),
+                if (_realSession) _loadMemories(),
+              ]);
+            },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Cá nhân',
+                          style: LcType.tabTitle.copyWith(color: t.text),
                         ),
                       ),
-                      icon: const Icon(
-                        Icons.logout_rounded,
-                        color: HomeColors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                // Top Profile Navigation Bar
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    GestureDetector(
-                      onTap: () => _selectTab(HomeTab.home),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: HomeColors.surface,
-                          border: Border.all(color: HomeColors.border),
+                      Semantics(
+                        label: 'Tìm tài khoản',
+                        child: LcCircleButton(
+                          key: const Key('home_account_search'),
+                          tooltip: 'Tìm bạn bằng tên hoặc @username',
+                          icon: PhosphorIconsRegular.magnifyingGlass,
+                          onPressed: () => _openAccounts(),
                         ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.arrow_back_rounded,
-                            color: HomeColors.textPrimary,
-                            size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      LcCircleButton(
+                        tooltip: 'Thông báo',
+                        icon: PhosphorIconsRegular.bell,
+                        badge: _unseenCount,
+                        onPressed: _realSession ? _openNotifications : null,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  // Cover with the avatar overlapping its bottom edge.
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 56),
+                        child: GestureDetector(
+                          key: const Key('view_own_cover'),
+                          onTap: _viewOwnCover,
+                          child: UserCover(
+                            coverUrl: _realSession
+                                ? (_profile?['coverUrl'] as String?)
+                                : null,
+                            onTap: _viewOwnCover,
                           ),
                         ),
                       ),
+                      Positioned(
+                        right: 12,
+                        top: 12,
+                        child: LcCircleButton(
+                          key: const Key('edit_cover_photo'),
+                          tooltip: 'Chỉnh sửa ảnh bìa',
+                          icon: PhosphorIconsRegular.camera,
+                          size: 38,
+                          background: Colors.black.withValues(alpha: .4),
+                          foreground: Colors.white,
+                          onPressed: _editProfile,
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Center(
+                          child: SizedBox(
+                            width: 112,
+                            height: 112,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                GestureDetector(
+                                  key: const Key('view_own_avatar'),
+                                  onTap: _viewOwnAvatar,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: t.bg, width: 4),
+                                    ),
+                                    child: ClipOval(child: _ownAvatar(104)),
+                                  ),
+                                ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: 4,
+                                  child: LcCircleButton(
+                                    key: const Key('edit_avatar_url'),
+                                    tooltip: 'Đổi ảnh đại diện',
+                                    icon: PhosphorIconsFill.camera,
+                                    size: 36,
+                                    background: t.accent,
+                                    foreground: t.onAccent,
+                                    onPressed: _editAvatar,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    _displayName,
+                    textAlign: TextAlign.center,
+                    style: LcType.contentTitle.copyWith(
+                      color: t.text,
+                      fontSize: 22,
                     ),
-                    const Expanded(
+                  ),
+                  Text(
+                    _displayHandle,
+                    textAlign: TextAlign.center,
+                    style: LcType.label.copyWith(color: t.text2),
+                  ),
+                  if (!_realSession)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        AppStrings.profileTitle,
+                        'Bản xem trước · Thống kê mẫu',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w700,
-                          color: HomeColors.textPrimary,
-                        ),
+                        style: LcType.caption.copyWith(color: t.text3),
                       ),
                     ),
-                    IconButton(
-                      key: const Key('profile_share'),
-                      tooltip: 'Chia sẻ hồ sơ',
-                      onPressed: _shareProfile,
-                      icon: const Icon(Icons.share_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                GestureDetector(
-                  key: const Key('view_own_cover'),
-                  onTap: _viewOwnCover,
-                  child: UserCover(
-                    coverUrl: _realSession
-                        ? (_profile?['coverUrl'] as String?)
-                        : null,
-                    onTap: _viewOwnCover,
-                  ),
-                ),
-                TextButton.icon(
-                  key: const Key('edit_cover_photo'),
-                  onPressed: _editProfile,
-                  icon: const Icon(Icons.photo_camera_outlined),
-                  label: const Text('Chỉnh sửa ảnh bìa'),
-                ),
-                const SizedBox(height: 16),
-                // Avatar & Name Section
-                Center(
-                  child: Column(
+                  const SizedBox(height: 14),
+                  Row(
                     children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          GestureDetector(
-                            key: const Key('view_own_avatar'),
-                            onTap: _viewOwnAvatar,
-                            child: Container(
-                              width: 96,
-                              height: 96,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: HomeColors.primary,
-                                  width: 2.5,
-                                ),
-                                color: Colors.white,
-                              ),
-                              padding: const EdgeInsets.all(3),
-                              child: ClipOval(child: _ownAvatar(82)),
+                      Expanded(
+                        child: InkWell(
+                          key: const Key('profile_friend_count'),
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: _openRetainedFriends,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: _profileStat(
+                              _realSession
+                                  ? (_friendCount?.toString() ?? '—')
+                                  : '8',
+                              'Bạn bè',
                             ),
                           ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: Material(
-                              color: HomeColors.primary,
-                              shape: const CircleBorder(),
-                              child: IconButton(
-                                key: const Key('edit_avatar_url'),
-                                tooltip: 'Đổi ảnh đại diện',
-                                onPressed: _editAvatar,
-                                icon: const Icon(
-                                  Icons.edit_outlined,
-                                  color: Colors.black,
-                                  size: 18,
-                                ),
-                              ),
+                        ),
+                      ),
+                      Container(width: 1, height: 32, color: t.line),
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => _selectTab(HomeTab.memories),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: _profileStat(
+                              _realSession ? memoriesCount : '128',
+                              AppStrings.momentsCountLabel,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        _displayName,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: HomeColors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _displayHandle,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: HomeColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      if (!_realSession)
-                        const Text(
-                          'Gom những ngày bình thường đáng nhớ.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: HomeColors.textSecondary,
-                          ),
-                        ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 20),
-
-                if (!_realSession) const Text('Bản xem trước · Thống kê mẫu'),
-                // Stats Row (128 Khoảnh khắc | 8 Bạn thân | 24 Ngày bên nhau)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  decoration: BoxDecoration(
-                    color: HomeColors.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: HomeColors.border),
-                  ),
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceEvenly,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 16,
-                    runSpacing: 12,
+                  if (_friendCountError)
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: _refreshSocialSummary,
+                        icon: const Icon(
+                          PhosphorIconsRegular.arrowClockwise,
+                          size: 18,
+                        ),
+                        label: const Text('Thử tải lại số bạn bè'),
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                  Row(
                     children: [
-                      if (!_realSession) ...[
-                        _buildStatCol('128', AppStrings.momentsCountLabel),
-                      ],
-                      InkWell(
-                        key: const Key('profile_friend_count'),
-                        onTap: _openRetainedFriends,
+                      Expanded(
+                        child: LcButton(
+                          label: AppStrings.editProfile,
+                          icon: PhosphorIconsRegular.pencilSimple,
+                          kind: LcButtonKind.tonal,
+                          height: 48,
+                          onPressed: _editProfile,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      LcCircleButton(
+                        key: const Key('profile_share'),
+                        tooltip: 'Chia sẻ hồ sơ',
+                        icon: PhosphorIconsRegular.shareNetwork,
+                        size: 48,
+                        onPressed: _shareProfile,
+                      ),
+                    ],
+                  ),
+                  if (_realSession) ...[
+                    const SizedBox(height: 14),
+                    Material(
+                      color: t.text,
+                      borderRadius: BorderRadius.circular(LcTokens.rCard),
+                      child: InkWell(
+                        key: const Key('profile_upgrade_subscription'),
+                        borderRadius: BorderRadius.circular(LcTokens.rCard),
+                        onTap: busy
+                            ? null
+                            : () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(
+                                  builder: (_) => SubscriptionScreen(
+                                    account: _effectiveUserApi,
+                                    onSessionExpired:
+                                        _handleCurrentSessionRevoked,
+                                  ),
+                                ),
+                              ),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: _buildStatCol(
-                            _friendCount?.toString() ?? '—',
-                            'Bạn bè',
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF2B233),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(
+                                  PhosphorIconsFill.crown,
+                                  color: Color(0xFF3A2500),
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Nâng cấp tài khoản',
+                                      style: LcType.bodyStrong.copyWith(
+                                        color: t.bg,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Thêm dung lượng, AI và nhiều bạn bè hơn',
+                                      style: LcType.caption.copyWith(
+                                        color: t.bg.withValues(alpha: .7),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                PhosphorIconsBold.caretRight,
+                                color: t.bg,
+                                size: 18,
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      if (!_realSession) ...[
-                        _buildStatCol('24', AppStrings.daysTogetherLabel),
-                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          AppStrings.memoryGallery,
+                          style: LcType.barTitle.copyWith(
+                            color: t.text,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _realSession ? _openMemoriesCalendar : null,
+                        style: TextButton.styleFrom(
+                          foregroundColor: t.accent,
+                          textStyle: LcType.label,
+                        ),
+                        child: const Text(AppStrings.seeAll),
+                      ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 16),
-
-                // Edit Profile Button
-                if (_friendCountError)
-                  TextButton.icon(
-                    onPressed: _refreshSocialSummary,
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Thử tải lại số bạn bè'),
-                  ),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: HomeColors.primary,
-                    side: const BorderSide(
-                      color: HomeColors.primary,
-                      width: 1.5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                  ),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text(
-                    AppStrings.editProfile,
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                  ),
-                  onPressed: _editProfile,
-                ),
-                if (_realSession) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    key: const Key('profile_upgrade_subscription'),
-                    icon: const Icon(
-                      Icons.workspace_premium_outlined,
-                      size: 19,
-                    ),
-                    label: const Text('Nâng cấp tài khoản'),
-                    onPressed: _isLoggingOut || _isDeletingAccount
-                        ? null
-                        : () => Navigator.of(context).push<void>(
-                            MaterialPageRoute(
-                              builder: (_) => SubscriptionScreen(
-                                account: _effectiveUserApi,
-                                onSessionExpired: _handleCurrentSessionRevoked,
-                              ),
-                            ),
-                          ),
-                  ),
-                ],
-                const SizedBox(height: 22),
-
-                // Memory Gallery Preview
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Text(
-                      AppStrings.memoryGallery,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: HomeColors.textPrimary,
+                  if (_realSession && _memories.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'Chưa có kỷ niệm nào.',
+                        style: LcType.caption.copyWith(color: t.text2),
                       ),
-                    ),
-                    GestureDetector(
-                      onTap: _openMemoriesCalendar,
+                    )
+                  else
+                    Padding(
+                      padding: EdgeInsets.zero,
                       child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Text(
-                            AppStrings.seeAll,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: HomeColors.primary,
-                            ),
-                          ),
-                          SizedBox(width: 4),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 14,
-                            color: HomeColors.primary,
-                          ),
+                        children: [
+                          if (_realSession)
+                            for (final m in _memories.take(3))
+                              _profileMemoryThumb(
+                                _memoryImage(m['id']?.toString() ?? ''),
+                              )
+                          else
+                            for (final asset in const [
+                              'assets/images/p1_sunset.png',
+                              'assets/images/p2_cat.png',
+                              'assets/images/p3_coffee.png',
+                            ])
+                              _profileMemoryThumb(_buildSafeAssetImage(asset)),
+                          for (
+                            var i = _realSession ? _memories.length : 3;
+                            i < 3;
+                            i++
+                          )
+                            const Expanded(child: SizedBox()),
                         ],
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (_realSession && _memories.isNotEmpty)
-                  SizedBox(
-                    height: 120,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: _memories
-                          .take(5)
-                          .map(_buildRealMemoryMiniCard)
-                          .toList(),
-                    ),
-                  )
-                else if (_realSession && _memories.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      'Chưa có kỷ niệm nào.',
-                      style: TextStyle(
-                        color: HomeColors.textSecondary,
-                        fontSize: 13,
+                  const SizedBox(height: 18),
+                  LcListCard(
+                    children: [
+                      LcListRow(
+                        icon: PhosphorIconsRegular.users,
+                        title: 'Bạn bè của bạn',
+                        subtitle: _friendCount == null
+                            ? null
+                            : '$_friendCount người',
+                        onTap: _openRetainedFriends,
                       ),
-                    ),
-                  )
-                else
-                  SizedBox(
-                    height: 120,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        _buildMemoryMiniCard(
-                          'assets/images/p1_sunset.png',
-                          'Hôm nay',
-                        ),
-                        _buildMemoryMiniCard(
-                          'assets/images/p2_cat.png',
-                          '24 tháng 10',
-                        ),
-                        _buildMemoryMiniCard(
-                          'assets/images/p3_coffee.png',
-                          '23 tháng 10',
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 20),
-
-                // Settings Items
-                InkWell(
-                  onTap: _openRetainedFriends,
-                  child: _buildSettingRow(
-                    Icons.group_outlined,
-                    'Bạn bè của bạn',
-                    _friendCount == null ? '—' : '$_friendCount người',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                InkWell(
-                  key: const Key('profile_settings'),
-                  onTap: _openSettings,
-                  child: _buildSettingRow(
-                    Icons.settings_outlined,
-                    AppStrings.settingsPrivacy,
-                    null,
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Logout Button
-                CustomButton(
-                  text: 'Chuyển tài khoản',
-                  textColor: HomeColors.primary,
-                  backgroundColor: HomeColors.primary,
-                  isOutlined: true,
-                  icon: Icons.switch_account_outlined,
-                  onPressed: _isLoggingOut || _isDeletingAccount
-                      ? null
-                      : _switchAccount,
-                ),
-                const SizedBox(height: 12),
-                CustomButton(
-                  text: AppStrings.logout,
-                  textColor: HomeColors.primary,
-                  backgroundColor: HomeColors.primary,
-                  isOutlined: true,
-                  isLoading: _isLoggingOut && !_awaitingLogoutChoice,
-                  onPressed: _isLoggingOut || _isDeletingAccount
-                      ? null
-                      : _logout,
-                ),
-                const SizedBox(height: 12),
-
-                // Delete Account Button (Danger Zone)
-                CustomButton(
-                  key: const Key('delete_account_button'),
-                  text: _isDeletingAccount
-                      ? AppStrings.deletingAccount
-                      : AppStrings.deleteAccount,
-                  isOutlined: true,
-                  isLoading: _isDeletingAccount,
-                  backgroundColor: HomeColors.error,
-                  textColor: HomeColors.error,
-                  icon: Icons.delete_outline_rounded,
-                  onPressed: _isDeletingAccount || _isLoggingOut
-                      ? null
-                      : _confirmDeleteAccount,
-                ),
-                const SizedBox(height: 20),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatCol(String num, String label) {
-    return Column(
-      children: [
-        Text(
-          num,
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-            color: HomeColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w500,
-            color: HomeColors.textSecondary,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRealMemoryMiniCard(Map<String, dynamic> m) {
-    final id = m['id']?.toString() ?? '';
-    final tag = _formatMemoryDate(m['capturedAt'] ?? m['createdAt']);
-    return GestureDetector(
-      onTap: () => setState(() => _currentTab = HomeTab.memories),
-      child: Container(
-        width: 110,
-        margin: const EdgeInsets.only(right: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: HomeColors.border),
-          color: HomeColors.surface,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            FutureBuilder<Uint8List>(
-              future: _getMemoryImage(id),
-              builder: (context, snap) {
-                if (snap.hasData) {
-                  return Image.memory(snap.data!, fit: BoxFit.cover);
-                }
-                return Container(
-                  color: HomeColors.surface,
-                  child: const Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: HomeColors.primary,
+                      LcListRow(
+                        key: const Key('profile_settings'),
+                        icon: PhosphorIconsRegular.shieldCheck,
+                        title: AppStrings.settingsPrivacy,
+                        subtitle: 'Thông báo, chế độ tối, quyền riêng tư',
+                        onTap: _openSettings,
                       ),
-                    ),
+                    ],
                   ),
-                );
-              },
-            ),
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.65),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 8,
-              left: 8,
-              right: 8,
-              child: Text(
-                tag,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMemoryMiniCard(String asset, String tag) {
-    return Container(
-      width: 110,
-      margin: const EdgeInsets.only(right: 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: HomeColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          _buildSafeAssetImage(asset),
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: 0.65),
+                  const SizedBox(height: 12),
+                  LcListCard(
+                    children: [
+                      LcListRow(
+                        icon: PhosphorIconsRegular.arrowsLeftRight,
+                        title: 'Chuyển tài khoản',
+                        onTap: busy ? null : _switchAccount,
+                      ),
+                      LcListRow(
+                        key: const Key('profile_logout'),
+                        icon: PhosphorIconsRegular.signOut,
+                        title: AppStrings.logout,
+                        onTap: busy ? null : _logout,
+                        trailing: _isLoggingOut && !_awaitingLogoutChoice
+                            ? SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: t.accent,
+                                ),
+                              )
+                            : null,
+                      ),
+                      LcListRow(
+                        key: const Key('delete_account_button'),
+                        icon: PhosphorIconsRegular.trash,
+                        title: _isDeletingAccount
+                            ? AppStrings.deletingAccount
+                            : AppStrings.deleteAccount,
+                        danger: true,
+                        onTap: busy ? null : _confirmDeleteAccount,
+                        trailing: _isDeletingAccount
+                            ? SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: t.danger,
+                                ),
+                              )
+                            : null,
+                      ),
+                    ],
+                  ),
                 ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
               ),
             ),
           ),
-          Positioned(
-            bottom: 8,
-            left: 8,
-            right: 8,
-            child: Text(
-              tag,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
-
-  Widget _buildSettingRow(IconData icon, String title, String? trailingText) =>
-      Card(
-        child: ListTile(
-          leading: Icon(icon, color: HomeColors.primary),
-          title: Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          subtitle: trailingText == null ? null : Text(trailingText),
-          trailing: const Icon(
-            Icons.chevron_right,
-            color: HomeColors.textSecondary,
-          ),
-        ),
-      );
 }

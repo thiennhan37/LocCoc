@@ -1,6 +1,9 @@
+import 'package:mobile_app/core/theme/lc_tokens.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
+import '../../../core/theme/phosphor_icons.dart';
+import '../../../core/widgets/lc_widgets.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../domain/chat_models.dart';
 import 'chat_controller.dart';
 import 'chat_post_image.dart';
@@ -54,118 +57,181 @@ class _ChatInboxScreenState extends State<ChatInboxScreen>
     if (mounted) unawaited(c.loadInbox());
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Tin nhắn'),
-      actions: [
-        IconButton(
-          tooltip: 'Trò chuyện mới',
-          onPressed: c.expired
-              ? null
-              : () async {
-                  final id = await Navigator.of(context).push<String>(
-                    MaterialPageRoute(
-                      builder: (_) => ChatFriendPickerScreen(controller: c),
-                    ),
-                  );
-                  if (id != null && mounted) await _open(id);
-                },
-          icon: const Icon(Icons.edit_square),
+  Future<void> _newChat() async {
+    final id = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => ChatFriendPickerScreen(controller: c)),
+    );
+    if (id != null && mounted) await _open(id);
+  }
+
+  Widget _row(BuildContext context, ChatConversation row, bool last) {
+    final t = context.lc;
+    final unread = row.unreadCount > 0;
+    final lastMessage = row.lastMessage;
+    final mine = lastMessage != null && lastMessage.senderId == c.accountId;
+    final read = mine && lastMessage.sequence <= row.peerLastReadSequence;
+    return InkWell(
+      onTap: () => _open(row.id),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          border: last ? null : Border(bottom: BorderSide(color: t.line)),
         ),
-      ],
-    ),
-    body: Column(
-      children: [
-        _ConnectionBanner(controller: c),
-        if (c.inboxLoading) const LinearProgressIndicator(),
-        if (c.error != null) _ErrorNotice(c.error!, () => c.loadInbox()),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => c.loadInbox(),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (c.conversations.isEmpty &&
-                    !c.inboxLoading &&
-                    c.error == null)
-                  const _EmptyState(
-                    icon: Icons.forum_outlined,
-                    title: 'Bắt đầu một cuộc trò chuyện',
-                    subtitle: 'Chọn một người bạn và gửi lời chào đầu tiên.',
+        child: Row(
+          children: [
+            _PeerAvatar(peer: row.peer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    row.peer?.displayName ?? 'Người dùng không khả dụng',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: LcType.bodyStrong.copyWith(color: t.text),
                   ),
-                ...c.conversations.map(
-                  (row) => Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    elevation: 0,
-                    color: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: const BorderSide(color: AppColors.border),
+                  const SizedBox(height: 2),
+                  Text(
+                    row.canInteract
+                        ? lastMessage?.text ?? 'Gửi lời chào đầu tiên 👋'
+                        : 'Hiện không thể nhắn tin',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: LcType.caption.copyWith(
+                      color: unread ? t.text : t.text2,
+                      fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
                     ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      leading: _PeerAvatar(peer: row.peer),
-                      title: Text(
-                        row.peer?.displayName ?? 'Người dùng không khả dụng',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text(
-                        row.canInteract
-                            ? row.lastMessage?.text ??
-                                  'Gửi lời chào đầu tiên 👋'
-                            : 'Hiện không thể nhắn tin',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            _clock(row.lastMessage?.createdAt ?? row.updatedAt),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                          if (row.unreadCount > 0)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Badge(
-                                label: Text(
-                                  row.unreadCount > 99
-                                      ? '99+'
-                                      : '${row.unreadCount}',
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      onTap: () => _open(row.id),
-                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _clock(lastMessage?.createdAt ?? row.updatedAt),
+                  style: LcType.caption.copyWith(
+                    fontSize: 11,
+                    color: unread ? t.accent : t.text3,
+                    fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
                   ),
                 ),
-                if (c.nextCursor != null)
-                  TextButton(
-                    onPressed: c.inboxLoading
-                        ? null
-                        : () => c.loadInbox(more: true),
-                    child: const Text('Xem thêm hội thoại'),
-                  ),
+                const SizedBox(height: 6),
+                if (unread)
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 20),
+                    height: 20,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: t.accent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      row.unreadCount > 99 ? '99+' : '${row.unreadCount}',
+                      style: LcType.caption.copyWith(
+                        fontSize: 11,
+                        color: t.onAccent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                else if (mine)
+                  Icon(
+                    read
+                        ? PhosphorIconsRegular.checks
+                        : PhosphorIconsRegular.check,
+                    size: 16,
+                    color: read ? t.accent : t.text3,
+                  )
+                else
+                  const SizedBox(height: 16),
               ],
             ),
-          ),
+          ],
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.lc;
+    final rows = c.conversations.toList();
+    return Scaffold(
+      backgroundColor: t.bg,
+      appBar: LcTopBar(
+        title: 'Tin nhắn',
+        trailing: LcCircleButton(
+          tooltip: 'Trò chuyện mới',
+          icon: PhosphorIconsRegular.notePencil,
+          size: 40,
+          onPressed: c.expired ? null : _newChat,
+        ),
+      ),
+      body: Column(
+        children: [
+          _ConnectionBanner(controller: c),
+          if (c.inboxLoading) LinearProgressIndicator(color: t.accent),
+          if (c.error != null) _ErrorNotice(c.error!, () => c.loadInbox()),
+          Expanded(
+            child: RefreshIndicator(
+              color: t.accent,
+              onRefresh: () => c.loadInbox(),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  if (rows.isEmpty && !c.inboxLoading && c.error == null)
+                    _EmptyState(
+                      icon: PhosphorIconsRegular.chatsCircle,
+                      title: 'Bắt đầu một cuộc trò chuyện',
+                      subtitle: 'Chọn một người bạn và gửi lời chào đầu tiên.',
+                      action: c.expired
+                          ? null
+                          : LcButton(
+                              label: 'Trò chuyện mới',
+                              icon: PhosphorIconsRegular.notePencil,
+                              expand: false,
+                              onPressed: _newChat,
+                            ),
+                    ),
+                  if (rows.isNotEmpty)
+                    Material(
+                      color: t.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(LcTokens.rCard),
+                        side: BorderSide(color: t.line),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < rows.length; i++)
+                            _row(context, rows[i], i == rows.length - 1),
+                        ],
+                      ),
+                    ),
+                  if (c.nextCursor != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: LcButton(
+                        label: 'Xem thêm hội thoại',
+                        kind: LcButtonKind.tonal,
+                        onPressed: c.inboxLoading
+                            ? null
+                            : () => c.loadInbox(more: true),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class ChatFriendPickerScreen extends StatefulWidget {
@@ -217,76 +283,149 @@ class _ChatFriendPickerScreenState extends State<ChatFriendPickerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final query = input.text.trim().toLowerCase();
-    final matches = friends.matching(query);
+    final t = context.lc;
+    final raw = input.text.trim();
+    final query = raw.toLowerCase();
+    final matches = friends.matching(query).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Trò chuyện mới')),
+      backgroundColor: t.bg,
+      appBar: const LcTopBar(title: 'Trò chuyện mới'),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: TextField(
               controller: input,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
+              style: LcType.body.copyWith(color: t.text),
+              decoration: InputDecoration(
                 hintText: 'Tìm trong danh sách bạn bè',
-                prefixIcon: Icon(Icons.search_rounded),
+                prefixIcon: const Icon(PhosphorIconsRegular.magnifyingGlass),
+                suffixIcon: raw.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Xóa tìm kiếm',
+                        onPressed: () => setState(input.clear),
+                        icon: const Icon(PhosphorIconsFill.xCircle),
+                      ),
               ),
             ),
           ),
-          if (friends.loading) const LinearProgressIndicator(),
+          if (friends.loading) LinearProgressIndicator(color: t.accent),
           if (error != null || friends.error != null)
             _ErrorNotice(error ?? friends.error!, () => friends.load()),
           Expanded(
             child: RefreshIndicator(
+              color: t.accent,
               onRefresh: () => friends.load(),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 children: [
                   if (!friends.loading && matches.isEmpty)
                     _EmptyState(
-                      icon: Icons.people_outline,
+                      icon: query.isEmpty
+                          ? PhosphorIconsRegular.users
+                          : PhosphorIconsRegular.userFocus,
                       title: query.isEmpty
                           ? 'Chưa có bạn bè'
-                          : 'Chưa tìm thấy bạn',
+                          : 'Không có bạn nào tên “$raw”',
                       subtitle: query.isEmpty
                           ? 'Kết bạn để bắt đầu trò chuyện riêng tư.'
-                          : 'Thử tên khác hoặc tải thêm bạn bè.',
+                          : 'Thử tên khác hoặc tìm theo @username.',
+                      action: query.isEmpty
+                          ? null
+                          : LcButton(
+                              label: 'Xóa từ khóa',
+                              icon: PhosphorIconsRegular.x,
+                              kind: LcButtonKind.tonal,
+                              expand: false,
+                              onPressed: () => setState(input.clear),
+                            ),
                     ),
-                  ...matches.map(
-                    (peer) => Card(
-                      elevation: 0,
-                      color: Colors.white,
-                      child: ListTile(
-                        leading: _PeerAvatar(peer: peer),
-                        title: Text(
-                          peer.displayName,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text('@${peer.username}'),
-                        trailing: busy == peer.id
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.chat_bubble_outline_rounded,
-                                color: AppColors.primary,
-                              ),
-                        onTap: busy == null ? () => _choose(peer) : null,
+                  if (matches.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        '${matches.length}${friends.hasMore && query.isEmpty ? '+' : ''} người bạn',
+                        style: LcType.caption.copyWith(color: t.text2),
                       ),
                     ),
-                  ),
+                  if (matches.isNotEmpty)
+                    Material(
+                      color: t.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(LcTokens.rCard),
+                        side: BorderSide(color: t.line),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < matches.length; i++)
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: i == matches.length - 1
+                                    ? null
+                                    : Border(bottom: BorderSide(color: t.line)),
+                              ),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 4,
+                                ),
+                                leading: _PeerAvatar(peer: matches[i]),
+                                title: Text(
+                                  matches[i].displayName,
+                                  style: LcType.bodyStrong.copyWith(
+                                    color: t.text,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '@${matches[i].username}',
+                                  style: LcType.caption.copyWith(
+                                    color: t.text2,
+                                  ),
+                                ),
+                                trailing: busy == matches[i].id
+                                    ? SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: t.accent,
+                                        ),
+                                      )
+                                    : Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: t.accentSoft,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          PhosphorIconsRegular.chatCircle,
+                                          size: 18,
+                                          color: t.accent,
+                                        ),
+                                      ),
+                                onTap: busy == null
+                                    ? () => _choose(matches[i])
+                                    : null,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   if (friends.hasMore)
-                    TextButton(
-                      onPressed: friends.loading
-                          ? null
-                          : () => friends.load(more: true),
-                      child: const Text('Tải thêm bạn bè'),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: LcButton(
+                        label: 'Tải thêm bạn bè',
+                        kind: LcButtonKind.tonal,
+                        onPressed: friends.loading
+                            ? null
+                            : () => friends.load(more: true),
+                      ),
                     ),
                 ],
               ),
@@ -409,17 +548,36 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     final conversation = c.conversation(id);
     final rows = c.messages(id);
     final enabled = conversation?.canInteract == true && !c.expired;
+    final t = context.lc;
+    final peer = conversation?.peer;
     return Scaffold(
+      backgroundColor: t.bg,
       appBar: AppBar(
+        backgroundColor: t.bg,
+        surfaceTintColor: Colors.transparent,
+        titleSpacing: Navigator.of(context).canPop() ? 0 : 16,
         title: Row(
           children: [
-            _PeerAvatar(peer: conversation?.peer, radius: 18),
+            _PeerAvatar(peer: peer, radius: 18),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                conversation?.peer?.displayName ?? 'Hội thoại',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    peer?.displayName ?? 'Hội thoại',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: LcType.bodyStrong.copyWith(color: t.text),
+                  ),
+                  if (peer != null && peer.username.isNotEmpty)
+                    Text(
+                      '@${peer.username}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LcType.caption.copyWith(color: t.text2),
+                    ),
+                ],
               ),
             ),
           ],
@@ -440,10 +598,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
             ),
           Expanded(
             child: rows.isEmpty && !c.opening(id)
-                ? const _EmptyState(
-                    icon: Icons.waving_hand_outlined,
-                    title: 'Gửi một lời chào',
-                    subtitle: 'Những câu chuyện nhỏ giúp mình gần nhau hơn.',
+                ? const SingleChildScrollView(
+                    child: _EmptyState(
+                      icon: PhosphorIconsRegular.handWaving,
+                      title: 'Gửi một lời chào',
+                      subtitle: 'Những câu chuyện nhỏ giúp mình gần nhau hơn.',
+                    ),
                   )
                 : ListView.builder(
                     controller: scroll,
@@ -489,11 +649,21 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                           if (showDay)
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 14),
-                              child: Text(
-                                day,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textMuted,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: t.surface2,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  _dayLabel(m.createdAt),
+                                  style: LcType.caption.copyWith(
+                                    fontSize: 11,
+                                    color: t.text2,
+                                  ),
                                 ),
                               ),
                             ),
@@ -513,9 +683,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                                   vertical: 11,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: mine
-                                      ? AppColors.primary
-                                      : Colors.white,
+                                  color: mine ? t.accent : t.surface,
+                                  border: mine
+                                      ? null
+                                      : Border.all(color: t.line),
                                   borderRadius: BorderRadius.only(
                                     topLeft: const Radius.circular(18),
                                     topRight: const Radius.circular(18),
@@ -538,9 +709,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                                     Text(
                                       m.text,
                                       style: TextStyle(
-                                        color: mine
-                                            ? Colors.white
-                                            : AppColors.textPrimary,
+                                        color: mine ? t.onAccent : t.text,
                                         fontSize: 15,
                                         height: 1.4,
                                       ),
@@ -574,9 +743,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                                       bubble.status == ChatSendStatus.pending
                                           ? 'Đang gửi…'
                                           : '${_clock(m.createdAt)}${mine ? ' · ${read ? 'Đã đọc' : 'Đã gửi'}' : ''}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 10,
-                                        color: AppColors.textMuted,
+                                        color: context.lc.text3,
                                       ),
                                     ),
                             ),
@@ -587,34 +756,52 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                   ),
           ),
           if (_pendingPost != null)
-            Padding(
+            Container(
               key: const Key('chat-post-preview'),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: t.surface2,
+                borderRadius: BorderRadius.circular(LcTokens.rControl),
+              ),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: ChatPostImage(
-                      identity: _pendingPost!.mediaKey,
-                      load: () => c.postImage(_pendingPost!, preview: true),
-                      preview: true,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: ChatPostImage(
+                        identity: _pendingPost!.mediaKey,
+                        load: () => c.postImage(_pendingPost!, preview: true),
+                        preview: true,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(child: Text('Trả lời khoảnh khắc')),
+                  Expanded(
+                    child: Text(
+                      'Trả lời khoảnh khắc',
+                      style: LcType.bodyStrong.copyWith(color: t.text),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Bỏ đính kèm',
+                    onPressed: () => setState(() => _pendingPost = null),
+                    icon: Icon(PhosphorIconsBold.x, size: 18, color: t.text2),
+                  ),
                 ],
               ),
             ),
           if (c.isTyping(id))
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 20, vertical: 6),
                 child: Text(
                   'Đang nhập…',
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: context.lc.text2,
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -622,47 +809,65 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
             ),
           SafeArea(
             top: false,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: AppColors.border)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('chat-composer'),
-                      controller: input,
-                      enabled: enabled,
-                      minLines: 1,
-                      maxLines: 5,
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: (value) {
-                        c.setDraft(id, value);
-                        c.sendTyping(id, value.trim().isNotEmpty);
-                        setState(() {});
-                      },
-                      decoration: const InputDecoration(
-                        hintText: 'Viết tin nhắn…',
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(
+                    color: input.text.trim().isNotEmpty ? t.accent : t.line,
+                    width: input.text.trim().isNotEmpty ? 1.5 : 1,
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('chat-composer'),
+                        controller: input,
+                        enabled: enabled,
+                        minLines: 1,
+                        maxLines: 5,
+                        textCapitalization: TextCapitalization.sentences,
+                        style: LcType.body.copyWith(color: t.text),
+                        onChanged: (value) {
+                          c.setDraft(id, value);
+                          c.sendTyping(id, value.trim().isNotEmpty);
+                          setState(() {});
+                        },
+                        decoration: const InputDecoration(
+                          hintText: 'Viết tin nhắn…',
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    key: const Key('chat-send'),
-                    tooltip: 'Gửi tin nhắn',
-                    onPressed: enabled && input.text.trim().isNotEmpty
-                        ? _send
-                        : null,
-                    icon: const Icon(Icons.arrow_upward_rounded),
-                  ),
-                ],
+                    IconButton.filled(
+                      key: const Key('chat-send'),
+                      tooltip: 'Gửi tin nhắn',
+                      style: IconButton.styleFrom(
+                        backgroundColor: t.accent,
+                        foregroundColor: t.onAccent,
+                        disabledBackgroundColor: t.surface2,
+                        disabledForegroundColor: t.text3,
+                      ),
+                      onPressed: enabled && input.text.trim().isNotEmpty
+                          ? _send
+                          : null,
+                      icon: const Icon(PhosphorIconsBold.arrowUp, size: 20),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -677,23 +882,10 @@ class _PeerAvatar extends StatelessWidget {
   final double radius;
   const _PeerAvatar({required this.peer, this.radius = 24});
   @override
-  Widget build(BuildContext context) => CircleAvatar(
-    radius: radius,
-    backgroundColor: AppColors.coralLight,
-    child: peer?.avatarUrl == null
-        ? const Icon(Icons.person_outline_rounded, color: AppColors.primary)
-        : ClipOval(
-            child: Image.network(
-              peer!.avatarUrl!,
-              width: radius * 2,
-              height: radius * 2,
-              fit: BoxFit.cover,
-              errorBuilder: (_, error, stack) => const Icon(
-                Icons.person_outline_rounded,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
+  Widget build(BuildContext context) => UserAvatar(
+    avatarUrl: peer?.avatarUrl,
+    displayName: peer?.displayName,
+    size: radius * 2,
   );
 }
 
@@ -705,14 +897,14 @@ class _ConnectionBanner extends StatelessWidget {
       ? const SizedBox.shrink()
       : Container(
           width: double.infinity,
-          color: AppColors.coralLight,
+          color: context.lc.accentSoft,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           child: Row(
             children: [
-              const Icon(
-                Icons.wifi_off_rounded,
+              Icon(
+                PhosphorIconsRegular.wifiSlash,
                 size: 16,
-                color: AppColors.primary,
+                color: context.lc.accent,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -720,10 +912,7 @@ class _ConnectionBanner extends StatelessWidget {
                   controller.expired
                       ? 'Phiên chat đã kết thúc. Hãy đăng nhập lại.'
                       : 'Đang kết nối lại · bản nháp vẫn được giữ',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: TextStyle(fontSize: 12, color: context.lc.text),
                 ),
               ),
             ],
@@ -743,7 +932,7 @@ class _ErrorNotice extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(color: AppColors.error, fontSize: 12),
+            style: TextStyle(color: context.lc.danger, fontSize: 12),
           ),
         ),
         TextButton(onPressed: retry, child: const Text('Tải lại')),
@@ -755,35 +944,22 @@ class _ErrorNotice extends StatelessWidget {
 class _EmptyState extends StatelessWidget {
   final IconData icon;
   final String title, subtitle;
+  final Widget? action;
   const _EmptyState({
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.action,
   });
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 60),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        CircleAvatar(
-          radius: 40,
-          backgroundColor: AppColors.coralLight,
-          child: Icon(icon, size: 36, color: AppColors.primary),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          subtitle,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textSecondary, height: 1.5),
-        ),
-      ],
+    padding: const EdgeInsets.only(top: 48),
+    child: LcEmptyState(
+      framed: true,
+      icon: icon,
+      title: title,
+      message: subtitle,
+      actions: [?action],
     ),
   );
 }
@@ -796,4 +972,20 @@ String _clock(DateTime value) {
 String _day(DateTime value) {
   final local = value.toLocal();
   return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
+}
+
+String _dayLabel(DateTime value) {
+  final local = value.toLocal();
+  final now = DateTime.now();
+  final diff = DateTime(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime(local.year, local.month, local.day)).inDays;
+  final prefix = diff == 0
+      ? 'Hôm nay, '
+      : diff == 1
+      ? 'Hôm qua, '
+      : '';
+  return '$prefix${_day(value)}';
 }

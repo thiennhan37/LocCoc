@@ -149,7 +149,7 @@ void main() {
       expect(find.byType(ChoiceChip), findsNothing);
       for (final label in const [
         'Tìm bạn',
-        'Lời mời đến',
+        'Lời mời',
         'Đã gửi',
         'Bạn bè',
         'Đã chặn',
@@ -161,6 +161,8 @@ void main() {
       await tester.enterText(find.byKey(const Key('friend-search')), 'antony');
       await tester.pump(const Duration(milliseconds: 351));
       await tester.pumpAndSettle();
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Xem hồ sơ'));
       await tester.pumpAndSettle();
       expect(find.byType(UsernameProfileScreen), findsOneWidget);
@@ -170,7 +172,7 @@ void main() {
       await tester.tap(find.text('Kết bạn'));
       await tester.pumpAndSettle();
       expect(sent, isTrue);
-      expect(find.text('Đã gửi lời mời'), findsOneWidget);
+      expect(find.text('Thu hồi lời mời'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -83,7 +83,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(LoginHistoryScreen), findsOneWidget);
       expect(find.text('Phiên hiện tại'), findsOneWidget);
-      expect(find.text('Còn hiệu lực'), findsOneWidget);
+      expect(find.text('Máy này'), findsOneWidget);
       expect(find.byKey(const ValueKey('history_revoked')), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('history_expired')),

@@ -103,10 +103,7 @@ void main() {
         expect(find.byType(SnackBar), findsOneWidget);
         expect(tester.widget<SnackBar>(find.byType(SnackBar)).action, isNull);
         expect(find.text('Vào Demo'), findsNothing);
-        expect(
-          find.text('Khám phá ngay (Tài khoản thử nghiệm)'),
-          findsOneWidget,
-        );
+        expect(find.text('Khám phá bằng tài khoản thử'), findsOneWidget);
         expect(find.byType(HomeScreen), findsNothing);
         api.close();
       },
@@ -145,7 +142,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Sao chép liên kết'));
+        await tester.tap(find.text('Sao chép'));
         await tester.pump();
         expect(find.text('Đã sao chép liên kết.'), findsNothing);
         expect(copied, 'https://$appLinkHost/alice');
@@ -216,7 +213,7 @@ void main() {
           find.text('Hãy hoàn tất username để chia sẻ hồ sơ.'),
           findsOneWidget,
         );
-        expect(find.text('Sao chép liên kết'), findsNothing);
+        expect(find.text('Sao chép'), findsNothing);
       },
     );
   }
@@ -259,6 +256,7 @@ void main() {
       expect(find.text('128'), findsNothing);
       expect(find.text('24'), findsNothing);
       expect(find.text('Sao chép link hồ sơ'), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('profile_share')));
       await tester.tap(find.byKey(const Key('profile_share')));
       await tester.pumpAndSettle();
       expect(find.byType(ProfileShareCard), findsOneWidget);
@@ -293,6 +291,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('profile_share')));
       await tester.tap(find.byKey(const Key('profile_share')));
       await tester.pumpAndSettle();
       final compactSheetRect = tester.getRect(find.byType(BottomSheet));
@@ -326,6 +325,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('profile_share')));
       await tester.tap(find.byKey(const Key('profile_share')));
       await tester.pumpAndSettle();
       final scaledSheetRect = tester.getRect(find.byType(BottomSheet));
@@ -395,6 +395,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('profile_share')));
       await tester.tap(find.byKey(const Key('profile_share')));
       await tester.pumpAndSettle();
       expect(find.byType(ProfileShareCard), findsNothing);
@@ -445,7 +446,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(counts, greaterThan(beforeCounts));
     expect(summaries, greaterThan(beforeSummaries));
-    await tester.tap(find.text('Cá nhân'));
+    await tester.tap(find.byKey(const Key('home_tab_profile')));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
@@ -529,7 +530,7 @@ void main() {
             of: find.byType(FriendsScreen),
             matching: find.byType(Scrollable),
           )
-          .last;
+          .first;
       await tester.scrollUntilVisible(
         find.text('Xem thêm'),
         400,
@@ -542,7 +543,7 @@ void main() {
       final retained = tester.state<ScrollableState>(listScroll());
       final position = retained.position.pixels;
       expect(position, greaterThan(0));
-      await tester.tap(find.text('Cá nhân'));
+      await tester.tap(find.byKey(const Key('home_tab_profile')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Bạn bè của bạn'));
       await tester.tap(find.text('Bạn bè của bạn'));
