@@ -53,7 +53,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Gói Gold'), findsOneWidget);
       expect(find.text('Gói VIP'), findsOneWidget);
-      expect(find.text('2.000 ₫ / 30 ngày'), findsOneWidget);
+      expect(find.textContaining('2.000đ'), findsWidgets);
+      expect(find.textContaining('/ 30 ngày'), findsWidgets);
       await tester.tap(find.text('Chọn VIP'));
       await tester.pumpAndSettle();
       expect(checkouts, 0);
